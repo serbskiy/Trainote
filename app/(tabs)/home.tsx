@@ -10,6 +10,7 @@ import { localDateKey } from '@/utils/calendarDate';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/Button';
 import { Avatar } from '@/components/Avatar';
+import { TourAnchor } from '@/components/GuidedTour';
 
 export default function HomeScreen() {
   const router = useRouter();
@@ -53,19 +54,19 @@ export default function HomeScreen() {
             <Text style={styles.logo}>trainote</Text>
             <Text style={styles.date}>{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
           </View>
-          <TouchableOpacity style={styles.icon} accessibilityRole="button" accessibilityLabel="Уведомления" onPress={() => router.push('/notifications')}>
+          <TourAnchor id="controls" style={{flexDirection:'row',gap:spacing.sm}}><TouchableOpacity style={styles.icon} accessibilityRole="button" accessibilityLabel="Уведомления" onPress={() => router.push('/notifications')}>
             <MaterialCommunityIcons name="bell-outline" size={23} color={colors.textPrimary} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.icon} accessibilityRole="button" accessibilityLabel="Настройки" onPress={() => router.push('/settings')}>
             <MaterialCommunityIcons name="cog-outline" size={23} color={colors.textPrimary} />
-          </TouchableOpacity>
+          </TouchableOpacity></TourAnchor>
         </View>
-        <Text variant="h3">Рабочий день</Text>
+        <TourAnchor id="workday" style={{gap:spacing.md}}><Text variant="h3">Рабочий день</Text>
         {[stats.slice(0, 2), stats.slice(2, 4)].map((group, i) => (
           <View key={i} style={styles.statsRow}>
             {group.map(stat => <View key={stat.label} style={styles.stat}><Text style={styles.label}>{stat.label}</Text><Text style={styles.value}>{loading || error ? '—' : stat.value}</Text></View>)}
           </View>
-        ))}
+        ))}</TourAnchor>
         <View style={styles.actions}>
           <Button size="sm" variant="primary" title="+ Занятие" onPress={() => router.navigate('/(tabs)/calendar')} />
           <Button size="sm" variant="secondary" title="Подопечные" onPress={() => router.navigate('/(tabs)/clients')} />

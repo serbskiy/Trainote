@@ -6,9 +6,10 @@ export function useSchedule(from:string,to=from){
  const [state,setState]=useState<Snapshot|null>(null);
  const counter=useRef(0),key=from+'|'+to;
  useFocusEffect(useCallback(()=>{
-  let active=true;const n=++counter.current;
-  void getSchedule(from,to).then(events=>{if(active&&counter.current===n)setState({key,events,error:null});},err=>{if(active&&counter.current===n)setState({key,events:[],error:err instanceof Error?err.message:'Ошибка загрузки'});});
-  return()=>{active=false;};
+  let active=true;
+  const poll=()=>{const request=++counter.current;void getSchedule(from,to).then(events=>{if(active&&counter.current===request)setState({key,events,error:null});},err=>{if(active&&counter.current===request)setState({key,events:[],error:err instanceof Error?err.message:'Ошибка загрузки'});});};
+  poll();const timer=setInterval(poll,60000);
+  return()=>{active=false;clearInterval(timer);};
  },[from,to,key]));
  const refresh=useCallback(async()=>{
   const n=++counter.current;

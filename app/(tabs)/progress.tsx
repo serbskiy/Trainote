@@ -1,139 +1,42 @@
-/**
- * Progress Screen
- * Placeholder for analytics - to be implemented
- */
-
-import React from 'react';
-import { View, StyleSheet, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useTheme } from '@/hooks/useTheme';
-import { Text } from '@/components/Text';
-import { Button } from '@/components/Button';
-import { useRouter } from 'expo-router';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-
-const ProgressScreen: React.FC = () => {
-  const { colors, spacing, typography } = useTheme();
-  const router = useRouter();
-
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
-      paddingHorizontal: spacing.md,
-    },
-    header: {
-      paddingTop: spacing.md,
-      paddingBottom: spacing.lg,
-    },
-    title: {
-      ...typography.styles.h1,
-      color: colors.textPrimary,
-    },
-    subtitle: {
-      marginTop: spacing.xs,
-      ...typography.styles.body,
-      color: colors.textSecondary,
-    },
-    card: {
-      backgroundColor: colors.surface,
-      borderRadius: spacing.radius.xl,
-      padding: spacing.xl,
-      alignItems: 'center',
-      borderWidth: spacing.borderWidth.hairline,
-      borderColor: colors.border,
-    },
-    icon: {
-      marginBottom: spacing.lg,
-      opacity: 0.6,
-    },
-    cardTitle: {
-      ...typography.styles.h3,
-      color: colors.textPrimary,
-      textAlign: 'center',
-      marginBottom: spacing.sm,
-    },
-    cardDesc: {
-      ...typography.styles.body,
-      color: colors.textSecondary,
-      textAlign: 'center',
-      lineHeight: 22,
-    },
-    featureList: {
-      marginTop: spacing.xl,
-      width: '100%',
-    },
-    featureItem: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-      paddingVertical: spacing.sm,
-      borderBottomWidth: spacing.borderWidth.hairline,
-      borderBottomColor: colors.divider,
-    },
-    featureIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.accentLight,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    featureText: {
-      flex: 1,
-    },
-    featureLabel: {
-      fontSize: 15,
-      fontWeight: '500',
-      color: colors.textPrimary,
-    },
-    featureDesc: {
-      fontSize: 13,
-      color: colors.textTertiary,
-      marginTop: 2,
-    },
-  });
-
-  const features = [
-    { icon: 'chart-bar' as const, label: 'Статистика тренера', desc: 'Занятия, часы, активные клиенты, конверсия' },
-    { icon: 'chart-line' as const, label: 'Прогресс подопечных', desc: 'Веса, повторения, рекорды, динамика массы' },
-    { icon: 'calendar-clock' as const, label: 'Рабочая нагрузка', desc: 'Занятость по дням, неделям, месяцам' },
-    { icon: 'target' as const, label: 'Личные рекорды', desc: 'Автоматический учёт достижений клиентов' },
-  ];
-
-  return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Прогресс</Text>
-        <Text style={styles.subtitle}>Аналитика тренировок и клиентов</Text>
-      </View>
-
-      <Button title="Тренировочный дневник" onPress={()=>router.push('/training-notes')} style={{marginBottom:spacing.md}}/>
-      <View style={styles.card}>
-        <MaterialCommunityIcons name="chart-areaspline" size={56} color={colors.accent} style={styles.icon} />
-        <Text style={styles.cardTitle}>Аналитика в разработке</Text>
-        <Text style={styles.cardDesc}>
-          Этот раздел будет показывать статистику вашей работы и прогресс подопечных на основе реальных данных.
-        </Text>
-
-        <View style={styles.featureList}>
-          {features.map((feature, index) => (
-            <View key={index} style={[styles.featureItem, index === features.length - 1 && { borderBottomWidth: 0 }]}>
-              <View style={styles.featureIcon}>
-                <MaterialCommunityIcons name={feature.icon} size={20} color={colors.accent} />
-              </View>
-              <View style={styles.featureText}>
-                <Text style={styles.featureLabel}>{feature.label}</Text>
-                <Text style={styles.featureDesc}>{feature.desc}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      </View>
-      </ScrollView>
-    </SafeAreaView>
-  );
-};
-
-export default ProgressScreen;
+import React,{useCallback,useState} from 'react';
+import {View,ScrollView,TouchableOpacity} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useRouter,useFocusEffect} from 'expo-router';
+import {useTheme} from '@/hooks/useTheme';
+import {useClients} from '@/hooks/useClients';
+import {Text} from '@/components/Text';
+import {Button} from '@/components/Button';
+import {HelpButton} from '@/components/HelpButton';
+import {TourAnchor} from '@/components/GuidedTour';
+import {getJournal,type JournalSession} from '@/db/trainingNotes';
+import {exerciseSeries} from '@/utils/journalEntry';
+export default function ProgressScreen(){
+ const {colors,spacing}=useTheme(),router=useRouter(),{clients,archivedClients}=useClients();
+ const [sessions,setSessions]=useState<JournalSession[]>([]),[selected,setSelected]=useState(''),[exercise,setExercise]=useState(''),[error,setError]=useState('');
+ useFocusEffect(useCallback(()=>{let active=true;void getJournal().then(v=>{if(active){setSessions(v);setError('');}},()=>{if(active)setError('Не удалось загрузить историю');});return()=>{active=false;};},[]));
+ const subset=sessions.filter(s=>s.clientId===selected);
+ const names=[...new Set(subset.flatMap(s=>s.exercises.filter(e=>!e.ambiguous&&e.load!==null).map(e=>e.name)))].sort((a,b)=>a.localeCompare(b,'ru'));
+ const series=exerciseSeries(subset,exercise),max=Math.max(1,...series.map(p=>p.load));
+ const chip=(label:string,active:boolean,action:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:active}} onPress={action} style={{padding:10,borderRadius:10,backgroundColor:active?colors.accent:colors.surface}}><Text color={active?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
+ return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom']}>
+  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
+   <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="h2" style={{flex:1}}>Прогресс</Text><HelpButton topic="progress"/></View>
+   <TourAnchor id="journal"><Button title="Тренировочный дневник" onPress={()=>router.push('/training-notes')}/></TourAnchor>
+   <View style={{flexDirection:'row',gap:8}}>
+    <View style={{flex:1,backgroundColor:colors.surface,borderRadius:12,padding:12}}><Text color="secondary" variant="caption">Тренировок в истории</Text><Text variant="h2">{sessions.length}</Text></View>
+    <View style={{flex:1,backgroundColor:colors.surface,borderRadius:12,padding:12}}><Text color="secondary" variant="caption">Записей упражнений</Text><Text variant="h2">{sessions.reduce((n,s)=>n+s.exercises.length,0)}</Text></View>
+   </View>
+   <Text variant="labelLarge">Подопечный</Text>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[...clients,...archivedClients].map(c=>chip(c.name,c.id===selected,()=>{setSelected(c.id);setExercise('');},c.id))}</View>
+   {selected&&<><Text variant="labelLarge">Упражнение</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{names.map(n=>chip(n,n===exercise,()=>setExercise(n)))}</View>
+    {!names.length&&<Text color="secondary">Нет подтверждённых числовых записей для этого подопечного.</Text>}
+    {exercise&&series.length>0&&<View style={{backgroundColor:colors.surface,borderRadius:12,padding:12,gap:10}}>
+     <Text variant="h4">{exercise}</Text><Text color="secondary" variant="caption">Максимальная записанная нагрузка за день. Не обязательно килограммы: противовес и единицы требуют отдельного учёта.</Text>
+     {series.slice(-20).map(p=><View key={p.date} style={{gap:4}}><View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text variant="caption">{p.date}</Text><Text variant="caption">{p.load} × {p.sets} × {p.reps}</Text></View><View style={{height:10,borderRadius:5,backgroundColor:colors.border,overflow:'hidden'}}><View style={{width:(p.load/max*100)+'%' as `${number}%`,height:10,backgroundColor:colors.accent,borderRadius:5}}/></View></View>)}
+    </View>}
+   </>}
+   {error?<Text color="error">{error}</Text>:null}
+   {!sessions.length&&<Text color="secondary">Добавьте тренировку вручную или импортируйте заметки, чтобы увидеть реальные данные.</Text>}
+  </ScrollView>
+ </SafeAreaView>;
+}

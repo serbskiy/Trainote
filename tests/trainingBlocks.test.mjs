@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {SCHEMA} from '../src/db/schema.ts';
+import {SCHEDULE_MIGRATION} from '../src/db/scheduleSchema.ts';
+import {reconcileBlocks} from '../src/db/blockEngine.ts';
+import {validateBlock} from '../src/utils/trainingBlocks.ts';
+test('block validation',()=>{
+ assert.doesNotThrow(()=>validateBlock({name:'8',total:8,initialUsed:2,startDate:'2026-11-25',endDate:'2026-12-25'}));
+ assert.throws(()=>validateBlock({name:'8',total:8,initialUsed:9,startDate:'2026-11-25',endDate:''}));
+});
+test('completion, split, stable deductions, cancellation, reschedule, opt-out and no retroactive charge',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'),('b','B','x','x'); INSERT INTO training_blocks VALUES('ba','a','8',8,1,'2026-11-25','2026-12-25','2026-11-25 09:00:00',0),('bb','b','8',8,0,'2026-11-25',NULL,'2026-11-25 09:00:00',0);");
+  const add=db.prepare("INSERT INTO schedule_events(id,title,kind,date,time,duration,status,created_at,updated_at) VALUES(?,?,?,'2026-11-25',?,60,?,'x','x')");
+  add.run('old','old','personal','08:00','scheduled');add.run('split','split','split','10:00','scheduled');add.run('intro','intro','intro','11:00','scheduled');add.run('future','future','personal','18:00','scheduled');add.run('cancelled','cancelled','personal','09:00','cancelled');add.run('group','group','group','11:00','scheduled');add.run('optout','optout','personal','11:00','scheduled');
+  db.exec("INSERT INTO schedule_participants VALUES('old','a'),('split','a'),('split','b'),('intro','a'),('future','a'),('cancelled','a'),('group','a'),('optout','a'); INSERT INTO schedule_block_rules VALUES('group',1),('optout',0);");
+  const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+  const sync=()=>reconcileBlocks(c,'2026-11-25 13:00:00');
+  const count=()=>db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n;
+  await sync();await sync();assert.equal(count(),3);
+  assert.equal(db.prepare("SELECT status FROM schedule_events WHERE id='future'").get().status,'scheduled');
+  assert.equal(db.prepare("SELECT status FROM schedule_events WHERE id='cancelled'").get().status,'cancelled');
+  db.exec("UPDATE schedule_events SET status='no_show' WHERE id='split'");await sync();assert.equal(count(),1);
+  db.exec("UPDATE schedule_events SET status='scheduled',time='14:00' WHERE id='group'");await sync();assert.equal(count(),0);
+  db.exec("UPDATE schedule_events SET status='completed',time='10:00' WHERE id='split'");await sync();assert.equal(count(),2);
+  db.exec("DELETE FROM schedule_events WHERE id='split'");await sync();assert.equal(count(),0);
+ }finally{db.close();}
+});

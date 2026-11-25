@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '@/hooks/useTheme';
 import { ClientsProvider } from '@/hooks/useClients';
+import { TourProvider } from '@/components/GuidedTour';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 function Navigation() {
@@ -18,7 +19,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <ClientsProvider><Navigation /></ClientsProvider>
+        <ClientsProvider><TourProvider><Navigation /></TourProvider></ClientsProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

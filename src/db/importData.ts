@@ -1,4 +1,5 @@
 import {getDatabase} from './database';
+import {reconcileOnConnection} from './blocks';
 import {generateId} from '@/utils/id';
 import {prepareImport,type ImportMode,type ImportRow,type KnownClient,type KnownEvent} from '@/utils/importData';
 import type * as SQLite from 'expo-sqlite';
@@ -25,6 +26,7 @@ export async function commitImport(rows:ImportRow[],mode:ImportMode){
    else if(p.event){const e=p.event;await tx.runAsync('INSERT INTO schedule_events(id,title,kind,date,time,duration,notes,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',[id,e.title,e.kind,e.date,e.time,e.duration,e.notes,e.status,now,now]);for(const clientId of e.clientIds)await tx.runAsync('INSERT INTO schedule_participants(event_id,client_id) VALUES(?,?)',[id,clientId]);}
    count++;
   }
+  if(mode!=='clients')await reconcileOnConnection(tx);
  });
  return count;
 }

@@ -6,7 +6,7 @@ export const EVENT_KINDS = {
 export type EventKind=keyof typeof EVENT_KINDS;
 export const EVENT_STATUSES={scheduled:'Запланировано',completed:'Завершено',cancelled:'Отменено',no_show:'Неявка'} as const;
 export type EventStatus=keyof typeof EVENT_STATUSES;
-export type EventDraft={title:string;kind:EventKind;date:string;time:string;duration:number;notes:string;status:EventStatus;clientIds:string[]};
+export type EventDraft={title:string;kind:EventKind;date:string;time:string;duration:number;notes:string;status:EventStatus;clientIds:string[];countBlock?:boolean};
 export function minutes(time:string){
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return NaN;
  const [h,m]=time.split(':').map(Number);return h*60+m;

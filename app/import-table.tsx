@@ -1,10 +1,12 @@
 import React,{useState} from 'react';
-import {View,ScrollView,TextInput,TouchableOpacity,Alert,KeyboardAvoidingView,Platform,Keyboard} from 'react-native';
+import {View,ScrollView,TextInput,TouchableOpacity,KeyboardAvoidingView,Platform,Keyboard} from 'react-native';
+import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
+import {HelpButton} from '@/components/HelpButton';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
 import {parseRecords,parseWeek,type ImportMode,type ImportRow,type Prepared,type EventInput} from '@/utils/importData';
@@ -34,7 +36,7 @@ export default function ImportDataScreen(){
  const labels:Record<string,string>={name:'Имя',phone:'Телефон',telegram:'Telegram',email:'Почта',goal:'Цель',notes:'Заметки',title:'Название',date:'Дата ГГГГ-ММ-ДД',time:'Начало ЧЧ:ММ',duration:'Минуты',kind:'Категория',participants:'Участники (через |)',status:'Статус'};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Импорт таблицы</Text><Button size="sm" variant="ghost" title="Назад" disabled={busy} onPress={()=>router.back()}/></View>
+   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Импорт таблицы</Text><HelpButton topic="table"/><Button size="sm" variant="ghost" title="Назад" disabled={busy} onPress={()=>router.back()}/></View>
    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
     {!editing?<><Text color="secondary">Вставьте ссылку на Google Таблицу. Загружается выбранный лист; данные сохраняются только после подтверждения.</Text>
      <Input label="Ссылка на таблицу" value={link} disabled={busy} autoCorrect={false} autoCapitalize="none" onChangeText={v=>{setLink(v);reset();setSource('');setMode(null);}} placeholder="https://docs.google.com/spreadsheets/..."/>
@@ -42,10 +44,10 @@ export default function ImportDataScreen(){
      <Text variant="caption" color="secondary">Закрытые таблицы пока не поддерживают вход через Google. Не открывайте доступ к персональным данным. Используйте копирование ячеек.</Text>
      <Button variant="ghost" size="sm" title={manual?'Скрыть ручную вставку':'Вставить ячейки вместо ссылки'} disabled={busy} onPress={()=>setManual(v=>!v)}/>
      {mode&&<Text color="accent" variant="label">Распознано: {modes[mode]}</Text>}
-     {mode==='week'&&<><Input label="Дата понедельника" value={monday} onChangeText={v=>{setMonday(v);reset();}}/><Text variant="caption" color="secondary">Вставляйте одну неделю. Неизвестные длительности и категории нужно уточнить; названия клиентов должны совпадать с карточками.</Text></>}
+     {mode==='week'&&<><View style={{flexDirection:'row',alignItems:'center'}}><Text style={{flex:1}} color="secondary">Настройка недели</Text><HelpButton topic="week"/></View><Input label="Дата понедельника" value={monday} onChangeText={v=>{setMonday(v);reset();}}/><Text variant="caption" color="secondary">Вставляйте одну неделю. Неизвестные длительности и категории нужно уточнить; названия клиентов должны совпадать с карточками.</Text></>}
      {manual&&<TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setMode(null);reset();}} placeholder="Вставьте ячейки или CSV" placeholderTextColor={colors.textTertiary} autoCorrect={false} autoCapitalize="none" style={{minHeight:140,maxHeight:220,textAlignVertical:'top',padding:12,borderWidth:1,borderColor:colors.border,borderRadius:12,backgroundColor:colors.surface,color:colors.textPrimary}}/>}
      <Button title="Предварительный просмотр" disabled={!source.trim()} loading={busy} onPress={()=>{Keyboard.dismiss();void start();}}/>
-     {preview.length>0&&<><Text variant="h4">Готово {ready.length} из {preview.length}</Text><Text color="secondary" variant="caption">Дубликаты и ошибки не импортируются. Нажмите «Уточнить», чтобы исправить строку.</Text>
+     {preview.length>0&&<><View style={{flexDirection:'row',alignItems:'center'}}><Text variant="h4" style={{flex:1}}>Готово {ready.length} из {preview.length}</Text><HelpButton topic="preview"/></View><Text color="secondary" variant="caption">Дубликаты и ошибки не импортируются. Нажмите «Уточнить», чтобы исправить строку.</Text>
      {preview.map(p=>{const included=!excluded.includes(p.row.id);const d=p.row.data;const name='name' in d?d.name:d.title;return <View key={p.row.id} style={{backgroundColor:colors.surface,borderRadius:12,padding:12,gap:6}}>
       <Text weight="semibold">{name||'Без названия'}</Text><Text variant="caption" color="secondary">{p.row.source}{'date' in d?' · '+d.date+' '+d.time+' · '+(d.duration||'?')+' мин':''}</Text>
       <Text variant="caption" color={p.state==='ready'?'success':p.state==='duplicate'?'warning':'error'}>{included?p.message:'Исключено'}</Text>

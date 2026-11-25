@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
+import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import {Alert} from '@/utils/platformAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isTelegramUsername, normalizeTelegram } from '@/utils/contacts';
 import { useTheme } from '@/hooks/useTheme';
@@ -9,6 +10,9 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import type { Client } from '@/db/database';
 import { useClients } from '@/hooks/useClients';
+import { HelpButton } from '@/components/HelpButton';
+import { useRouter } from 'expo-router';
+import { TourAnchor } from '@/components/GuidedTour';
 
 const EmptyState: React.FC = () => {
   const { spacing } = useTheme();
@@ -306,6 +310,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
 
 const ClientsScreen: React.FC = () => {
   const { spacing, colors } = useTheme();
+  const router=useRouter();
   const styles = makeStyles(colors);
   const { clients, archivedClients, loading, error, addClient, editClient, archiveClient, deleteClient } = useClients();
   const [showArchive, setShowArchive] = useState(false);
@@ -375,19 +380,21 @@ const ClientsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
+      <TourAnchor id="clients" style={styles.header}>
         <Text variant="h1" style={styles.title}>Подопечные</Text>
+        <HelpButton topic="clients"/>
         <Button
           variant="primary"
           size="sm"
           title="+ Добавить"
           onPress={handleAddClient}
         />
-      </View>
+      </TourAnchor>
       <View style={{flexDirection:'row',gap:8,marginBottom:16}}>
         <Button size="sm" variant={showArchive ? 'secondary' : 'primary'} title={`Активные (${clients.length})`} onPress={() => setShowArchive(false)} />
         <Button size="sm" variant={showArchive ? 'primary' : 'secondary'} title={`Архив (${archivedClients.length})`} onPress={() => setShowArchive(true)} />
       </View>
+      <Button title="Блоки тренировок" size="sm" variant="secondary" onPress={()=>router.push('/training-blocks')} style={{marginBottom:12}}/>
       <FlatList
         data={showArchive ? archivedClients : clients}
         renderItem={renderClientItem}

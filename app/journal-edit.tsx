@@ -1,0 +1,71 @@
+import React,{useEffect,useState} from 'react';
+import {View,ScrollView,TouchableOpacity} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useLocalSearchParams,useRouter} from 'expo-router';
+import {useTheme} from '@/hooks/useTheme';
+import {useClients} from '@/hooks/useClients';
+import {Text} from '@/components/Text';
+import {Button} from '@/components/Button';
+import {Input} from '@/components/Input';
+import {HelpButton} from '@/components/HelpButton';
+import {ExercisePicker} from '@/components/ExercisePicker';
+import {Alert} from '@/utils/platformAlert';
+import {localDateKey} from '@/utils/calendarDate';
+import {exerciseInput,makeSession,type ExerciseInput} from '@/utils/journalEntry';
+import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
+export default function JournalEdit(){
+ const {colors,spacing}=useTheme(),router=useRouter(),{id}=useLocalSearchParams<{id?:string}>(),{clients,archivedClients}=useClients();
+ const [clientId,setClientId]=useState(''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
+ const [picker,setPicker]=useState<number|null>(null);
+ const [rows,setRows]=useState<ExerciseInput[]>([exerciseInput()]),[loading,setLoading]=useState(!!id),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{
+  if(!id)return;
+  let active=true;
+  void getJournal().then(all=>{
+   if(!active)return;const s=all.find(x=>x.id===id);if(!s)throw Error('Тренировка не найдена');
+   setClientId(s.clientId);setDate(s.date);setTitle(s.title);setRows(s.exercises.map(exerciseInput));
+  }).catch(e=>{if(active)setError(e instanceof Error?e.message:'Ошибка загрузки');}).finally(()=>{if(active)setLoading(false);});
+  return()=>{active=false;};
+ },[id]);
+ const people=[...clients,...archivedClients.filter(c=>id&&c.id===clientId)];
+ const change=(i:number,k:keyof ExerciseInput,v:string)=>setRows(old=>old.map((e,j)=>j===i?{...e,[k]:v}:e));
+ const save=async()=>{
+  if(busy||loading)return;setError('');
+  try{
+   if(!people.some(c=>c.id===clientId))throw Error('Выберите подопечного');
+   const s=makeSession(date,title,rows);setBusy(true);
+   if(id)await updateJournal(id,clientId,s);
+   else {const result=await importTrainingNotes(clientId,[s]);if(!result.inserted)throw Error('Такая тренировка уже есть в истории');}
+   router.back();
+  }catch(e){setError(e instanceof Error?e.message:'Не удалось сохранить');}finally{setBusy(false);}
+ };
+ const remove=()=>{if(!id||busy||loading)return;Alert.alert('Удалить тренировку из дневника?','Расписание и блоки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setBusy(true);try{await deleteJournal(id);router.back();}catch(e){setError(e instanceof Error?e.message:'Не удалось удалить');}finally{setBusy(false);}}}]);};
+ return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
+  <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>{id?'Редактировать тренировку':'Новая тренировка'}</Text><HelpButton topic="journalEdit"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
+  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
+   {loading?<Text>Загрузка…</Text>:<>
+    <Text variant="label">Подопечный</Text>
+    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>setClientId(c.id)} style={{padding:10,borderRadius:10,backgroundColor:clientId===c.id?colors.accent:colors.surface}}><Text color={clientId===c.id?'inverse':'primary'}>{c.name}</Text></TouchableOpacity>)}</View>
+    {!people.length&&<Text color="warning">Добавьте подопечного перед созданием тренировки.</Text>}
+    <Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
+    <Input label="Название" value={title} onChangeText={setTitle}/>
+    {rows.map((r,i)=><View key={i} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
+     <Input label="Название упражнения" value={r.name} onChangeText={v=>change(i,'name',v)}/>
+     <Button title="Выбрать из каталога" size="sm" variant="ghost" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
+     {picker===i&&<ExercisePicker onChoose={name=>{change(i,'name',name);setPicker(null);}} onClose={()=>setPicker(null)}/>}
+     <View style={{flexDirection:'row',gap:8}}>
+      <View style={{flex:1,minWidth:0}}><Input label="Нагрузка" keyboardType="decimal-pad" value={r.load} onChangeText={v=>change(i,'load',v)}/></View>
+      <View style={{flex:1,minWidth:0}}><Input label="Подходы" keyboardType="number-pad" value={r.sets} onChangeText={v=>change(i,'sets',v)}/></View>
+      <View style={{flex:1,minWidth:0}}><Input label="Повторы" keyboardType="number-pad" value={r.reps} onChangeText={v=>change(i,'reps',v)}/></View>
+     </View>
+     <Input label="Исходная запись / комментарий" value={r.raw} onChangeText={v=>change(i,'raw',v)}/>
+    </View>)}
+    <Button title="+ Упражнение" variant="secondary" disabled={busy||rows.length>=100} onPress={()=>setRows(old=>[...old,exerciseInput()])}/>
+    <Button title="Сохранить тренировку" loading={busy} onPress={()=>void save()}/>
+    {id&&<Button title="Удалить тренировку" variant="danger" disabled={busy} onPress={remove}/>}
+   </>}
+   {error?<Text color="error">{error}</Text>:null}
+  </ScrollView>
+ </SafeAreaView>;
+}

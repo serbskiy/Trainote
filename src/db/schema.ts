@@ -84,6 +84,25 @@ CREATE TABLE IF NOT EXISTS journal_exercises (
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
 
+-- Non-financial training blocks; legacy subscriptions are preserved separately.
+CREATE TABLE IF NOT EXISTS training_blocks (
+ id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+ name TEXT NOT NULL, total INTEGER NOT NULL CHECK(total>0), initial_used INTEGER NOT NULL CHECK(initial_used>=0 AND initial_used<=total),
+ start_date TEXT NOT NULL, end_date TEXT, created_local TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0 CHECK(closed IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS schedule_block_rules (
+ event_id TEXT PRIMARY KEY REFERENCES schedule_events(id) ON DELETE CASCADE,
+ counted INTEGER NOT NULL CHECK(counted IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS block_debits (
+ event_id TEXT NOT NULL REFERENCES schedule_events(id) ON DELETE CASCADE,
+ client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+ block_id TEXT NOT NULL REFERENCES training_blocks(id) ON DELETE CASCADE,
+ PRIMARY KEY(event_id,client_id)
+);
+CREATE INDEX IF NOT EXISTS idx_blocks_client ON training_blocks(client_id,start_date);
+CREATE INDEX IF NOT EXISTS idx_debits_block ON block_debits(block_id);
+
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_workouts_date ON workouts(date);
 CREATE INDEX IF NOT EXISTS idx_workouts_client ON workouts(client_id);
