@@ -1,10 +1,13 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
+import { Platform, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const desktop = Platform.OS === 'web' && width >= 900;
 
   return (
     <Tabs
@@ -12,11 +15,13 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textTertiary,
         headerShown: false,
+        tabBarPosition: desktop ? 'left' : 'bottom',
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.divider,
           paddingBottom: 8,
           paddingTop: 4,
+          ...(desktop ? { width: 200, paddingTop: 24 } : {}),
         },
         tabBarItemStyle: {
           paddingBottom: 4,
