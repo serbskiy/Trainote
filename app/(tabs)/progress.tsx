@@ -8,10 +8,13 @@ import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
+import { Button } from '@/components/Button';
+import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const ProgressScreen: React.FC = () => {
   const { colors, spacing, typography } = useTheme();
+  const router = useRouter();
 
   const styles = StyleSheet.create({
     container: {
@@ -106,6 +109,7 @@ const ProgressScreen: React.FC = () => {
         <Text style={styles.subtitle}>Аналитика тренировок и клиентов</Text>
       </View>
 
+      <Button title="Тренировочный дневник" onPress={()=>router.push('/training-notes')} style={{marginBottom:spacing.md}}/>
       <View style={styles.card}>
         <MaterialCommunityIcons name="chart-areaspline" size={56} color={colors.accent} style={styles.icon} />
         <Text style={styles.cardTitle}>Аналитика в разработке</Text>

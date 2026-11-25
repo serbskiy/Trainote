@@ -11,5 +11,7 @@ export const CLIENT_DELETE_SQL = [
   'DELETE FROM schedule_participants WHERE client_id = ?',
   'DELETE FROM workouts WHERE client_id = ?',
   'DELETE FROM subscriptions WHERE client_id = ?',
+  'DELETE FROM journal_exercises WHERE session_id IN (SELECT id FROM journal_sessions WHERE client_id = ?)',
+  'DELETE FROM journal_sessions WHERE client_id = ?',
   'DELETE FROM clients WHERE id = ?',
 ] as const;
