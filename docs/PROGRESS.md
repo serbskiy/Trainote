@@ -142,3 +142,10 @@ SafeAreaProvider внутри полноэкранного Modal редакто�
 
 ## Device feedback — client-first journal and forms (PR 12)
 Client format online/offline is editable, new manual and note-import clients require a selection, old clients and generic CSV imports remain unspecified. Additive SQLite and server migrations; backup v1 accepts old rows and validates format. Journal and progress list/search/filter by client; direct link from client row; scoped edit/import, mismatched note name rejected, no mixed history. Exercise suggestions as you type, original Bulgarian variants. Shared FormScroll applied to all text-entry screens, keyboard avoidance added where absent, field/section error anchors in client, journal, event and block editors. Actual iOS keyboard tests and authenticated browser runtime still pending. Browser smoke updated. Sync not enabled; different devices remain independent; PC report not yet reproduced.
+
+
+## PR 12/13 merged — testable unified application
+PR 12 head 8e612f7 (28 tests), PR 13 head 64df873 (30 tests): verify, browser runtime and PostgreSQL isolation all successful. Master 298b4173 has identical file content to tested PR 13. Catalogue: 85 unique exercises; individual sets, copy-last, history, best recorded set progress and backup v2 accepting v1. Actual iPhone keyboard behavior and configured desktop/account acceptance remain open. Do not reset the legacy workspace. Sync not enabled.
+
+## Client sync contract — first server increment (pending CI)
+Migration 003 adds authenticated full-snapshot mutation RPC, revisions, retry receipts and scrubbed tombstones. App remains local-first; PowerSync integration, related entities, durable queue, conflict UI, retention and real-device acceptance remain separate.
