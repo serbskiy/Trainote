@@ -61,6 +61,29 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TEXT NOT NULL
 );
 
+-- Imported training history (separate from timed schedule events)
+CREATE TABLE IF NOT EXISTS journal_sessions (
+ id TEXT PRIMARY KEY,
+ client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+ date TEXT NOT NULL,
+ title TEXT NOT NULL,
+ fingerprint TEXT NOT NULL,
+ created_at TEXT NOT NULL,
+ UNIQUE(client_id,fingerprint)
+);
+CREATE TABLE IF NOT EXISTS journal_exercises (
+ id TEXT PRIMARY KEY,
+ session_id TEXT NOT NULL REFERENCES journal_sessions(id) ON DELETE CASCADE,
+ position INTEGER NOT NULL,
+ raw TEXT NOT NULL,
+ name TEXT NOT NULL,
+ load REAL,
+ sets INTEGER,
+ reps INTEGER,
+ ambiguous INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
+
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_workouts_date ON workouts(date);
 CREATE INDEX IF NOT EXISTS idx_workouts_client ON workouts(client_id);
