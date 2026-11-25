@@ -40,9 +40,11 @@ export async function importTrainingNotes(clientId:string,sessions:NoteSession[]
 }
 export async function getJournal():Promise<JournalSession[]>{
  const db=await getDatabase();
- const sessions=await db.getAllAsync<{id:string;client_id:string;client_name:string;date:string;title:string}>('SELECT s.id,s.client_id,c.name AS client_name,s.date,s.title FROM journal_sessions s JOIN clients c ON c.id=s.client_id ORDER BY s.date DESC,s.created_at DESC');
- const entries=await db.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number}>('SELECT id,session_id,raw,name,load,sets,reps,ambiguous FROM journal_exercises ORDER BY position');
- const sets=await db.getAllAsync<NoteSet&{exercise_id:string}>('SELECT exercise_id,load,reps FROM journal_sets ORDER BY position');
+ let result:JournalSession[]=[];
+ await db.withExclusiveTransactionAsync(async tx=>{
+ const sessions=await tx.getAllAsync<{id:string;client_id:string;client_name:string;date:string;title:string}>('SELECT s.id,s.client_id,c.name AS client_name,s.date,s.title FROM journal_sessions s JOIN clients c ON c.id=s.client_id ORDER BY s.date DESC,s.created_at DESC');
+ const entries=await tx.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number}>('SELECT id,session_id,raw,name,load,sets,reps,ambiguous FROM journal_exercises ORDER BY position');
+ const sets=await tx.getAllAsync<NoteSet&{exercise_id:string}>('SELECT exercise_id,load,reps FROM journal_sets ORDER BY position');
  const byExercise=new Map<string,NoteSet[]>();
  for(const set of sets){const list=byExercise.get(set.exercise_id)??[];list.push({load:set.load,reps:set.reps});byExercise.set(set.exercise_id,list);}
  const bySession=new Map<string,NoteExercise[]>();
@@ -51,7 +53,9 @@ export async function getJournal():Promise<JournalSession[]>{
   list.push({raw:e.raw,name:e.name,load:e.load,sets:e.sets,reps:e.reps,ambiguous:!!e.ambiguous,...(details?.length?{setDetails:details}:{})});
   bySession.set(e.session_id,list);
  }
- return sessions.map(s=>({id:s.id,clientId:s.client_id,clientName:s.client_name,date:s.date,title:s.title,exercises:bySession.get(s.id)??[]}));
+ result=sessions.map(s=>({id:s.id,clientId:s.client_id,clientName:s.client_name,date:s.date,title:s.title,exercises:bySession.get(s.id)??[]}));
+ });
+ return result;
 }
 
 // Journal editing is independent from timed schedule events.
@@ -64,6 +68,7 @@ export async function updateJournal(id:string,clientId:string,s:NoteSession){
   if(prior)throw Error('Такая тренировка уже есть в истории');
   const result=await tx.runAsync('UPDATE journal_sessions SET client_id=?,date=?,title=?,fingerprint=? WHERE id=?',[clientId,s.date,s.title,sessionFingerprint(s),id]);
   if(!result.changes)throw Error('Тренировка не найдена');
+  await tx.runAsync('DELETE FROM journal_sets WHERE exercise_id IN (SELECT id FROM journal_exercises WHERE session_id=?)',[id]);
   await tx.runAsync('DELETE FROM journal_exercises WHERE session_id=?',[id]);
   await insertExercises(tx,id,s.exercises);
  });
@@ -71,6 +76,7 @@ export async function updateJournal(id:string,clientId:string,s:NoteSession){
 export async function deleteJournal(id:string){
  const db=await getDatabase();
  await db.withExclusiveTransactionAsync(async tx=>{
+  await tx.runAsync('DELETE FROM journal_sets WHERE exercise_id IN (SELECT id FROM journal_exercises WHERE session_id=?)',[id]);
   await tx.runAsync('DELETE FROM journal_exercises WHERE session_id=?',[id]);
   const result=await tx.runAsync('DELETE FROM journal_sessions WHERE id=?',[id]);
   if(!result.changes)throw Error('Тренировка не найдена');
