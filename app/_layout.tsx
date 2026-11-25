@@ -1,14 +1,25 @@
 import React from 'react';
-import { Slot } from 'expo-router';
-import { ThemeProvider } from '@/hooks/useTheme';
+import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { ThemeProvider, useTheme } from '@/hooks/useTheme';
+import { ClientsProvider } from '@/hooks/useClients';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+function Navigation() {
+  const { colors, resolvedMode } = useTheme();
+  return (
+    <>
+      <StatusBar style={resolvedMode === 'dark' ? 'light' : 'dark'} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }} />
+    </>
+  );
+}
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <SafeAreaProvider>
-        <Slot />
-      </SafeAreaProvider>
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ClientsProvider><Navigation /></ClientsProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
   );
 }

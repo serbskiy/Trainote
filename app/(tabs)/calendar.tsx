@@ -6,6 +6,8 @@
 import React, { useState } from 'react';
 import { View, FlatList, StyleSheet, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { localDateKey, sessionCount } from '@/utils/calendarDate';
+import type { Workout } from '@/db/database';
 import { useTheme } from '@/hooks/useTheme';
 import { useWorkouts } from '@/hooks/useWorkouts';
 import { useClients } from '@/hooks/useClients';
@@ -21,12 +23,12 @@ const CalendarScreen: React.FC = () => {
   const { colors, spacing, typography } = useTheme();
 
   // Format current date as YYYY-MM-DD
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = localDateKey(new Date());
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
   const [modalVisible, setModalVisible] = useState(false);
 
   // Form state for new workout
-  const { clients } = useClients();
+  const { clients, loading: clientsLoading, error: clientsError } = useClients();
   const [selectedClientId, setSelectedClientId] = useState<string>(clients[0]?.id || '');
   const [time, setTime] = useState('10:00');
   const [duration, setDuration] = useState('60');
@@ -40,18 +42,20 @@ const CalendarScreen: React.FC = () => {
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() + i);
-    const dateString = d.toISOString().split('T')[0];
+    const dateString = localDateKey(d);
     const dayName = d.toLocaleDateString('ru-RU', { weekday: 'short' });
     const dayNum = d.getDate();
     return { dateString, dayName, dayNum };
   });
 
   const handleOpenAdd = () => {
+    if (clientsLoading) { alert('Подопечные загружаются. Попробуйте ещё раз.'); return; }
+    if (clientsError) { alert('Не удалось загрузить подопечных.'); return; }
     if (clients.length === 0) {
       alert('Сначала добавьте хотя бы одного подопечного в разделе «Подопечные»');
       return;
     }
-    if (!selectedClientId && clients[0]) {
+    if (!clients.some(c => c.id === selectedClientId) && clients[0]) {
       setSelectedClientId(clients[0].id);
     }
     setModalVisible(true);
@@ -59,9 +63,9 @@ const CalendarScreen: React.FC = () => {
 
   const validate = () => {
     const errs: Record<string, string> = {};
-    if (!selectedClientId) errs.client = 'Выберите подопечного';
-    if (!time.trim()) errs.time = 'Укажите время';
-    if (!duration.trim() || isNaN(Number(duration))) errs.duration = 'Укажите длительность в минутах';
+    if (!clients.some(c => c.id === selectedClientId)) errs.client = 'Выберите подопечного';
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) errs.time = 'Введите время в формате ЧЧ:ММ';
+    if (!Number.isSafeInteger(Number(duration)) || Number(duration) <= 0) errs.duration = 'Укажите длительность в минутах';
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -121,8 +125,8 @@ const CalendarScreen: React.FC = () => {
       borderColor: colors.border,
     },
     dayCardActive: {
-      backgroundColor: colors.error,
-      borderColor: colors.error,
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
     dayName: {
       fontSize: 12,
@@ -249,8 +253,8 @@ const CalendarScreen: React.FC = () => {
       borderColor: colors.border,
     },
     clientChipActive: {
-      backgroundColor: colors.error,
-      borderColor: colors.error,
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
     },
     clientChipText: {
       fontSize: 14,
@@ -269,7 +273,7 @@ const CalendarScreen: React.FC = () => {
     },
   });
 
-  const renderWorkoutItem = ({ item }: { item: any }) => {
+  const renderWorkoutItem = ({ item }: { item: Workout }) => {
     const client = clients.find(c => c.id === item.clientId);
     return (
       <Card style={styles.card}>
@@ -315,9 +319,9 @@ const CalendarScreen: React.FC = () => {
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>
-          Занятия на {new Date(selectedDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
+          Занятия на {new Date(selectedDate + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
         </Text>
-        <Text style={{ fontSize: 13, color: colors.textTertiary }}>{workouts.length} залл.</Text>
+        <Text style={{ fontSize: 13, color: colors.textTertiary }}>{sessionCount(workouts.length)}</Text>
       </View>
 
       <FlatList

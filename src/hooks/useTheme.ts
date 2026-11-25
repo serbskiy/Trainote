@@ -31,18 +31,19 @@ const resolveThemeMode = (mode: ThemeModeExtended, systemScheme: 'light' | 'dark
 };
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  const [themeMode, setThemeModeState] = useState<ThemeModeExtended>('system');
+  const [themeMode, setThemeModeState] = useState<ThemeModeExtended>('dark');
   const [isLoaded, setIsLoaded] = useState(false);
   const systemColorScheme = useColorScheme();
   const isMountedRef = React.useRef(true);
 
   // Load persisted theme on mount
   useEffect(() => {
+    isMountedRef.current = true;
     const loadTheme = async () => {
       try {
         const stored = await AsyncStorage.getItem(THEME_STORAGE_KEY);
         if (stored && (stored === 'light' || stored === 'dark' || stored === 'system')) {
-          setThemeModeState(stored as ThemeModeExtended);
+          if (isMountedRef.current) setThemeModeState(stored as ThemeModeExtended);
         }
       } catch (e) {
         console.warn('Failed to load theme from storage:', e);
@@ -61,7 +62,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
   // Resolved mode computed directly - no useEffect setState needed
   const resolvedMode = useMemo(() => {
-    if (!isLoaded) return 'light';
+    if (!isLoaded) return 'dark';
     return resolveThemeMode(themeMode, systemColorScheme);
   }, [themeMode, systemColorScheme, isLoaded]);
 

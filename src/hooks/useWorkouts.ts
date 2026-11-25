@@ -1,7 +1,8 @@
 /**
  * SQLite-backed workouts for a calendar day.
  */
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { getWorkoutsByDate, createWorkout, type Workout } from '@/db/database';
 
 type Snapshot = { date: string; workouts: Workout[]; error: string | null };
@@ -13,7 +14,7 @@ export const useWorkouts = (date?: string) => {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const requestId = useRef(0);
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     if (!date) return;
     let active = true;
     const id = ++requestId.current;
@@ -32,7 +33,7 @@ export const useWorkouts = (date?: string) => {
     );
 
     return () => { active = false; };
-  }, [date]);
+  }, [date]));
 
   const loadWorkouts = useCallback(async (dateToLoad: string) => {
     const id = ++requestId.current;

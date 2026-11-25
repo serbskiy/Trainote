@@ -4,13 +4,16 @@
  */
 
 import React from 'react';
-import { View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import { View, StyleSheet, Platform, TouchableOpacity, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Card } from '@/components/Card';
 
 const SettingsScreen: React.FC = () => {
+  const router = useRouter();
   const { themeMode, setThemeMode, colors, spacing, typography } = useTheme();
 
   const styles = StyleSheet.create({
@@ -135,8 +138,10 @@ const SettingsScreen: React.FC = () => {
   // Need to import TouchableOpacity
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
       <View style={styles.header}>
         <Text variant="h1" style={styles.title}>Настройки</Text>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')} style={{ padding: spacing.sm }}><MaterialCommunityIcons name="close" size={26} color={colors.textPrimary} /></TouchableOpacity>
       </View>
 
       <Card style={styles.card}>
@@ -166,6 +171,7 @@ const SettingsScreen: React.FC = () => {
       <Text variant="caption" style={styles.version}>
         Trainote — Рабочий ассистент тренера
       </Text>
+      </ScrollView>
     </SafeAreaView>
   );
 };

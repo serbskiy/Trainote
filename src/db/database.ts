@@ -11,22 +11,29 @@ import { generateId } from '@/utils/id';
 export type { Client, Workout, Subscription, Notification };
 
 let db: SQLite.SQLiteDatabase | null = null;
+let opening: Promise<SQLite.SQLiteDatabase> | null = null;
 
 export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) return db;
-
-  db = await SQLite.openDatabaseAsync('trainote.db');
-
-  // Enable foreign keys
-  await db.execAsync('PRAGMA foreign_keys = ON;');
-
-  // Initialize schema
-  await db.execAsync(SCHEMA);
-
-  return db;
+  if (!opening) {
+    opening = (async () => {
+      const connection = await SQLite.openDatabaseAsync('trainote.db');
+      try {
+        await connection.execAsync('PRAGMA foreign_keys = ON;');
+        await connection.execAsync(SCHEMA);
+        db = connection;
+        return connection;
+      } catch (e) {
+        await connection.closeAsync();
+        throw e;
+      }
+    })().finally(() => { opening = null; });
+  }
+  return opening;
 };
 
 export const closeDatabase = async (): Promise<void> => {
+  if (opening) await opening;
   if (db) {
     await db.closeAsync();
     db = null;
@@ -97,10 +104,10 @@ export const updateClient = async (id: string, updates: Partial<Omit<Client, 'id
   const values: any[] = [];
 
   for (const [key, value] of Object.entries(updates)) {
-    if (key !== 'id' && key !== 'createdAt') {
+    if (['name','phone','email','goal','notes','avatarColor','archived'].includes(key)) {
       const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
       fields.push(`${snakeKey} = ?`);
-      values.push(value);
+      values.push(value ?? null);
     }
   }
 

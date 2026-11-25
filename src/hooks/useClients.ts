@@ -3,10 +3,10 @@
  * Manages client data with SQLite persistence
  */
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import React, { createContext, useContext, type ReactNode, useState, useEffect, useCallback, useRef } from 'react';
 import { getClients, createClient, updateClient, archiveClient, deleteClient, type Client } from '@/db/database';
 
-export const useClients = () => {
+const useClientsState = () => {
   const [clients, setClients] = useState<Client[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,3 +93,14 @@ export const useClients = () => {
     refresh: loadClients,
   };
 };
+
+const ClientsContext = createContext<ReturnType<typeof useClientsState> | null>(null);
+export function ClientsProvider({ children }: { children: ReactNode }) {
+  const value = useClientsState();
+  return React.createElement(ClientsContext.Provider, { value }, children);
+}
+export function useClients() {
+  const value = useContext(ClientsContext);
+  if (!value) throw new Error('ClientsProvider is missing');
+  return value;
+}

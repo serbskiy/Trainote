@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
@@ -100,6 +100,7 @@ const ProgressScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
       <View style={styles.header}>
         <Text style={styles.title}>Прогресс</Text>
         <Text style={styles.subtitle}>Аналитика тренировок и клиентов</Text>
@@ -122,11 +123,11 @@ const ProgressScreen: React.FC = () => {
                 <Text style={styles.featureLabel}>{feature.label}</Text>
                 <Text style={styles.featureDesc}>{feature.desc}</Text>
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textTertiary} />
             </View>
           ))}
         </View>
       </View>
+      </ScrollView>
     </SafeAreaView>
   );
 };
