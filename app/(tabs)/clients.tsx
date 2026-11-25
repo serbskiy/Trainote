@@ -30,7 +30,7 @@ const EmptyState: React.FC = () => {
 
 const AVATAR_COLORS = ['#5A8A8A', '#C4A35A', '#B86A6A', '#6A9C6A', '#A8C8C8', '#7AB8B8', '#D4B87A', '#D08A8A', '#8AC08A', '#9AD0D0'];
 
-type ClientForm = Pick<Client, 'name' | 'phone' | 'telegram' | 'email' | 'goal' | 'notes' | 'avatarColor'>;
+type ClientForm = Pick<Client, 'name' | 'phone' | 'telegram' | 'email' | 'goal' | 'notes' | 'avatarColor' | 'trainingFormat'>;
 
 const ClientModal: React.FC<{
   visible: boolean;
@@ -42,6 +42,7 @@ const ClientModal: React.FC<{
 }> = ({ visible, onClose, onSubmit, initialData, isEditing, onDelete }) => {
   const { colors, spacing } = useTheme();
   const styles = makeStyles(colors);
+  const [trainingFormat,setTrainingFormat]=useState<Client['trainingFormat']>(initialData?.trainingFormat??'unspecified');
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(initialData?.name || '');
   const [phone, setPhone] = useState(initialData?.phone || '');
@@ -56,6 +57,7 @@ const ClientModal: React.FC<{
     const newErrors: Record<string, string> = {};
     if (!name.trim()) newErrors.name = 'Имя обязательно';
     if (telegram.trim() && !isTelegramUsername(normalizeTelegram(telegram))) newErrors.telegram = 'Введите имя пользователя Telegram, например @trainer';
+    if (!isEditing && (!trainingFormat || trainingFormat==='unspecified')) newErrors.trainingFormat='Выберите формат занятий';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -72,6 +74,7 @@ const ClientModal: React.FC<{
         goal: goal.trim(),
         notes: notes.trim(),
         avatarColor,
+        trainingFormat,
       });
       onClose();
     } catch (e) {
@@ -133,6 +136,7 @@ const ClientModal: React.FC<{
               error={errors.name}
               autoCapitalize="words"
             />
+            <View style={{gap:8}}><Text variant="label">Формат занятий *</Text><View style={{flexDirection:'row',gap:8}}>{(['offline','online'] as const).map(format=><Button key={format} title={format==='online'?'Онлайн':'Офлайн'} variant={trainingFormat===format?'primary':'secondary'} size="sm" onPress={()=>setTrainingFormat(format)}/>)}</View>{errors.trainingFormat?<Text color="error">{errors.trainingFormat}</Text>:null}</View>
             <Input
               label="Телефон"
               value={phone}
@@ -368,9 +372,11 @@ const ClientsScreen: React.FC = () => {
         <Avatar name={item.name} size="md" color={item.avatarColor} />
         <View style={styles.info}>
           <Text style={styles.name}>{item.name}{item.pinned?' · Закреплён':''}</Text>
+          <Text variant="caption" color="accent">{item.trainingFormat==='online'?'Онлайн':item.trainingFormat==='offline'?'Офлайн':'Формат не указан'}</Text>
           <Text style={styles.goal} numberOfLines={1}>{item.goal || 'Цель не указана'}</Text>
           {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Дневник ${item.name}`} onPress={()=>router.push({pathname:'/training-notes',params:{clientId:item.id}})} style={{padding:8}}><MaterialCommunityIcons name="book-open-variant" size={22} color={colors.accent}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.pinned?'Открепить':'Закрепить'} onPress={()=>void handlePin(item)} style={{padding:8}}><MaterialCommunityIcons name={item.pinned?'pin':'pin-outline'} size={21} color={item.pinned?colors.accent:colors.textSecondary}/></TouchableOpacity>
         <TouchableOpacity
           onPress={() => { if (item.archived) void handleRestore(item.id); else handleArchive(item.id); }}
