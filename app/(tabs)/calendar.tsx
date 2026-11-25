@@ -5,6 +5,7 @@ import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {useSchedule} from '@/hooks/useSchedule';
 import {Alert} from '@/utils/platformAlert';
+import {CalendarMonth,DailyTimeline} from '@/components/CalendarWidgets';
 import {monthDays,moveMonth} from '@/utils/calendarViews';
 import {saveSchedule,saveWeeklySchedule,deleteSchedule,type ScheduleEvent} from '@/db/schedule';
 import {localDateKey,sessionCount} from '@/utils/calendarDate';
@@ -70,6 +71,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
 export default function CalendarScreen(){
  const {colors,spacing}=useTheme(),today=localDateKey(new Date());
  const [date,setDate]=useState(today),[mode,setMode]=useState<'day'|'week'|'month'>('day');
+ const [timeline,setTimeline]=useState(false);
  const [form,setForm]=useState<{initial:EventDraft;editing?:ScheduleEvent}|null>(null);
  const weekStart=monday(date),monthGrid=monthDays(date);
  const start=mode==='month'?monthGrid[0]:weekStart,end=mode==='month'?monthGrid[41]:shift(weekStart,6);
@@ -98,10 +100,11 @@ export default function CalendarScreen(){
     <Text variant="labelLarge" align="center" style={{flex:1,minWidth:0}}>{mode==='month'?new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'}):pretty(start)+' – '+pretty(end)}</Text>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Следующий период" onPress={()=>navigate(1)}><MaterialCommunityIcons name="chevron-right" size={28} color={colors.textPrimary}/></TouchableOpacity>
    </View>
-   {mode==='month'&&<View style={{flexDirection:'row'}}>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><Text key={day} align="center" variant="caption" color="secondary" style={{flex:1}}>{day}</Text>)}</View>}
-   <View style={{flexDirection:'row',flexWrap:mode==='month'?'wrap':'nowrap',gap:0}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);if(mode!=='month')setMode('day');}} style={{...(mode==='month'?{width:'14.2857%' as const}:{flex:1}),minWidth:0,alignItems:'center',paddingVertical:mode==='month'?5:8,borderRadius:10,opacity:mode==='month'&&d.slice(0,7)!==date.slice(0,7)?0.55:1,backgroundColor:selected?colors.accent:colors.surface}}>{mode!=='month'&&<Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text>}<Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{events.some(e=>e.date===d)?String(events.filter(e=>e.date===d).length):' '}</Text></TouchableOpacity>;})}</View>
+   {mode==='month'?<CalendarMonth date={date} events={events} onSelect={setDate}/>:<View style={{flexDirection:'row',gap:4}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);setMode('day');}} style={{flex:1,minWidth:0,alignItems:'center',paddingVertical:8,borderRadius:10,backgroundColor:selected?colors.accent:colors.surface}}><Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text><Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{events.some(e=>e.date===d)?String(events.filter(e=>e.date===d).length):' '}</Text></TouchableOpacity>;})}</View>}
+   {mode==='day'&&<Button size="sm" variant="secondary" title={timeline?'Список занятий':'Временная сетка'} onPress={()=>setTimeline(v=>!v)}/>}
+
   </View>
-  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.lg}}>{loading?<Text color="secondary">Загрузка…</Text>:error?<><Text color="error">Не удалось загрузить расписание</Text><Button title="Повторить" onPress={()=>void refresh()}/></>:mode==='week'?days.map(renderDay):renderDay(date)}</ScrollView>
+  {mode==='day'&&timeline&&!loading&&!error?<DailyTimeline date={date} events={events.filter(e=>e.date===date)} onSelect={e=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})}/>:<ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.lg}}>{loading?<Text color="secondary">Загрузка…</Text>:error?<><Text color="error">Не удалось загрузить расписание</Text><Button title="Повторить" onPress={()=>void refresh()}/></>:mode==='week'?days.map(renderDay):renderDay(date)}</ScrollView>}
   {form&&<EventForm initial={form.initial} editing={form.editing} onClose={()=>setForm(null)} onSaved={refresh}/>}
  </SafeAreaView>;
 }

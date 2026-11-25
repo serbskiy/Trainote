@@ -1,3 +1,4 @@
+import Papa from 'papaparse';
 import {EVENT_KINDS,EVENT_STATUSES,minutes,validDate,validateEvent,type EventKind,type EventStatus,type EventDraft} from './schedule.ts';
 export type ImportMode='clients'|'events'|'week';
 export type ClientInput={name:string;phone:string;telegram:string;email:string;goal:string;notes:string};
@@ -13,20 +14,10 @@ export function phoneKey(value:string|null|undefined){
  return !raw.startsWith('+')&&digits.length===11&&digits.startsWith('8')?'7'+digits.slice(1):digits;
 }
 function parseWith(text:string,delimiter:string):string[][]{
- const rows:string[][]=[];let row:string[]=[],cell='',quoted=false,closed=false;
- const pushCell=()=>{row.push(cell);cell='';closed=false;};
- const pushRow=()=>{pushCell();rows.push(row);row=[];};
- for(let i=0;i<text.length;i++){
-  const c=text[i];
-  if(quoted){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++;}else{quoted=false;closed=true;}}else cell+=c;continue;}
-  if(c===delimiter){pushCell();continue;}
-  if(c==='\r'||c==='\n'){if(c==='\r'&&text[i+1]==='\n')i++;pushRow();continue;}
-  if(closed){if(c===' ')continue;throw new Error('Лишний символ после кавычек');}
-  if(c==='"'&&cell===''){quoted=true;continue;}
-  cell+=c;
- }
- if(quoted)throw new Error('Незакрытая кавычка в таблице');
- if(cell||row.length||closed)pushRow();
+ const parsed=Papa.parse<string[]>(text,{delimiter,header:false,dynamicTyping:false,skipEmptyLines:false});
+ if(parsed.errors.length)throw new Error('Неверный формат CSV: '+parsed.errors[0].message);
+ const rows=parsed.data;
+ if(/(?:\r\n|\r|\n)$/.test(text)&&rows.length&&rows[rows.length-1].length===1&&rows[rows.length-1][0]==='')rows.pop();
  return rows;
 }
 export function parseDelimited(input:string):string[][]{

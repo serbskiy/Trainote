@@ -9,7 +9,7 @@ try{
  await page.getByText('Рабочий день',{exact:true}).waitFor({timeout:120000});
  assert.equal(await page.evaluate(()=>globalThis.crossOriginIsolated),true,'SQLite WASM needs isolated origin');
  const skip=page.getByText('Пропустить',{exact:true});
- if(await skip.isVisible())await skip.click();
+ await skip.waitFor({timeout:15000}).then(()=>skip.click()).catch(()=>{});
  await page.getByText('Подопечные',{exact:true}).first().click();
  await page.getByText('+ Добавить',{exact:true}).click();
  await page.getByPlaceholder('Иван Иванов').fill('CI тестовый клиент');
@@ -18,6 +18,12 @@ try{
  await page.getByText('CI тестовый клиент',{exact:true}).waitFor({timeout:30000});
  await page.reload({waitUntil:'domcontentloaded'});
  await page.getByText('CI тестовый клиент',{exact:true}).waitFor({timeout:60000});
+ await page.getByText('Календарь',{exact:true}).first().click();
+ await page.getByText('Месяц',{exact:true}).click();
+ await page.getByText('Месяц',{exact:true}).waitFor();
+ await page.getByText('День',{exact:true}).click();
+ await page.getByText('Временная сетка',{exact:true}).click();
+ await page.getByText('Список занятий',{exact:true}).waitFor();
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}
