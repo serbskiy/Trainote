@@ -11,7 +11,7 @@ export function parseExercise(raw:string,confirmedOrder:boolean):NoteExercise{
  }
  return {raw:line,name:triple?.[1]?.trim()||line,load:null,sets:null,reps:null,ambiguous:true};
 }
-export function parseTrainingNote(source:string,confirmedOrder=false):ParsedNote{
+export function parseTrainingNote(source:string,confirmedOrder=true):ParsedNote{
  if(source.length>100000)throw new Error('Слишком длинная заметка. Разделите её на части.');
  const result:ParsedNote={clientHint:'',sessions:[],errors:[]};
  let current:NoteSession|null=null;

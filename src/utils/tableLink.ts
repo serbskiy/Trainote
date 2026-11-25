@@ -15,3 +15,11 @@ export function detectTableMode(input:string):ImportMode{
  if(candidates.length===1)return candidates[0];
  throw new Error(candidates.length?'Неоднозначная структура. Разделите клиентов и события на отдельные листы.':'Неизвестная структура таблицы. Поддерживаются списки клиентов, события и недельная сетка.');
 }
+
+export function sheetResponseProblem(status:number,contentType:string,finalUrl:string,body=''):string|null{
+ if(status===401||status===403||/accounts\.google\.com\//i.test(finalUrl)||(/ServiceLogin|request access|you need access|запросить доступ/i.test(body.slice(0,20000))&&(/html/i.test(contentType)||/^\s*</.test(body))))return 'Доступ ограничен. Проверьте доступ к листу. Для личных данных используйте вставку ячеек.';
+ if(status===404)return 'Таблица или лист не найдены, либо доступ скрыт. Проверьте ссылку.';
+ if(status<200||status>=300)return 'Google не смог загрузить таблицу (HTTP '+status+').';
+ if(/html/i.test(contentType)||/^\s*(?:<!doctype|<html)/i.test(body))return 'Google вернул веб-страницу вместо таблицы. Проверьте ссылку и доступ.';
+ return null;
+}

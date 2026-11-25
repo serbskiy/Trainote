@@ -1,6 +1,6 @@
 import React,{useState} from 'react';
 import {View,ScrollView,TouchableOpacity,Modal,KeyboardAvoidingView,Platform} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
+import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
 import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {useSchedule} from '@/hooks/useSchedule';
@@ -41,16 +41,16 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
  };
  const remove=()=>{if(!editing||saving)return;Alert.alert('Удалить событие?', 'Удаляется только выбранное событие календаря. История дневника не меняется.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setSaving(true);try{await deleteSchedule(editing.id);await onSaved();onClose();}catch(e){setProblem(e instanceof Error?e.message:'Не удалось удалить');}finally{setSaving(false);}}}]);};
  const chip=(label:string,selected:boolean,press:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected}} onPress={press} style={{paddingHorizontal:12,paddingVertical:9,borderRadius:12,backgroundColor:selected?colors.accent:colors.surface,borderWidth:1,borderColor:selected?colors.accent:colors.border}}><Text color={selected?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
- return <Modal visible animationType="slide" onRequestClose={()=>{if(!saving)onClose();}}>
-  <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
+ return <Modal visible animationType="slide" presentationStyle="fullScreen" statusBarTranslucent={false} onRequestClose={()=>{if(!saving)onClose();}}>
+  <SafeAreaProvider style={{flex:1}}><SafeAreaView edges={['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
    <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
     <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}>
-     <Text variant="h2" style={{flex:1,minWidth:0}}>{editing?'Редактировать':'Новое событие'}</Text>
+     <Text variant="h2" style={{flex:1,minWidth:0}}>{editing?'Событие':'Новое событие'}</Text>
      <Button title="Закрыть" size="sm" variant="ghost" disabled={saving} onPress={onClose}/>
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
      <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="label" style={{flex:1}}>Тип события</Text><HelpButton topic="event"/></View>
-     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_KINDS) as EventKind[]).map(k=>chip(EVENT_KINDS[k],draft.kind===k,()=>chooseKind(k),k))}</View>
+     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_KINDS) as EventKind[]).filter(k=>k!=='routine'||draft.kind==='routine').map(k=>chip(EVENT_KINDS[k],draft.kind===k,()=>chooseKind(k),k))}</View>
      <Input label="Название (необязательно)" value={draft.title} onChangeText={title=>setDraft(d=>({...d,title}))} placeholder={EVENT_KINDS[draft.kind]}/>
      {!['personal_task','own_workout','study','routine','duty'].includes(draft.kind)&&<View style={{gap:8}}><Text variant="label">Участники</Text>
       {loading?<Text color="secondary">Загрузка…</Text>:error?<Text color="error">Не удалось загрузить подопечных</Text>:people.length===0?<Text color="secondary">Подопечных пока нет. События без участников доступны.</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(p=>chip(p.name,draft.clientIds.includes(p.id),()=>toggle(p.id),p.id))}</View>}
@@ -68,7 +68,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
     </ScrollView>
     <View style={{padding:spacing.md}}><Button fullWidth title="Сохранить" loading={saving} onPress={()=>void save()}/></View>
    </KeyboardAvoidingView>
-  </SafeAreaView>
+  </SafeAreaView></SafeAreaProvider>
  </Modal>;
 }
 export default function CalendarScreen(){

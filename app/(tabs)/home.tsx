@@ -28,7 +28,7 @@ export default function HomeScreen() {
   const styles = StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.background },
     content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
-    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding:12,borderRadius:20,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border },
     heading: { flex: 1, minWidth: 0 },
     logo: { fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5 },
     date: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: 3 },
@@ -51,7 +51,8 @@ export default function HomeScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="never" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}>
         <View style={styles.header}>
           <View style={styles.heading}>
-            <Text style={styles.logo}>trainote</Text>
+            <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}><View style={{width:34,height:34,borderRadius:11,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="dumbbell" size={22} color={colors.textInverse}/></View><Text style={[styles.logo,{fontSize:23,lineHeight:30}]}>Trainote</Text></View>
+            <Text variant="caption" color="accent">Ассистент тренера</Text>
             <Text style={styles.date}>{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
           </View>
           <TourAnchor id="controls" style={{flexDirection:'row',gap:spacing.sm}}><TouchableOpacity style={styles.icon} accessibilityRole="button" accessibilityLabel="Уведомления" onPress={() => router.push('/notifications')}>

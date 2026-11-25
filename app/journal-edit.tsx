@@ -14,9 +14,9 @@ import {localDateKey} from '@/utils/calendarDate';
 import {exerciseInput,makeSession,type ExerciseInput} from '@/utils/journalEntry';
 import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
 export default function JournalEdit(){
- const {colors,spacing}=useTheme(),router=useRouter(),{id}=useLocalSearchParams<{id?:string}>(),{clients,archivedClients}=useClients();
+ const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog}=useLocalSearchParams<{id?:string;catalog?:string}>(),{clients,archivedClients}=useClients();
  const [clientId,setClientId]=useState(''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
- const [picker,setPicker]=useState<number|null>(null);
+ const [picker,setPicker]=useState<number|null>(catalog==='1'?0:null);
  const [rows,setRows]=useState<ExerciseInput[]>([exerciseInput()]),[loading,setLoading]=useState(!!id),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{
   if(!id)return;
@@ -52,7 +52,7 @@ export default function JournalEdit(){
     {rows.map((r,i)=><View key={i} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
      <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
      <Input label="Название упражнения" value={r.name} onChangeText={v=>change(i,'name',v)}/>
-     <Button title="Выбрать из каталога" size="sm" variant="ghost" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
+     <Button title="Выбрать из каталога упражнений" variant="secondary" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
      {picker===i&&<ExercisePicker onChoose={name=>{change(i,'name',name);setPicker(null);}} onClose={()=>setPicker(null)}/>}
      <View style={{flexDirection:'row',gap:8}}>
       <View style={{flex:1,minWidth:0}}><Input label="Нагрузка" keyboardType="decimal-pad" value={r.load} onChangeText={v=>change(i,'load',v)}/></View>
