@@ -1,5 +1,5 @@
 import React,{useEffect,useState,useRef} from 'react';
-import {AppState,Keyboard,KeyboardAvoidingView,Platform,ScrollView,TouchableOpacity,View} from 'react-native';
+import {Keyboard,KeyboardAvoidingView,Platform,ScrollView,TouchableOpacity,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -13,7 +13,7 @@ import {authMessage,validEmail,validOtp,validPassword} from '@/auth/validation';
 type Mode='login'|'register'|'confirm'|'recover'|'recoverCode'|'newPassword';
 // Prevent duplicate SDK mutations while an earlier request is still pending, even after navigation.
 let pendingAuth=false;
-export default function AccountScreen(){
+export default function AccountScreen({standalone=false,onOpenWorkspace}:{standalone?:boolean;onOpenWorkspace?:(session:Session)=>void}={}){
  const {colors}=useTheme(),router=useRouter();
  const [mode,setMode]=useState<Mode>('login'),[session,setSession]=useState<Session|null>(null);
  const [email,setEmail]=useState(''),[name,setName]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState('');
@@ -26,8 +26,7 @@ export default function AccountScreen(){
   let initialized=false;
   const {data:{subscription}}=client.auth.onAuthStateChange((_event,s)=>{initialized=true;setSession(s);setReady(true);});
   const initTimer=setTimeout(()=>{if(!initialized){setReady(true);setError('Если сессия не загрузилась, проверьте связь с сервером.');}},15000);
-  const app=Platform.OS==='web'?null:AppState.addEventListener('change',state=>{if(state==='active')client.auth.startAutoRefresh();else client.auth.stopAutoRefresh();});
-  return()=>{clearTimeout(initTimer);subscription.unsubscribe();app?.remove();};
+  return()=>{clearTimeout(initTimer);subscription.unsubscribe();};
  },[]);
  function change(m:Mode){setMode(m);setError('');setNotice('');setPassword('');setCode('');}
  async function diagnose(){
@@ -72,14 +71,14 @@ export default function AccountScreen(){
  const headings:Record<Mode,string>={login:'Вход',register:'Создание аккаунта',confirm:'Подтверждение почты',recover:'Восстановление пароля',recoverCode:'Код восстановления',newPassword:'Новый пароль'};
  const codeMode=mode==='confirm'||mode==='recoverCode';
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom','left','right']}>
-  <View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:4,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border}}>
+  {!standalone?<View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:4,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border}}>
    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" accessibilityState={{disabled:busy}} disabled={busy} onPress={()=>router.canGoBack()?router.back():router.replace('/settings')} style={{flexDirection:'row',alignItems:'center',gap:4,minHeight:44,paddingRight:12,opacity:busy?0.5:1}}><MaterialCommunityIcons name="chevron-left" size={26} color={colors.accent}/><Text color="accent" weight="medium">Назад</Text></TouchableOpacity>
-  </View>
+  </View>:null}
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
   <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} contentContainerStyle={{padding:20,paddingBottom:36,gap:12,width:'100%',maxWidth:520,alignSelf:'center',flexGrow:1}}>
    <View style={{alignItems:'center',gap:8,paddingVertical:8}}><View style={{backgroundColor:colors.accent,borderRadius:18,padding:14}}><MaterialCommunityIcons name="dumbbell" size={34} color={colors.textInverse}/></View><Text variant="h1">Trainote</Text><Text color="secondary">Аккаунт тренера</Text></View>
    <View style={{padding:20,borderRadius:20,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,gap:14}}>
-    {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Данные планера пока хранятся в прежней локальной базе и не связаны с аккаунтом.</Text><Button title="Выйти из аккаунта" variant="secondary" loading={busy} disabled={stalled} onPress={()=>void run('logout')}/></>:<>
+    {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Рабочее пространство аккаунта хранится отдельно на этом устройстве. Синхронизация ещё не подключена.</Text>{standalone&&session&&onOpenWorkspace?<Button title="Открыть планер" disabled={busy||stalled} onPress={()=>onOpenWorkspace(session)}/>:null}<Button title="Выйти из аккаунта" variant="secondary" loading={busy} disabled={stalled} onPress={()=>void run('logout')}/></>:<>
      <Text variant="h2">{headings[mode]}</Text>
      {mode==='register'?<Input label="Имя" value={name} onChangeText={setName} disabled={busy}/>:null}
      {mode!=='newPassword'?<Input label="Электронная почта" placeholder="trainer@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} disabled={busy||stalled}/>:null}
@@ -92,7 +91,7 @@ export default function AccountScreen(){
     {error?<Text color="error">{error}</Text>:null}{notice?<Text color="secondary">{notice}</Text>:null}
    </View>
    {supabase?<><Button title="Проверить связь с сервером" variant="outline" loading={diagnosing} onPress={()=>void diagnose()}/>{diagnostic?<Text color="secondary">{diagnostic}</Text>:null}</>:null}
-   <Text color="secondary" variant="caption">Тестовый этап авторизации. Синхронизация и разделение локальных рабочих пространств ещё не включены. Используйте вымышленные данные.</Text>
+   <Text color="secondary" variant="caption">Тестовый этап. Существующая старая база сохранена отдельно. Автоматический перенос и синхронизация ещё не включены. Используйте вымышленные данные.</Text>
   </ScrollView>
   </KeyboardAvoidingView>
  </SafeAreaView>;
