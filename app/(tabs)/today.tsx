@@ -1,20 +1,21 @@
 /**
  * Today Screen
- * Main screen showing today’s schedule with demo data.
+ * Main screen showing today's schedule with demo data.
  */
 
 import React from 'react';
-import { View, FlatList, ScrollView, StyleSheet, RefreshControl } from 'react-native';
-import { useTheme } from '../../hooks/useTheme';
-import { MOCK_WORKOUTS } from '../../utils';
-import { Card } from '../../components/Card';
-import { Text } from '../../components/Text';
-import { Avatar } from '../../components/Avatar';
-import { Badge } from '../../components/Badge';
+import { View, FlatList, StyleSheet, RefreshControl, SafeAreaView } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '@/hooks/useTheme';
+import { MOCK_WORKOUTS } from '@/utils';
+import { Card } from '@/components/Card';
+import { Avatar } from '@/components/Avatar';
+import { Badge } from '@/components/Badge';
+import { Text } from '@/components/Text';
 
-// Simple Today screen displaying list of today’s workouts
 const TodayScreen: React.FC = () => {
   const { colors, spacing, typography } = useTheme();
+  const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = React.useState(false);
 
   // Filter workouts for the current date (demo uses static date strings)
@@ -23,7 +24,6 @@ const TodayScreen: React.FC = () => {
 
   const onRefresh = () => {
     setRefreshing(true);
-    // In a real app we would reload data here
     setTimeout(() => setRefreshing(false), 800);
   };
 
@@ -42,73 +42,71 @@ const TodayScreen: React.FC = () => {
     </Card>
   );
 
-  const renderEmpty = () => (
-    <View style={styles.empty}>
-      <Text style={styles.emptyText}>Сегодня нет запланированных тренировок</Text>
-    </View>
-  );
+  const styles = StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+      paddingTop: insets.top,
+      paddingBottom: insets.bottom,
+      paddingHorizontal: spacing.md,
+    },
+    header: {
+      marginBottom: spacing.lg,
+      paddingTop: Math.max(insets.top - spacing.md, 0), // Ensure header is below status bar
+    },
+    title: {
+      ...typography.styles.h1,
+      color: colors.textPrimary,
+    },
+    date: {
+      ...typography.styles.caption,
+      color: colors.textTertiary,
+    },
+    card: {
+      marginBottom: spacing.md,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    info: {
+      flex: 1,
+      marginLeft: spacing.sm,
+    },
+    client: {
+      ...typography.styles.body,
+      color: colors.textPrimary,
+    },
+    time: {
+      ...typography.styles.caption,
+      color: colors.textSecondary,
+    },
+  });
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.container}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.accent]} />}
-    >
-      <View style={styles.header}>
-        <Text style={styles.title}>Сегодня</Text>
-        <Text style={styles.date}>{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</Text>
-      </View>
-      {todayWorkouts.length > 0 ? (
-        <FlatList data={todayWorkouts} renderItem={({ item }) => renderWorkout(item)} keyExtractor={(i) => i.id} />
-      ) : (
-        renderEmpty()
-      )}
-    </ScrollView>
+    <SafeAreaView style={styles.container}>
+      <FlatList
+        data={todayWorkouts}
+        renderItem={({ item }) => renderWorkout(item)}
+        keyExtractor={(i) => i.id}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.accent]} />}
+        contentContainerStyle={{ paddingBottom: spacing.xl }}
+      >
+        <View style={styles.header}>
+          <Text variant="h1" style={styles.title}>Сегодня</Text>
+          <Text variant="caption" style={styles.date}>
+            {new Date().toLocaleDateString('ru-RU', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+            })}
+          </Text>
+        </View>
+      </FlatList>
+    </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    padding: spacing.md,
-  },
-  header: {
-    marginBottom: spacing.lg,
-  },
-  title: {
-    ...typography.styles.h1,
-    color: colors.textPrimary,
-  },
-  date: {
-    ...typography.styles.caption,
-    color: colors.textTertiary,
-  },
-  card: {
-    marginBottom: spacing.md,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  info: {
-    flex: 1,
-    marginLeft: spacing.sm,
-  },
-  client: {
-    ...typography.styles.body,
-    color: colors.textPrimary,
-  },
-  time: {
-    ...typography.styles.caption,
-    color: colors.textSecondary,
-  },
-  empty: {
-    marginTop: spacing['2xl'],
-    alignItems: 'center',
-  },
-  emptyText: {
-    ...typography.styles.body,
-    color: colors.textSecondary,
-  },
-});
 
 export default TodayScreen;

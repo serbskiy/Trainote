@@ -1,5 +1,6 @@
+import React from 'react';
 import { Tabs } from 'expo-router';
-import { useTheme } from '../../src/hooks/useTheme';
+import { useTheme } from '@/hooks/useTheme';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 export default function TabLayout() {
@@ -30,7 +31,7 @@ export default function TabLayout() {
             <MaterialCommunityIcons
               name={focused ? 'calendar-today' : 'calendar-outline'}
               size={26}
-              color={color}
+              color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
         }}
@@ -43,7 +44,7 @@ export default function TabLayout() {
             <MaterialCommunityIcons
               name={focused ? 'calendar-month' : 'calendar-month-outline'}
               size={26}
-              color={color}
+              color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
         }}
@@ -56,7 +57,7 @@ export default function TabLayout() {
             <MaterialCommunityIcons
               name={focused ? 'account-group' : 'account-group-outline'}
               size={26}
-              color={color}
+              color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
         }}
@@ -69,7 +70,7 @@ export default function TabLayout() {
             <MaterialCommunityIcons
               name={focused ? 'chart-line' : 'chart-line-variant'}
               size={26}
-              color={color}
+              color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
         }}

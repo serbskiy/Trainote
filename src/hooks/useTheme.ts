@@ -3,8 +3,7 @@
  * Provides access to the current theme (colors, typography, spacing)
  */
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import React, { createContext, useContext, useState, useMemo, useCallback, ReactNode } from 'react';
 import { Theme, createTheme, ThemeMode } from '../theme';
 
 interface ThemeContextType extends Theme {
@@ -15,39 +14,31 @@ interface ThemeContextType extends Theme {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  const systemColorScheme = useColorScheme();
-  const [themeMode, setThemeMode] = useState<ThemeMode>(() => {
-    // Default to light theme
-    return 'light';
-  });
+  const [themeMode, setThemeMode] = useState<ThemeMode>('light');
 
-  // Sync with system preference on first load (optional)
-  useEffect(() => {
-    if (systemColorScheme) {
-      setThemeMode(systemColorScheme);
-    }
-  }, [systemColorScheme]);
-
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setThemeMode((prev) => (prev === 'light' ? 'dark' : 'light'));
-  };
+  }, []);
 
-  const setTheme = (mode: ThemeMode) => {
+  const setTheme = useCallback((mode: ThemeMode) => {
     setThemeMode(mode);
-  };
+  }, []);
 
-  const theme = createTheme(themeMode);
+  const theme = useMemo(() => createTheme(themeMode), [themeMode]);
 
-  const contextValue: ThemeContextType = {
-    ...theme,
-    toggleTheme,
-    setTheme,
-  };
+  const contextValue: ThemeContextType = useMemo(
+    () => ({
+      ...theme,
+      toggleTheme,
+      setTheme,
+    }),
+    [theme, toggleTheme, setTheme]
+  );
 
-  return (
-    <ThemeContext.Provider value={contextValue}>
-      {children}
-    </ThemeContext.Provider>
+  return React.createElement(
+    ThemeContext.Provider,
+    { value: contextValue },
+    children
   );
 };
 

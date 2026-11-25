@@ -3,14 +3,13 @@
  * Unified export for colors, typography, spacing
  */
 
+import { colors, type ColorTheme, type ThemeMode } from './colors';
+import { typography, type Typography } from './typography';
+import { spacing, type Spacing } from './spacing';
+
 export { colors, type ColorTheme, type ThemeMode } from './colors';
 export { typography, type Typography } from './typography';
 export { spacing, type Spacing } from './spacing';
-
-// Theme context type
-import { ColorTheme, ThemeMode } from './colors';
-import { Typography } from './typography';
-import { Spacing } from './spacing';
 
 export interface Theme {
   colors: ColorTheme;
@@ -20,7 +19,7 @@ export interface Theme {
 }
 
 export const createTheme = (mode: ThemeMode): Theme => ({
-  colors: mode === 'light' ? colors.light : colors.dark,
+  colors: (mode === 'light' ? colors.light : colors.dark) as ColorTheme,
   typography,
   spacing,
   mode,

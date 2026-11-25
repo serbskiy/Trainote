@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { View, Text, TouchableOpacity, ViewStyle, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 import { Badge } from './Badge';
 
@@ -22,66 +22,67 @@ interface NotificationProps {
   testID?: string;
 }
 
-const Notification = React.forwardRef<TouchableOpacity, NotificationProps>(
-  ({
-    id,
-    type,
-    title,
-    message,
-    date,
-    isRead,
-    onPress,
-    onDismiss,
-    testID,
-  }, ref) => {
-    const { colors, spacing, typography } = useTheme();
+const Notification: React.FC<NotificationProps> = ({
+  id,
+  type,
+  title,
+  message,
+  date,
+  isRead,
+  onPress,
+  onDismiss,
+  testID,
+}) => {
+  const { colors, spacing, typography } = useTheme();
 
-    const typeConfig: Record<NotificationType, { icon: string; color: string; bg: string }> = {
-      expiry: { icon: 'alert-circle-outline', color: colors.warning, bg: colors.warningLight },
-      debt: { icon: 'currency-usd-off', color: colors.error, bg: colors.errorLight },
-      reminder: { icon: 'bell-outline', color: colors.accent, bg: colors.accentLight },
-    };
+  const typeConfig: Record<NotificationType, { icon: string; color: string; bg: string }> = {
+    expiry: { icon: 'alert-circle-outline', color: colors.warning, bg: colors.warningLight },
+    debt: { icon: 'currency-usd-off', color: colors.error, bg: colors.errorLight },
+    reminder: { icon: 'bell-outline', color: colors.accent, bg: colors.accentLight },
+  };
 
-    const config = typeConfig[type];
+  const config = typeConfig[type];
 
-    return (
-      <TouchableOpacity
-        ref={ref}
-        style={[
-          styles.container,
-          {
-            backgroundColor: isRead ? colors.surface : colors.accentLight,
-            borderLeftColor: config.color,
-          },
-        ]}
-        onPress={onPress}
-        testID={testID}
-      >
-        <View style={styles.iconWrapper}>
-          <Badge variant={type === 'expiry' ? 'warning' : type === 'debt' ? 'error' : 'accent'} size="sm" style={styles.badge}>
-            <Text>{type === 'expiry' ? '⏰' : type === 'debt' ? '💰' : '🔔'}</Text>
-          </Badge>
-        </View>
-        <View style={styles.content} style={styles.content}>
-          <View style={styles.header}>
-            <Text style={[{ ...typography.styles.label, color: colors.textPrimary }, isRead && { fontWeight: typography.fontWeights.regular }]}>
-              {title}
-            </Text>
-            <Text style={styles.date}>{date}</Text>
-          </View>
-          <Text style={[{ ...typography.styles.caption, color: colors.textSecondary }, isRead && { opacity: 0.8 }]}>
-            {message}
+  return (
+    <TouchableOpacity
+      style={[
+        styles.container,
+        {
+          backgroundColor: isRead ? colors.surface : colors.accentLight,
+          borderLeftColor: config.color,
+          padding: spacing.md,
+          borderRadius: spacing.radius.md,
+          gap: spacing.md,
+          marginBottom: spacing.sm,
+        },
+      ]}
+      onPress={onPress}
+      testID={testID}
+    >
+      <View style={styles.iconWrapper}>
+        <Badge variant={type === 'expiry' ? 'warning' : type === 'debt' ? 'error' : 'accent'} size="sm" style={styles.badge}>
+          <Text>{type === 'expiry' ? '⏰' : type === 'debt' ? '💰' : '🔔'}</Text>
+        </Badge>
+      </View>
+      <View style={styles.content}>
+        <View style={[styles.header, { marginBottom: spacing.xs }]}>
+          <Text style={[{ ...typography.styles.label, color: colors.textPrimary }, isRead && { fontWeight: typography.fontWeights.regular }]}>
+            {title}
           </Text>
+          <Text style={[styles.date, { color: colors.textTertiary }]}>{date}</Text>
         </View>
-        {onDismiss && (
-          <TouchableOpacity style={styles.dismiss} onPress={onDismiss} accessibilityLabel="Dismiss">
-            <Text style={{ ...typography.styles.caption, color: colors.textTertiary }}>✕</Text>
-          </TouchableOpacity>
-        )}
-      </TouchableOpacity>
-    );
-  }
-);
+        <Text style={[{ ...typography.styles.caption, color: colors.textSecondary }, isRead && { opacity: 0.8 }]}>
+          {message}
+        </Text>
+      </View>
+      {onDismiss && (
+        <TouchableOpacity style={[styles.dismiss, { padding: spacing.xs }]} onPress={onDismiss} accessibilityLabel="Dismiss">
+          <Text style={{ ...typography.styles.caption, color: colors.textTertiary }}>✕</Text>
+        </TouchableOpacity>
+      )}
+    </TouchableOpacity>
+  );
+};
 
 Notification.displayName = 'Notification';
 
@@ -89,11 +90,7 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    padding: spacing.md,
-    borderRadius: spacing.radius.md,
     borderLeftWidth: 4,
-    gap: spacing.md,
-    marginBottom: spacing.sm,
   },
   iconWrapper: {
     flexShrink: 0,
@@ -110,14 +107,11 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: spacing.xs,
   },
   date: {
-    ...typography.styles.caption,
-    color: colors.textTertiary,
+    // Uses typography.styles.caption
   },
   dismiss: {
-    padding: spacing.xs,
     alignSelf: 'flex-start',
   },
 });

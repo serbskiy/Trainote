@@ -36,58 +36,55 @@ interface TextProps {
   testID?: string;
 }
 
-const TextComponent = React.forwardRef<Text, TextProps>(
-  ({
-    children,
-    variant = 'body',
-    color = 'primary',
-    weight,
-    align = 'auto',
-    numberOfLines,
-    ellipsizeMode = 'tail',
-    style,
-    testID,
-  }, ref) => {
-    const { colors, typography } = useTheme();
+const TextComponent: React.FC<TextProps> = ({
+  children,
+  variant = 'body',
+  color = 'primary',
+  weight,
+  align = 'auto',
+  numberOfLines,
+  ellipsizeMode = 'tail',
+  style,
+  testID,
+}) => {
+  const { colors, typography } = useTheme();
 
-    const variantStyle = typography.styles[variant];
-    const weightValue = weight ? typography.fontWeights[weight] : variantStyle.fontWeight;
+  const variantStyle = typography.styles[variant];
+  const weightValue = weight ? typography.fontWeights[weight] : variantStyle.fontWeight;
 
-    const colorMap = {
-      primary: colors.textPrimary,
-      secondary: colors.textSecondary,
-      tertiary: colors.textTertiary,
-      inverse: colors.textInverse,
-      accent: colors.accent,
-      success: colors.success,
-      warning: colors.warning,
-      error: colors.error,
-    };
+  const colorMap = {
+    primary: colors.textPrimary,
+    secondary: colors.textSecondary,
+    tertiary: colors.textTertiary,
+    inverse: colors.textInverse,
+    accent: colors.accent,
+    success: colors.success,
+    warning: colors.warning,
+    error: colors.error,
+  };
 
-    return (
-      <Text
-        ref={ref}
-        style={[
-          styles.base,
-          variantStyle,
-          {
-            color: colorMap[color],
-            fontWeight: weightValue,
-            fontFamily: typography.fonts[weight || 'regular'],
-            textAlign: align,
-            letterSpacing: variantStyle.letterSpacing,
-          },
-          style,
-        ]}
-        numberOfLines={numberOfLines}
-        ellipsizeMode={ellipsizeMode}
-        testID={testID}
-      >
-        {children}
-      </Text>
-    );
-  }
-);
+  return (
+    <Text
+      style={[
+        styles.base,
+        variantStyle,
+        {
+          color: colorMap[color],
+          fontWeight: weightValue,
+          fontFamily: typography.fonts[weight || 'regular'],
+          textAlign: align,
+          letterSpacing: variantStyle.letterSpacing,
+        },
+        style,
+      ]}
+      numberOfLines={numberOfLines}
+      ellipsizeMode={ellipsizeMode}
+      testID={testID}
+    >
+      {children}
+    </Text>
+  );
+};
 
 TextComponent.displayName = 'Text';
 

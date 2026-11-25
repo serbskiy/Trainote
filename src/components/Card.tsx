@@ -16,41 +16,44 @@ interface CardProps {
   testID?: string;
 }
 
-const Card = React.forwardRef<View, CardProps>(
-  ({ children, style, padding = 'md', elevated = false, onPress, testID }, ref) => {
-    const { spacing, colors } = useTheme();
+const Card: React.FC<CardProps> = ({
+  children,
+  style,
+  padding = 'md',
+  elevated = false,
+  onPress,
+  testID,
+}) => {
+  const { spacing, colors } = useTheme();
 
-    const paddingMap = {
-      none: 0,
-      sm: spacing.cardPaddingSm,
-      md: spacing.cardPadding,
-      lg: spacing['2xl'],
-    };
+  const paddingMap = {
+    none: 0,
+    sm: spacing.cardPaddingSm,
+    md: spacing.cardPadding,
+    lg: spacing['2xl'],
+  };
 
-    return (
-      <View
-        ref={ref}
-        style={[
-          styles.container,
-          {
-            backgroundColor: colors.surface,
-            borderRadius: spacing.radius.xl,
-            padding: paddingMap[padding],
-            ...(elevated ? spacing.shadow.md : spacing.shadow.sm),
-            borderWidth: elevated ? 0 : spacing.borderWidth.hairline,
-            borderColor: colors.border,
-          },
-          style,
-        ]}
-        onPress={onPress}
-        accessibilityRole={onPress ? 'button' : undefined}
-        testID={testID}
-      >
-        {children}
-      </View>
-    );
-  }
-);
+  return (
+    <View
+      style={[
+        styles.container,
+        {
+          backgroundColor: colors.surface,
+          borderRadius: spacing.radius.xl,
+          padding: paddingMap[padding],
+          ...(elevated ? spacing.shadow.md : spacing.shadow.sm),
+          borderWidth: elevated ? 0 : spacing.borderWidth.hairline,
+          borderColor: colors.border,
+        },
+        style,
+      ]}
+      accessibilityRole={onPress ? 'button' : undefined}
+      testID={testID}
+    >
+      {children}
+    </View>
+  );
+};
 
 Card.displayName = 'Card';
 
