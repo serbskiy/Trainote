@@ -6,9 +6,33 @@ import { getWorkoutsByDate, createWorkout, type Workout } from '@/db/database';
 
 type Snapshot = { date: string; workouts: Workout[]; error: string | null };
 
+const errorMessage = (err: unknown) =>
+  err instanceof Error ? err.message : 'Failed to load workouts';
+
 export const useWorkouts = (date?: string) => {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    if (!date) return;
+    let active = true;
+    const id = ++requestId.current;
+
+    void getWorkoutsByDate(date).then(
+      data => {
+        if (active && requestId.current === id) {
+          setSnapshot({ date, workouts: data, error: null });
+        }
+      },
+      err => {
+        if (active && requestId.current === id) {
+          setSnapshot({ date, workouts: [], error: errorMessage(err) });
+        }
+      },
+    );
+
+    return () => { active = false; };
+  }, [date]);
 
   const loadWorkouts = useCallback(async (dateToLoad: string) => {
     const id = ++requestId.current;
@@ -19,25 +43,20 @@ export const useWorkouts = (date?: string) => {
       }
     } catch (err) {
       if (requestId.current === id) {
-        setSnapshot({
-          date: dateToLoad,
-          workouts: [],
-          error: err instanceof Error ? err.message : 'Failed to load workouts',
-        });
+        setSnapshot({ date: dateToLoad, workouts: [], error: errorMessage(err) });
       }
     }
   }, []);
-
-  useEffect(() => {
-    if (date) void loadWorkouts(date);
-    return () => { requestId.current++; };
-  }, [date, loadWorkouts]);
 
   const addWorkout = useCallback(async (workoutData: Omit<Workout, 'id' | 'createdAt' | 'updatedAt'>) => {
     const newWorkout = await createWorkout(workoutData);
     setSnapshot(prev => {
       if (!prev || prev.date !== newWorkout.date) return prev;
-      return { ...prev, workouts: [...prev.workouts.filter(w => w.id !== newWorkout.id), newWorkout].sort((a, b) => a.time.localeCompare(b.time)) };
+      return {
+        ...prev,
+        workouts: [...prev.workouts.filter(w => w.id !== newWorkout.id), newWorkout]
+          .sort((a, b) => a.time.localeCompare(b.time)),
+      };
     });
     return newWorkout;
   }, []);

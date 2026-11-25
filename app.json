@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "trainote",
     "userInterfaceStyle": "automatic",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FBF9F5"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.trainote.app"
