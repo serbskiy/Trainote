@@ -11,11 +11,14 @@ export { colors, type ColorTheme, type ThemeMode } from './colors';
 export { typography, type Typography } from './typography';
 export { spacing, type Spacing } from './spacing';
 
+// Extended theme mode with system option
+export type ThemeModeExtended = 'light' | 'dark' | 'system';
+
 export interface Theme {
   colors: ColorTheme;
   typography: Typography;
   spacing: Spacing;
-  mode: ThemeMode;
+  mode: ThemeMode; // resolved actual mode (light/dark)
 }
 
 export const createTheme = (mode: ThemeMode): Theme => ({

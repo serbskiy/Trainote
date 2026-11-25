@@ -13,6 +13,7 @@ interface AvatarProps {
   source?: { uri: string } | number;
   name?: string;
   size?: AvatarSize;
+  color?: string;
   style?: ViewStyle;
   testID?: string;
 }
@@ -21,10 +22,11 @@ const Avatar: React.FC<AvatarProps> = ({
   source,
   name,
   size = 'md',
+  color,
   style,
   testID,
 }) => {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, typography } = useTheme();
 
   const sizeMap: Record<AvatarSize, number> = {
     xs: 24,
@@ -52,7 +54,7 @@ const Avatar: React.FC<AvatarProps> = ({
   };
 
   const getColorFromName = (fullName: string) => {
-    const colors = [
+    const colorOptions = [
       '#5A8A8A', '#6A9C6A', '#C4A35A', '#B86A6A',
       '#7A6AAA', '#5A9AAA', '#AA7A5A', '#8A8A5A',
     ];
@@ -60,11 +62,11 @@ const Avatar: React.FC<AvatarProps> = ({
     for (let i = 0; i < fullName.length; i++) {
       hash = fullName.charCodeAt(i) + ((hash << 5) - hash);
     }
-    return colors[Math.abs(hash) % colors.length];
+    return colorOptions[Math.abs(hash) % colorOptions.length];
   };
 
   const initials = name ? getInitials(name) : '?';
-  const bgColor = name ? getColorFromName(name) : colors.border;
+  const bgColor = color || (name ? getColorFromName(name) : colors.border);
 
   if (source) {
     return (

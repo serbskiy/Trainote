@@ -75,6 +75,19 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Настройки',
+          tabBarIcon: ({ color, focused }) => (
+            <MaterialCommunityIcons
+              name={focused ? 'cog' : 'cog-outline'}
+              size={26}
+              color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
+            />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

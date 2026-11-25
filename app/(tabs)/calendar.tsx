@@ -5,7 +5,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 
 const CalendarScreen: React.FC = () => {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, spacing } = useTheme();
 
   const styles = StyleSheet.create({
     container: {
