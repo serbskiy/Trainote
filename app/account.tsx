@@ -1,5 +1,5 @@
-import React,{useEffect,useState} from 'react';
-import {AppState,Platform,ScrollView,View} from 'react-native';
+import React,{useEffect,useState,useRef} from 'react';
+import {AppState,Keyboard,KeyboardAvoidingView,Platform,ScrollView,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -8,30 +8,45 @@ import {useTheme} from '@/hooks/useTheme';
 import {Text} from '@/components/Text';
 import {Input} from '@/components/Input';
 import {Button} from '@/components/Button';
-import {supabase} from '@/auth/client';
+import {supabase,checkAuthConnection} from '@/auth/client';
 import {authMessage,validEmail,validOtp,validPassword} from '@/auth/validation';
 type Mode='login'|'register'|'confirm'|'recover'|'recoverCode'|'newPassword';
+// Prevent duplicate SDK mutations while an earlier request is still pending, even after navigation.
+let pendingAuth=false;
 export default function AccountScreen(){
  const {colors}=useTheme(),router=useRouter();
  const [mode,setMode]=useState<Mode>('login'),[session,setSession]=useState<Session|null>(null);
  const [email,setEmail]=useState(''),[name,setName]=useState(''),[password,setPassword]=useState(''),[code,setCode]=useState('');
  const [busy,setBusy]=useState(false),[ready,setReady]=useState(!supabase),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [stalled,setStalled]=useState(false),[diagnosing,setDiagnosing]=useState(false),[diagnostic,setDiagnostic]=useState('');
+ const alive=useRef(true);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{
   const client=supabase;if(!client)return;
-  const {data:{subscription}}=client.auth.onAuthStateChange((_event,s)=>{setSession(s);setReady(true);});
+  let initialized=false;
+  const {data:{subscription}}=client.auth.onAuthStateChange((_event,s)=>{initialized=true;setSession(s);setReady(true);});
+  const initTimer=setTimeout(()=>{if(!initialized){setReady(true);setError('Если сессия не загрузилась, проверьте связь с сервером.');}},15000);
   const app=Platform.OS==='web'?null:AppState.addEventListener('change',state=>{if(state==='active')client.auth.startAutoRefresh();else client.auth.stopAutoRefresh();});
-  return()=>{subscription.unsubscribe();app?.remove();};
+  return()=>{clearTimeout(initTimer);subscription.unsubscribe();app?.remove();};
  },[]);
  function change(m:Mode){setMode(m);setError('');setNotice('');setPassword('');setCode('');}
+ async function diagnose(){
+  if(diagnosing)return;setDiagnosing(true);setDiagnostic('');
+  try{await checkAuthConnection();if(alive.current)setDiagnostic('API авторизации доступен из приложения.');}
+  catch(e){if(alive.current)setDiagnostic(e instanceof Error&&/^Health HTTP \d+$/.test(e.message)?'API ответил: '+e.message.replace('Health ',''):'Приложение не получило ответ API. Проверьте Wi-Fi, разрешение локальной сети и запуск сервера.');}
+  finally{if(alive.current)setDiagnosing(false);}
+ }
  async function run(action:'submit'|'resend'|'logout'='submit'){
   const client=supabase;if(!client||busy)return;
+  if(pendingAuth){setError('Предыдущий запрос ещё выполняется. Проверьте связь и перезапустите приложение, если он не завершится.');return;}
   setError('');setNotice('');
   const address=email.trim().toLowerCase();
   if(action!=='logout'&&mode!=='newPassword'&&!validEmail(address)){setError('Введите корректную электронную почту.');return;}
   if(action==='submit'&&(mode==='register'||mode==='newPassword')&&!validPassword(password)){setError('Пароль должен содержать от 8 до 72 символов.');return;}
   if(action==='submit'&&mode==='login'&&!password){setError('Введите пароль.');return;}
   if(action==='submit'&&(mode==='confirm'||mode==='recoverCode')&&!validOtp(code)){setError('Введите шесть цифр из письма.');return;}
-  setBusy(true);
+  Keyboard.dismiss();pendingAuth=true;setBusy(true);setStalled(false);
+  const watchdog=setTimeout(()=>{if(alive.current){setBusy(false);setStalled(true);setError('Сервер не ответил вовремя. Проверьте связь. Если запрос не завершится, перезапустите приложение. Не отправляйте регистрацию повторно, пока не проверите почту.');}},25000);
   try{
    if(action==='logout'){const {error:e}=await client.auth.signOut({scope:'local'});if(e)throw e;change('login');setEmail('');return;}
    if(action==='resend'){
@@ -51,29 +66,32 @@ export default function AccountScreen(){
    }else{
     const {error:e}=await client.auth.updateUser({password});if(e)throw e;change('login');setNotice('Пароль изменён.');
    }
-  }catch(e){setError(authMessage(e));}finally{setBusy(false);}
+  }catch(e){if(alive.current)setError(authMessage(e));}finally{clearTimeout(watchdog);pendingAuth=false;if(alive.current){setBusy(false);setStalled(false);}}
  }
  const signedIn=Boolean(session)&&mode!=='newPassword'&&mode!=='recoverCode';
  const headings:Record<Mode,string>={login:'Вход',register:'Создание аккаунта',confirm:'Подтверждение почты',recover:'Восстановление пароля',recoverCode:'Код восстановления',newPassword:'Новый пароль'};
  const codeMode=mode==='confirm'||mode==='recoverCode';
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom','left','right']}>
-  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:24,gap:16,width:'100%',maxWidth:520,alignSelf:'center'}}>
+  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+  <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} contentContainerStyle={{padding:20,paddingBottom:36,gap:12,width:'100%',maxWidth:520,alignSelf:'center',flexGrow:1}}>
    <Button title="Назад" variant="ghost" onPress={()=>router.canGoBack()?router.back():router.replace('/settings')} disabled={busy}/>
-   <View style={{alignItems:'center',gap:8,paddingVertical:16}}><View style={{backgroundColor:colors.accent,borderRadius:18,padding:14}}><MaterialCommunityIcons name="dumbbell" size={34} color={colors.textInverse}/></View><Text variant="h1">Trainote</Text><Text color="secondary">Аккаунт тренера</Text></View>
+   <View style={{alignItems:'center',gap:8,paddingVertical:8}}><View style={{backgroundColor:colors.accent,borderRadius:18,padding:14}}><MaterialCommunityIcons name="dumbbell" size={34} color={colors.textInverse}/></View><Text variant="h1">Trainote</Text><Text color="secondary">Аккаунт тренера</Text></View>
    <View style={{padding:20,borderRadius:20,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,gap:14}}>
-    {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Данные планера пока хранятся в прежней локальной базе и не связаны с аккаунтом.</Text><Button title="Выйти из аккаунта" variant="secondary" loading={busy} onPress={()=>void run('logout')}/></>:<>
+    {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Данные планера пока хранятся в прежней локальной базе и не связаны с аккаунтом.</Text><Button title="Выйти из аккаунта" variant="secondary" loading={busy} disabled={stalled} onPress={()=>void run('logout')}/></>:<>
      <Text variant="h2">{headings[mode]}</Text>
      {mode==='register'?<Input label="Имя" value={name} onChangeText={setName} disabled={busy}/>:null}
-     {mode!=='newPassword'?<Input label="Электронная почта" placeholder="trainer@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} disabled={busy||codeMode}/>:null}
+     {mode!=='newPassword'?<Input label="Электронная почта" placeholder="trainer@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} disabled={busy||stalled}/>:null}
      {mode==='login'||mode==='register'||mode==='newPassword'?<Input label={mode==='newPassword'?'Новый пароль':'Пароль'} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} disabled={busy}/>:null}
      {codeMode?<Input label="Код из письма" placeholder="000000" value={code} onChangeText={v=>setCode(v.replace(/\D/g,'').slice(0,6))} keyboardType="number-pad" disabled={busy}/>:null}
-     <Button title={mode==='login'?'Войти':mode==='register'?'Зарегистрироваться':mode==='recover'?'Отправить код':mode==='newPassword'?'Сохранить пароль':'Подтвердить код'} loading={busy} onPress={()=>void run()}/>
-     {codeMode?<Button title="Отправить код повторно" variant="outline" disabled={busy} onPress={()=>void run('resend')}/>:null}
+     <Button title={mode==='login'?'Войти':mode==='register'?'Зарегистрироваться':mode==='recover'?'Отправить код':mode==='newPassword'?'Сохранить пароль':'Подтвердить код'} loading={busy} disabled={stalled} onPress={()=>void run()}/>
+     {codeMode?<Button title="Отправить код повторно" variant="outline" disabled={busy||stalled} onPress={()=>void run('resend')}/>:null}
      {mode==='login'?<><Button title="Создать аккаунт" variant="secondary" disabled={busy} onPress={()=>change('register')}/><Button title="Забыли пароль?" variant="ghost" disabled={busy} onPress={()=>change('recover')}/><Button title="Уже есть код подтверждения" variant="ghost" disabled={busy} onPress={()=>change('confirm')}/></>:mode==='newPassword'?null:<Button title="Вернуться ко входу" variant="ghost" disabled={busy} onPress={()=>change('login')}/>}
     </>}
     {error?<Text color="error">{error}</Text>:null}{notice?<Text color="secondary">{notice}</Text>:null}
    </View>
+   {supabase?<><Button title="Проверить связь с сервером" variant="outline" loading={diagnosing} onPress={()=>void diagnose()}/>{diagnostic?<Text color="secondary">{diagnostic}</Text>:null}</>:null}
    <Text color="secondary" variant="caption">Тестовый этап авторизации. Синхронизация и разделение локальных рабочих пространств ещё не включены. Используйте вымышленные данные.</Text>
   </ScrollView>
+  </KeyboardAvoidingView>
  </SafeAreaView>;
 }

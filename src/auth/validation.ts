@@ -10,6 +10,6 @@ export function authMessage(e:unknown){
  case 'over_email_send_rate_limit':case 'over_request_rate_limit':return 'Слишком много запросов. Повторите позже.';
  case 'weak_password':return 'Пароль недостаточно надёжный.';
  case 'user_already_exists':return 'Аккаунт уже существует. Войдите или восстановите пароль.';
- default:return /network|fetch|timeout|connection/i.test(x?.message??'')?'Нет связи с сервером. Проверьте подключение.':'Не удалось выполнить запрос. Проверьте данные или повторите позже.';
+ default:return /network|fetch|timeout|connection|abort/i.test(x?.message??'')?'Нет связи с сервером. Проверьте подключение.':'Не удалось выполнить запрос. Проверьте данные или повторите позже.';
  }
 }
