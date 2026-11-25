@@ -32,7 +32,8 @@ const ClientModal: React.FC<{
   onSubmit: (data: ClientForm) => Promise<void>;
   initialData?: Client | null;
   isEditing: boolean;
-}> = ({ visible, onClose, onSubmit, initialData, isEditing }) => {
+  onDelete?: () => Promise<boolean>;
+}> = ({ visible, onClose, onSubmit, initialData, isEditing, onDelete }) => {
   const { colors, spacing } = useTheme();
   const styles = makeStyles(colors);
   const [saving, setSaving] = useState(false);
@@ -70,6 +71,19 @@ const ClientModal: React.FC<{
     } catch (e) {
       Alert.alert('Ошибка сохранения', e instanceof Error ? e.message : 'Неизвестная ошибка');
     } finally { setSaving(false); }
+  };
+
+  const confirmDelete = () => {
+    if (!onDelete || saving) return;
+    Alert.alert('Удалить подопечного навсегда?', 'Карточка, блоки и индивидуальные занятия без других участников будут удалены. Общие занятия останутся, а сплит с одним оставшимся участником станет персональным. Восстановить удалённое нельзя.', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Удалить', style: 'destructive', onPress: async () => {
+        setSaving(true);
+        try { if (await onDelete()) onClose(); else Alert.alert('Подопечный не найден'); }
+        catch (e) { Alert.alert('Ошибка удаления', e instanceof Error ? e.message : 'Не удалось удалить'); }
+        finally { setSaving(false); }
+      } },
+    ]);
   };
 
   const renderColorOption = (color: string) => (
@@ -163,6 +177,7 @@ const ClientModal: React.FC<{
                 {AVATAR_COLORS.map(renderColorOption)}
               </View>
             </View>
+            {isEditing && onDelete && <Button title="Удалить навсегда" variant="danger" disabled={saving} onPress={confirmDelete} />}
           </ScrollView>
           <View style={styles.modalFooter}>
             <Button variant="secondary" title="Отмена" onPress={onClose} />
@@ -292,12 +307,14 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
 const ClientsScreen: React.FC = () => {
   const { spacing, colors } = useTheme();
   const styles = makeStyles(colors);
-  const { clients, loading, error, addClient, editClient, archiveClient } = useClients();
+  const { clients, archivedClients, loading, error, addClient, editClient, archiveClient, deleteClient } = useClients();
+  const [showArchive, setShowArchive] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
 
   const handleAddClient = () => {
+    setShowArchive(false);
     setEditingClient(null);
     setModalVisible(true);
   };
@@ -325,6 +342,11 @@ const ClientsScreen: React.FC = () => {
     ]);
   };
 
+  const handleRestore = async (id: string) => {
+    try { if (!(await archiveClient(id, false))) Alert.alert('Подопечный не найден'); }
+    catch { Alert.alert('Ошибка восстановления'); }
+  };
+
   const renderClientItem = ({ item }: { item: Client }) => (
     <TouchableOpacity
       style={styles.card}
@@ -341,11 +363,11 @@ const ClientsScreen: React.FC = () => {
           {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
         <TouchableOpacity
-          onPress={() => handleArchive(item.id)}
+          onPress={() => { if (item.archived) void handleRestore(item.id); else handleArchive(item.id); }}
           style={{ padding: spacing.sm }}
-          accessibilityLabel={`Архивировать ${item.name}`}
+          accessibilityLabel={`${item.archived ? 'Восстановить' : 'Архивировать'} ${item.name}`}
         >
-          <Text variant="caption" color="tertiary">Архив</Text>
+          <Text variant="caption" color="tertiary">{item.archived ? 'Вернуть' : 'Архив'}</Text>
         </TouchableOpacity>
       </View>
     </TouchableOpacity>
@@ -362,12 +384,16 @@ const ClientsScreen: React.FC = () => {
           onPress={handleAddClient}
         />
       </View>
+      <View style={{flexDirection:'row',gap:8,marginBottom:16}}>
+        <Button size="sm" variant={showArchive ? 'secondary' : 'primary'} title={`Активные (${clients.length})`} onPress={() => setShowArchive(false)} />
+        <Button size="sm" variant={showArchive ? 'primary' : 'secondary'} title={`Архив (${archivedClients.length})`} onPress={() => setShowArchive(true)} />
+      </View>
       <FlatList
-        data={clients}
+        data={showArchive ? archivedClients : clients}
         renderItem={renderClientItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={error ? <Text color="error">Не удалось загрузить подопечных</Text> : loading ? <Text>Загрузка…</Text> : <EmptyState />}
+        ListEmptyComponent={error ? <Text color="error">Не удалось загрузить подопечных</Text> : loading ? <Text>Загрузка…</Text> : showArchive ? <Text color="secondary" align="center">Архив пуст</Text> : <EmptyState />}
       />
       {modalVisible && <ClientModal
         key={editingClient?.id ?? 'new'}
@@ -376,6 +402,7 @@ const ClientsScreen: React.FC = () => {
         onSubmit={handleSubmit}
         initialData={editingClient}
         isEditing={!!editingClient}
+        onDelete={editingClient ? () => deleteClient(editingClient.id) : undefined}
       />}
     </SafeAreaView>
   );

@@ -7,7 +7,9 @@ import React, { createContext, useContext, type ReactNode, useState, useEffect, 
 import { getClients, createClient, updateClient, archiveClient, deleteClient, type Client } from '@/db/database';
 
 const useClientsState = () => {
-  const [clients, setClients] = useState<Client[]>([]);
+  const [allClients, setClients] = useState<Client[]>([]);
+  const clients = allClients.filter(c => !c.archived);
+  const archivedClients = allClients.filter(c => !!c.archived);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const initialized = useRef(false);
@@ -15,7 +17,7 @@ const useClientsState = () => {
   const loadClients = useCallback(async () => {
     try {
       setLoading(true);
-      const data = await getClients(false); // Don't include archived by default
+      const data = await getClients(true); // Keep archived cards available for restoration.
       setClients(data);
       setError(null);
     } catch (err) {
@@ -58,11 +60,7 @@ const useClientsState = () => {
     try {
       const updated = await archiveClient(id, archived);
       if (updated) {
-        if (archived) {
-          setClients(prev => prev.filter(c => c.id !== id));
-        } else {
-          setClients(prev => [updated, ...prev.filter(c => c.id !== id)]);
-        }
+        setClients(prev => prev.map(c => c.id === id ? updated : c));
       }
       return updated;
     } catch (err) {
@@ -84,6 +82,7 @@ const useClientsState = () => {
 
   return {
     clients,
+    archivedClients,
     loading,
     error,
     addClient,
