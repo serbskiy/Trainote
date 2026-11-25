@@ -30,7 +30,7 @@ try{
  await page.getByText('Список занятий',{exact:true}).waitFor();
  await page.getByText('Прогресс',{exact:true}).first().click();
  await page.getByPlaceholder('Поиск подопечного').fill('CI тестовый');
- await page.getByRole('button',{name:/CI тестовый клиент/}).click();
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
  await page.getByText('Тренировок в истории',{exact:true}).waitFor();
  await page.getByText('Нет подтверждённых числовых записей для этого подопечного.',{exact:true}).waitFor();
  await page.getByText('Тренировочный дневник',{exact:true}).click();
