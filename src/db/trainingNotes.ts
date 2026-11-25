@@ -1,11 +1,21 @@
 import {getDatabase} from './database';
 import {generateId} from '@/utils/id';
+import {matchClientName} from '@/utils/clientMatch';
 import {sessionFingerprint,type NoteSession,type NoteExercise} from '@/utils/trainingNotes';
 export type JournalSession=NoteSession&{id:string;clientId:string;clientName:string};
-export async function importTrainingNotes(clientId:string,sessions:NoteSession[]){
+export async function importTrainingNotes(clientId:string,sessions:NoteSession[],newClientName?:string){
  const db=await getDatabase(),now=new Date().toISOString();
  let inserted=0,duplicates=0;
  await db.withExclusiveTransactionAsync(async tx=>{
+  if(newClientName!==undefined){
+   const name=newClientName.trim().replace(/\s+/g,' ');
+   if(!name||name.length>150)throw Error('Введите имя подопечного (до 150 символов)');
+   if(!sessions.length||sessions.some(s=>!s.exercises.length))throw Error('Нет тренировок для импорта');
+   const existing=await tx.getAllAsync<{id:string;name:string;archived:number}>('SELECT id,name,archived FROM clients');
+   if(matchClientName(name,existing).length)throw Error('Карточка с таким именем уже есть. Выберите её или уточните имя.');
+   clientId=generateId();
+   await tx.runAsync('INSERT INTO clients(id,name,archived,created_at,updated_at) VALUES(?,?,0,?,?)',[clientId,name,now,now]);
+  }
   const client=await tx.getFirstAsync<{id:string}>('SELECT id FROM clients WHERE id=? AND archived=0',[clientId]);
   if(!client)throw new Error('Выберите активного подопечного');
   for(const s of sessions){

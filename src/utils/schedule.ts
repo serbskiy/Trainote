@@ -1,7 +1,7 @@
 export const EVENT_KINDS = {
  personal:'Персональная',split:'Сплит',intro:'Вводная',smart:'SMART',group:'Групповая',
  online:'Онлайн',task:'Рабочая задача',personal_task:'Личное дело',
- own_workout:'Своя тренировка',study:'Учёба',duty:'Дежурство',routine:'Режим',
+ own_workout:'Своя тренировка',study:'Учёба',duty:'Дежурство',routine:'Распорядок дня',
 } as const;
 export type EventKind=keyof typeof EVENT_KINDS;
 export const EVENT_STATUSES={scheduled:'Запланировано',completed:'Завершено',cancelled:'Отменено',no_show:'Неявка'} as const;

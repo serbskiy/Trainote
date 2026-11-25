@@ -8,7 +8,7 @@ import { getClients, createClient, updateClient, archiveClient, deleteClient, ty
 
 const useClientsState = () => {
   const [allClients, setClients] = useState<Client[]>([]);
-  const clients = allClients.filter(c => !c.archived);
+  const clients = allClients.filter(c => !c.archived).sort((a,b)=>(b.pinned??0)-(a.pinned??0));
   const archivedClients = allClients.filter(c => !!c.archived);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, ScrollView, StyleSheet, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, ScrollView, StyleSheet, RefreshControl, TouchableOpacity, useWindowDimensions, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { TourAnchor } from '@/components/GuidedTour';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const {width}=useWindowDimensions();const desktop=Platform.OS==='web'&&width>=1050;
   const { colors, spacing } = useTheme();
   const { events: workouts, loading, error, refresh } = useSchedule(localDateKey(new Date()));
   const active = workouts.filter(w => w.status !== 'cancelled' && w.status !== 'no_show');
@@ -27,14 +28,14 @@ export default function HomeScreen() {
   ];
   const styles = StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.background },
-    content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
-    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    content: { padding: desktop?28:spacing.md, paddingBottom: spacing.xl, gap: spacing.md, width:'100%', maxWidth:1200, alignSelf:'center' },
+    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding:12,borderRadius:20,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border },
     heading: { flex: 1, minWidth: 0 },
     logo: { fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5 },
     date: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: 3 },
     icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: spacing.borderWidth.hairline, borderColor: colors.border },
     statsRow: { flexDirection: 'row', gap: spacing.sm },
-    stat: { flex: 1, minWidth: 0, padding: spacing.sm + 4, backgroundColor: colors.surface, borderRadius: spacing.radius.lg, borderWidth: spacing.borderWidth.hairline, borderColor: colors.border },
+    stat: { flex: 1, minWidth: 0, padding: desktop?20:spacing.sm + 4, backgroundColor: colors.surface, borderRadius: spacing.radius.lg, borderWidth: spacing.borderWidth.hairline, borderColor: colors.border },
     label: { fontSize: 12, color: colors.textSecondary },
     value: { fontSize: 21, lineHeight: 28, fontWeight: '700', marginTop: 3 },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -51,7 +52,8 @@ export default function HomeScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="never" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}>
         <View style={styles.header}>
           <View style={styles.heading}>
-            <Text style={styles.logo}>trainote</Text>
+            <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}><View style={{width:34,height:34,borderRadius:11,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="dumbbell" size={22} color={colors.textInverse}/></View><Text style={[styles.logo,{fontSize:23,lineHeight:30}]}>Trainote</Text></View>
+            <Text variant="caption" color="accent">Ассистент тренера</Text>
             <Text style={styles.date}>{new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
           </View>
           <TourAnchor id="controls" style={{flexDirection:'row',gap:spacing.sm}}><TouchableOpacity style={styles.icon} accessibilityRole="button" accessibilityLabel="Уведомления" onPress={() => router.push('/notifications')}>
@@ -62,7 +64,7 @@ export default function HomeScreen() {
           </TouchableOpacity></TourAnchor>
         </View>
         <TourAnchor id="workday" style={{gap:spacing.md}}><Text variant="h3">Рабочий день</Text>
-        {[stats.slice(0, 2), stats.slice(2, 4)].map((group, i) => (
+        {(desktop?[stats]:[stats.slice(0, 2), stats.slice(2, 4)]).map((group, i) => (
           <View key={i} style={styles.statsRow}>
             {group.map(stat => <View key={stat.label} style={styles.stat}><Text style={styles.label}>{stat.label}</Text><Text style={styles.value}>{loading || error ? '—' : stat.value}</Text></View>)}
           </View>

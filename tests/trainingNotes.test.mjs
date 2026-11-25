@@ -16,3 +16,5 @@ test('invalid date, second client, undated text cannot be imported silently',()=
  assert.ok(parseTrainingNote(sample+'\nДругой клиент:\nТренировка 25.11.26:\nЖим 2*3*4').errors.length);
  assert.ok(parseTrainingNote('Жим 10*3*10').errors.length);
 });
+
+test('common triples recognized by default',()=>{const r=parseTrainingNote(sample);assert.equal(r.sessions[0].exercises[1].load,10);assert.equal(r.sessions[0].exercises[1].sets,4);assert.equal(r.sessions[0].exercises[1].reps,12);assert.equal(r.sessions[1].exercises[1].ambiguous,true);});

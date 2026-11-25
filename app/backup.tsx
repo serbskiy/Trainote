@@ -19,7 +19,7 @@ export default function BackupScreen(){
  const change=(v:string)=>{setRaw(v);setPreview(null);setSaved(false);setError('');setMessage('');};
  const exportCopy=async()=>{
   if(busy)return;setBusy(true);setError('');setMessage('');
-  try{const data=await exportBackup();await saveBackupFile(data);setMessage(web?'Файл подготовлен к скачиванию. Проверьте папку загрузок.':'Открыто системное меню. Сохраните или скопируйте текст самостоятельно.');}
+  try{const data=await exportBackup();const done=await saveBackupFile(data);if(done)setMessage(web?'Файл подготовлен к скачиванию. Проверьте папку загрузок.':Platform.OS==='ios'?'Файл передан системному меню. Проверьте выбранное место сохранения.':'Файл сохранён в выбранной папке.');else setMessage('Сохранение отменено.');}
   catch(e){setError(e instanceof Error?e.message:'Не удалось создать копию');}finally{setBusy(false);}
  };
  const inspect=(value=raw)=>{
@@ -40,13 +40,13 @@ export default function BackupScreen(){
     <Text variant="h4">Создать копию</Text>
     <Text variant="bodySmall" color="secondary">Подопечные, календарь, дневник, блоки, списания и история уведомлений. Тема и разрешения устройства не входят в копию.</Text>
     <Text color="warning" variant="caption">Копия не зашифрована и содержит личные данные. Храните её в защищённом месте, не отправляйте посторонним.</Text>
-    <Button title={web?'Скачать резервную копию':'Поделиться текстом копии'} loading={busy} onPress={()=>void exportCopy()}/>
+    <Button title={web?'Скачать резервную копию':'Сохранить файл резервной копии'} loading={busy} onPress={()=>void exportCopy()}/>
    </View>
    <View style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
     <Text variant="h4">Восстановить данные</Text>
     <Text color="warning" variant="bodySmall">Восстановление заменяет текущие рабочие данные, а не объединяет их. Сначала сохраните отдельную копию текущих данных.</Text>
-    {web&&<Button title="Выбрать JSON-файл" variant="secondary" disabled={busy} onPress={()=>openBackupFile(v=>{change(v);inspect(v);},setError)}/>}
-    <TextInput multiline editable={!busy} value={raw} maxLength={MAX_BACKUP_LENGTH} onChangeText={change} placeholder="Или вставьте текст резервной копии" placeholderTextColor={colors.textTertiary} autoCorrect={false} autoCapitalize="none" style={{minHeight:100,maxHeight:160,padding:10,borderWidth:1,borderColor:colors.border,borderRadius:10,color:colors.textPrimary,textAlignVertical:'top'}}/>
+    <Button title="Выбрать файл копии" variant="secondary" disabled={busy} onPress={()=>void openBackupFile(v=>{change(v);inspect(v);},setError)}/>
+    <Text variant="caption" color="secondary">Для старых текстовых копий (необязательно):</Text><TextInput multiline editable={!busy} value={raw} maxLength={MAX_BACKUP_LENGTH} onChangeText={change} placeholder="Или вставьте текст резервной копии" placeholderTextColor={colors.textTertiary} autoCorrect={false} autoCapitalize="none" style={{minHeight:100,maxHeight:160,padding:10,borderWidth:1,borderColor:colors.border,borderRadius:10,color:colors.textPrimary,textAlignVertical:'top'}}/>
     <Button title="Проверить копию" variant="secondary" disabled={busy||!raw.trim()} onPress={()=>inspect()}/>
     {summary&&<>
      <Text color="success">Формат проверен</Text>

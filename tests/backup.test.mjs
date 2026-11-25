@@ -13,6 +13,8 @@ test('backup round trip preserves records and rejects inconsistent data before r
   db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'); INSERT INTO schedule_events VALUES('e','Тренировка','personal','2026-11-25','10:00',60,NULL,'completed','x','x'); INSERT INTO schedule_participants VALUES('e','a'); INSERT INTO training_blocks VALUES('b','a','Блок',8,1,'2026-11-25',NULL,'2026-11-25 09:00:00',0); INSERT INTO block_debits VALUES('e','a','b'); INSERT INTO journal_sessions VALUES('j','a','2026-11-25','Тест','f','x'); INSERT INTO journal_exercises(id,session_id,position,raw,name) VALUES('x','j',0,'жим','жим');");
   const b=parseBackup(JSON.stringify(await snapshot(c)));
   assert.deepEqual(backupSummary(b),{clients:1,events:1,journal:1,blocks:1});
+  const old=structuredClone(b);delete old.tables.clients[0].pinned;assert.equal(parseBackup(JSON.stringify(old)).tables.clients[0].pinned,0);
+  b.tables.clients[0].pinned=1;
   db.exec("UPDATE clients SET name='Changed'");
   db.exec('BEGIN');await replaceFromBackup(c,b);db.exec('COMMIT');
   assert.deepEqual((await snapshot(c)).tables,b.tables);

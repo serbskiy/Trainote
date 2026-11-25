@@ -13,6 +13,8 @@ import { useClients } from '@/hooks/useClients';
 import { HelpButton } from '@/components/HelpButton';
 import { useRouter } from 'expo-router';
 import { TourAnchor } from '@/components/GuidedTour';
+import { SwipeClientRow } from '@/components/SwipeClientRow';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const EmptyState: React.FC = () => {
   const { spacing } = useTheme();
@@ -198,6 +200,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     flex: 1,
     backgroundColor: colors.background,
     paddingHorizontal: 16,
+    width:'100%',maxWidth:1100,alignSelf:'center',
   },
   header: {
     marginBottom: 24,
@@ -219,7 +222,6 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     paddingBottom: 48,
   },
   card: {
-    marginBottom: 16,
     padding: 16,
     backgroundColor: colors.surface,
     borderRadius: 20,
@@ -352,8 +354,10 @@ const ClientsScreen: React.FC = () => {
     catch { Alert.alert('Ошибка восстановления'); }
   };
 
+  const handleDelete = (item:Client) => Alert.alert('Удалить '+item.name+' навсегда?', 'Карточка, история и блоки будут удалены. Это действие необратимо.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{try{await deleteClient(item.id);}catch{Alert.alert('Ошибка удаления');}}}]);
+  const handlePin=async(item:Client)=>{try{await editClient(item.id,{pinned:item.pinned?0:1});}catch{Alert.alert('Не удалось изменить закрепление');}};
   const renderClientItem = ({ item }: { item: Client }) => (
-    <TouchableOpacity
+    <SwipeClientRow rightLabel={item.archived?'Вернуть':'Архив'} onRight={()=>item.archived?void handleRestore(item.id):handleArchive(item.id)} onLeft={()=>handleDelete(item)}><TouchableOpacity
       style={styles.card}
       onPress={() => handleEditClient(item)}
       activeOpacity={0.85}
@@ -363,10 +367,11 @@ const ClientsScreen: React.FC = () => {
       <View style={styles.row}>
         <Avatar name={item.name} size="md" color={item.avatarColor} />
         <View style={styles.info}>
-          <Text style={styles.name}>{item.name}</Text>
+          <Text style={styles.name}>{item.name}{item.pinned?' · Закреплён':''}</Text>
           <Text style={styles.goal} numberOfLines={1}>{item.goal || 'Цель не указана'}</Text>
           {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.pinned?'Открепить':'Закрепить'} onPress={()=>void handlePin(item)} style={{padding:8}}><MaterialCommunityIcons name={item.pinned?'pin':'pin-outline'} size={21} color={item.pinned?colors.accent:colors.textSecondary}/></TouchableOpacity>
         <TouchableOpacity
           onPress={() => { if (item.archived) void handleRestore(item.id); else handleArchive(item.id); }}
           style={{ padding: spacing.sm }}
@@ -375,7 +380,7 @@ const ClientsScreen: React.FC = () => {
           <Text variant="caption" color="tertiary">{item.archived ? 'Вернуть' : 'Архив'}</Text>
         </TouchableOpacity>
       </View>
-    </TouchableOpacity>
+    </TouchableOpacity></SwipeClientRow>
   );
 
   return (
@@ -395,6 +400,7 @@ const ClientsScreen: React.FC = () => {
         <Button size="sm" variant={showArchive ? 'primary' : 'secondary'} title={`Архив (${archivedClients.length})`} onPress={() => setShowArchive(true)} />
       </View>
       <Button title="Блоки тренировок" size="sm" variant="secondary" onPress={()=>router.push('/training-blocks')} style={{marginBottom:12}}/>
+      <Text variant="caption" color="secondary" style={{marginBottom:8}}>Свайп вправо — архив или возврат, влево — удаление. Булавка закрепляет карточку.</Text>
       <FlatList
         data={showArchive ? archivedClients : clients}
         renderItem={renderClientItem}

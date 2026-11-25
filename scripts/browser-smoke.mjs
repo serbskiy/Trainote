@@ -5,6 +5,7 @@ try{
  const page=await browser.newPage({viewport:{width:1280,height:900}});
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
+ page.on('console',m=>{if(m.type()==='error'&&/Unexpected text node|text node cannot be a child|Text strings must be rendered/i.test(m.text()))errors.push(m.text());});
  const response=await page.goto('http://localhost:8081/',{waitUntil:'domcontentloaded',timeout:120000});
  assert.equal(response?.headers()['cross-origin-opener-policy'],'same-origin');
  assert.equal(response?.headers()['cross-origin-embedder-policy'],'credentialless');
@@ -26,6 +27,12 @@ try{
  await page.getByText('День',{exact:true}).click();
  await page.getByText('Временная сетка',{exact:true}).click();
  await page.getByText('Список занятий',{exact:true}).waitFor();
+ await page.getByText('Прогресс',{exact:true}).first().click();
+ await page.getByText('Тренировок в истории',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByText('Нет подтверждённых числовых записей для этого подопечного.',{exact:true}).waitFor();
+ await page.getByText('Тренировочный дневник',{exact:true}).click();
+ await page.getByText('+ Записать тренировку',{exact:true}).waitFor();
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}

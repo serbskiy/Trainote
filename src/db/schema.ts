@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS clients (
   notes TEXT,
   avatar_color TEXT,
   archived INTEGER DEFAULT 0,
+  pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -121,6 +122,7 @@ export type Client = {
   avatarColor?: string;
   status: 'active' | 'inactive' | 'archived';
   archived: number;
+  pinned?: number;
   blockInfo?: {
     total: number;
     used: number;
