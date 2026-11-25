@@ -2,7 +2,7 @@ import React,{useState,useCallback} from 'react';
 import {View,ScrollView,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform} from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useRouter,useFocusEffect} from 'expo-router';
+import {useRouter,useFocusEffect,useLocalSearchParams} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
@@ -18,7 +18,8 @@ function Exercise({exercise:e}:{exercise:NoteExercise}){
 }
 export default function TrainingNotes(){
  const {colors,spacing}=useTheme(),router=useRouter(),{clients,loading:clientsLoading}=useClients();
- const [mode,setMode]=useState<'import'|'history'>('import'),[source,setSource]=useState(''),[selected,setSelected]=useState('');
+ const params=useLocalSearchParams<{mode?:string}>();
+ const [mode,setMode]=useState<'import'|'history'>(params.mode==='import'?'import':'history'),[source,setSource]=useState(''),[selected,setSelected]=useState('');
  const [confirmed,setConfirmed]=useState(false),[preview,setPreview]=useState<ParsedNote|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
@@ -55,7 +56,8 @@ export default function TrainingNotes(){
       <Button title="Сохранить в историю" loading={busy} disabled={!client||!!preview.errors.length||!preview.sessions.length} onPress={()=>Alert.alert('Импортировать тренировки?',(client?.name??'')+' · '+preview.sessions.length+' тренировок. Неоднозначные записи сохранятся как текст.',[{text:'Отмена',style:'cancel'},{text:'Импортировать',onPress:()=>void save()}])}/>
      </>}
     </>:<>
-     {historyError?<Text color="error">{historyError}</Text>:history.length===0?<Text color="secondary">История пока пуста</Text>:history.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}</View>)}
+     <Button title="+ Записать тренировку" onPress={()=>router.push('/journal-edit')}/>
+     {historyError?<Text color="error">{historyError}</Text>:history.length===0?<Text color="secondary">История пока пуста</Text>:history.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/></View>)}
     </>}
     {error?<Text color="error">{error}</Text>:null}
    </ScrollView>

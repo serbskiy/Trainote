@@ -16,7 +16,7 @@ export default function ImportDataScreen(){
    <View style={{backgroundColor:colors.surface,borderRadius:16,padding:16,gap:12}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}><MaterialCommunityIcons name="note-text-outline" size={28} color={colors.accent}/><Text variant="h4">Из текста</Text></View>
     <Text color="secondary">Тренировочные заметки с датами и упражнениями. Исходные записи сохраняются.</Text>
-    <Button title="Вставить заметку" onPress={()=>router.push('/training-notes')}/>
+    <Button title="Вставить заметку" onPress={()=>router.push({pathname:'/training-notes',params:{mode:'import'}})}/>
    </View>
    <View style={{backgroundColor:colors.surface,borderRadius:16,padding:16,gap:12}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}><MaterialCommunityIcons name="file-table-outline" size={28} color={colors.success}/><Text variant="h4">Из таблицы</Text></View>
