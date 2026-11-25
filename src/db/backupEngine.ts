@@ -4,7 +4,12 @@ export type BackupConnection={all:<T>(sql:string,params?:Param[])=>Promise<T[]>;
 // Both methods are called inside a transaction by the platform adapter.
 export async function snapshot(db:BackupConnection):Promise<Backup>{
  const tables={} as Backup['tables'];
- for(const table of TABLE_ORDER)tables[table]=await db.all<BackupRow>('SELECT '+columns(table).join(',')+' FROM '+table);
+ // SQLite adapters may return rows with a null prototype (Node's SQLite does).
+ // Normalize to plain JSON records without changing column values.
+ for(const table of TABLE_ORDER){
+  const rows=await db.all<BackupRow>('SELECT '+columns(table).join(',')+' FROM '+table);
+  tables[table]=rows.map(row=>({...row}));
+ }
  return {format:'trainote-backup',version:1,createdAt:new Date().toISOString(),tables};
 }
 export async function replaceFromBackup(db:BackupConnection,input:Backup){
