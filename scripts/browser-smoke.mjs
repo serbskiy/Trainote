@@ -42,6 +42,19 @@ try{
  await page.getByText('CI тестовый клиент',{exact:true}).filter({visible:true}).waitFor();
  await page.getByLabel('Название упражнения',{exact:true}).fill('болг');
  await page.getByText('Болгарские выпады',{exact:true}).click();
+ await page.getByText('Разный вес / повторы по подходам',{exact:true}).click();
+ await page.getByLabel('Нагрузка 1',{exact:true}).fill('60');
+ await page.getByLabel('Повторы 1',{exact:true}).fill('12');
+ await page.getByText('+ Подход',{exact:true}).click();
+ assert.equal(await page.getByLabel('Нагрузка 2',{exact:true}).inputValue(),'60');
+ await page.getByLabel('Нагрузка 2',{exact:true}).fill('80');
+ await page.getByLabel('Повторы 2',{exact:true}).fill('8');
+ await page.getByText('Сохранить тренировку',{exact:true}).click();
+ await page.waitForURL(url=>url.pathname.endsWith('/training-notes')&&url.searchParams.get('clientId')===selectedClientId);
+ await page.getByText('Подход 1: 60 × 12',{exact:true}).waitFor();
+ await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor({timeout:60000});
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}
