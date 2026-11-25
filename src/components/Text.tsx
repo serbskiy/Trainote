@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Text, TextStyle, StyleSheet } from 'react-native';
+import { Text, TextStyle, StyleProp, StyleSheet } from 'react-native';
 import { useTheme } from '../hooks/useTheme';
 
 export type TextVariant =
@@ -32,7 +32,7 @@ interface TextProps {
   align?: 'auto' | 'left' | 'center' | 'right' | 'justify';
   numberOfLines?: number;
   ellipsizeMode?: 'head' | 'middle' | 'tail' | 'clip';
-  style?: TextStyle;
+  style?: StyleProp<TextStyle>;
   testID?: string;
 }
 

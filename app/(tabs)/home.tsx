@@ -8,7 +8,6 @@ import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity } from 're
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useWorkouts } from '@/hooks/useWorkouts';
-import { MOCK_WORKOUTS } from '@/utils';
 import { Card } from '@/components/Card';
 import { Avatar } from '@/components/Avatar';
 import { Badge } from '@/components/Badge';
@@ -16,11 +15,11 @@ import { Text } from '@/components/Text';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const HomeScreen: React.FC = () => {
-  const { colors, spacing, typography } = useTheme();
+  const { colors, spacing } = useTheme();
   const [refreshing, setRefreshing] = React.useState(false);
 
   const today = new Date().toISOString().split('T')[0];
-  const { workouts: dbWorkouts, loading, refresh } = useWorkouts(today);
+  const { workouts: dbWorkouts, refresh } = useWorkouts(today);
 
   // Combine db workouts with potential mock fallbacks if needed,
   // but for MVP transition we'll use dbWorkouts directly.
