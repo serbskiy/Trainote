@@ -18,7 +18,7 @@ import {getJournal,importTrainingNotes,type JournalSession} from '@/db/trainingN
 function Exercise({exercise:e}:{exercise:NoteExercise}){
  return <View style={{gap:3}}>
   <Text variant="bodySmall">{e.raw}</Text>
-  {e.ambiguous?<Text variant="caption" color="warning">Исходная запись сохранится без числовой интерпретации</Text>:<Text variant="caption" color="secondary">Нагрузка: {e.load} · Подходы: {e.sets} · Повторы: {e.reps}</Text>}
+  {e.setDetails?.length?<View style={{gap:4}}>{e.setDetails.map((set,i)=><Text key={i} variant="caption" color="secondary">Подход {i+1}: {set.load} × {set.reps}</Text>)}</View>:e.ambiguous?<Text variant="caption" color="warning">Исходная запись сохранится без числовой интерпретации</Text>:<Text variant="caption" color="secondary">Нагрузка: {e.load} · Подходы: {e.sets} · Повторы: {e.reps}</Text>}
  </View>;
 }
 export default function TrainingNotes(){
