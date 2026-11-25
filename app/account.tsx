@@ -1,5 +1,5 @@
 import React,{useEffect,useState,useRef} from 'react';
-import {AppState,Keyboard,KeyboardAvoidingView,Platform,ScrollView,View} from 'react-native';
+import {AppState,Keyboard,KeyboardAvoidingView,Platform,ScrollView,TouchableOpacity,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -72,9 +72,11 @@ export default function AccountScreen(){
  const headings:Record<Mode,string>={login:'Вход',register:'Создание аккаунта',confirm:'Подтверждение почты',recover:'Восстановление пароля',recoverCode:'Код восстановления',newPassword:'Новый пароль'};
  const codeMode=mode==='confirm'||mode==='recoverCode';
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom','left','right']}>
+  <View style={{paddingHorizontal:16,paddingTop:4,paddingBottom:4,flexDirection:'row',alignItems:'center',borderBottomWidth:1,borderBottomColor:colors.border}}>
+   <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" accessibilityState={{disabled:busy}} disabled={busy} onPress={()=>router.canGoBack()?router.back():router.replace('/settings')} style={{flexDirection:'row',alignItems:'center',gap:4,minHeight:44,paddingRight:12,opacity:busy?0.5:1}}><MaterialCommunityIcons name="chevron-left" size={26} color={colors.accent}/><Text color="accent" weight="medium">Назад</Text></TouchableOpacity>
+  </View>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
   <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} contentContainerStyle={{padding:20,paddingBottom:36,gap:12,width:'100%',maxWidth:520,alignSelf:'center',flexGrow:1}}>
-   <Button title="Назад" variant="ghost" onPress={()=>router.canGoBack()?router.back():router.replace('/settings')} disabled={busy}/>
    <View style={{alignItems:'center',gap:8,paddingVertical:8}}><View style={{backgroundColor:colors.accent,borderRadius:18,padding:14}}><MaterialCommunityIcons name="dumbbell" size={34} color={colors.textInverse}/></View><Text variant="h1">Trainote</Text><Text color="secondary">Аккаунт тренера</Text></View>
    <View style={{padding:20,borderRadius:20,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,gap:14}}>
     {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Данные планера пока хранятся в прежней локальной базе и не связаны с аккаунтом.</Text><Button title="Выйти из аккаунта" variant="secondary" loading={busy} disabled={stalled} onPress={()=>void run('logout')}/></>:<>
