@@ -12,7 +12,7 @@ export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormS
   timer.current=setTimeout(()=>{
    const focused=TextInput.State.currentlyFocusedInput();
    const handle=focused?findNodeHandle(focused):null;
-   if(handle!==null)inner.current?.scrollResponderScrollNativeHandleToKeyboard(handle,24,true);
+   if(typeof handle==='number')inner.current?.scrollResponderScrollNativeHandleToKeyboard(handle,24,true);
   },180);
  },[]);
  useEffect(()=>{
