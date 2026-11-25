@@ -1,0 +1,19 @@
+<svg width="1242" height="2436" viewBox="0 0 1242 2436" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1242" height="2436" fill="#FBF9F5"/>
+  <g transform="translate(621, 1000)">
+    <!-- Center bar -->
+    <rect x="-80" y="-8" width="160" height="16" rx="8" fill="#5A8A8A"/>
+    <!-- Left weight -->
+    <ellipse cx="-140" cy="0" rx="50" ry="35" fill="#5A8A8A"/>
+    <ellipse cx="-140" cy="0" rx="30" ry="20" fill="#FBF9F5"/>
+    <!-- Right weight -->
+    <ellipse cx="140" cy="0" rx="50" ry="35" fill="#5A8A8A"/>
+    <ellipse cx="140" cy="0" rx="30" ry="20" fill="#FBF9F5"/>
+    <!-- Left grip lines -->
+    <rect x="-105" y="-8" width="10" height="16" rx="2" fill="#457070"/>
+    <!-- Right grip lines -->
+    <rect x="95" y="-8" width="10" height="16" rx="2" fill="#457070"/>
+  </g>
+  <text x="621" y="1300" text-anchor="middle" font-family="system-ui, sans-serif" font-size="32" font-weight="600" fill="#1A1A1A">Trainote</text>
+  <text x="621" y="1340" text-anchor="middle" font-family="system-ui, sans-serif" font-size="16" fill="#8A8A8A">Планер для фитнес-тренеров</text>
+</svg>
