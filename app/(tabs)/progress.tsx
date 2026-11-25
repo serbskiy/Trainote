@@ -1,5 +1,6 @@
+import {FormScroll} from '@/components/FormScroll';
 import React,{useCallback,useState} from 'react';
-import {View,ScrollView,TouchableOpacity,KeyboardAvoidingView,Platform} from 'react-native';
+import {View,TouchableOpacity,KeyboardAvoidingView,Platform} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter,useFocusEffect} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
@@ -21,7 +22,7 @@ export default function ProgressScreen(){
  const series=exerciseSeries(subset,exercise),max=Math.max(1,...series.map(p=>p.load));
  const chip=(label:string,active:boolean,action:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:active}} onPress={action} style={{padding:10,borderRadius:10,backgroundColor:active?colors.accent:colors.surface}}><Text color={active?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom']}>
-  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md,width:'100%',maxWidth:1100,alignSelf:'center'}}>
+  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md,width:'100%',maxWidth:1100,alignSelf:'center'}}>
    <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="h2" style={{flex:1}}>Прогресс</Text><HelpButton topic="progress"/></View>
    {!person?<><TourAnchor id="journal"><Text variant="labelLarge">Выберите подопечного</Text></TourAnchor><JournalClientList clients={[...clients,...archivedClients]} sessions={sessions} onChoose={id=>{setSelected(id);setExercise('');}}/></>:<>
    <Button title="← Все подопечные" variant="ghost" onPress={()=>{setSelected('');setExercise('');}}/>
@@ -41,6 +42,6 @@ export default function ProgressScreen(){
    </>}
    {error?<Text color="error">{error}</Text>:null}
    {!sessions.length&&<Text color="secondary">Добавьте тренировку вручную или импортируйте заметки, чтобы увидеть реальные данные.</Text>}
-  </ScrollView></KeyboardAvoidingView>
+  </FormScroll></KeyboardAvoidingView>
  </SafeAreaView>;
 }

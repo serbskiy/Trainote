@@ -1,5 +1,6 @@
+import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, TouchableOpacity, Linking } from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isTelegramUsername, normalizeTelegram } from '@/utils/contacts';
@@ -42,6 +43,7 @@ const ClientModal: React.FC<{
 }> = ({ visible, onClose, onSubmit, initialData, isEditing, onDelete }) => {
   const { colors, spacing } = useTheme();
   const styles = makeStyles(colors);
+  const {scroll,anchor,reveal}=useErrorScroll();
   const [trainingFormat,setTrainingFormat]=useState<Client['trainingFormat']>(initialData?.trainingFormat??'unspecified');
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(initialData?.name || '');
@@ -59,6 +61,7 @@ const ClientModal: React.FC<{
     if (telegram.trim() && !isTelegramUsername(normalizeTelegram(telegram))) newErrors.telegram = 'Введите имя пользователя Telegram, например @trainer';
     if (!isEditing && (!trainingFormat || trainingFormat==='unspecified')) newErrors.trainingFormat='Выберите формат занятий';
     setErrors(newErrors);
+    const first=['name','trainingFormat','telegram'].find(k=>newErrors[k]);if(first)reveal(first);
     return Object.keys(newErrors).length === 0;
   };
 
@@ -127,16 +130,16 @@ const ClientModal: React.FC<{
             </Text>
             <Button variant="ghost" size="sm" title="Отмена" onPress={onClose} />
           </View>
-          <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-            <Input
+          <FormScroll ref={scroll} contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            <View onLayout={anchor('name')}><Input
               label="Имя *"
               value={name}
               onChangeText={setName}
               placeholder="Иван Иванов"
               error={errors.name}
               autoCapitalize="words"
-            />
-            <View style={{gap:8}}><Text variant="label">Формат занятий *</Text><View style={{flexDirection:'row',gap:8}}>{(['offline','online'] as const).map(format=><Button key={format} title={format==='online'?'Онлайн':'Офлайн'} variant={trainingFormat===format?'primary':'secondary'} size="sm" onPress={()=>setTrainingFormat(format)}/>)}</View>{errors.trainingFormat?<Text color="error">{errors.trainingFormat}</Text>:null}</View>
+            /></View>
+            <View onLayout={anchor('trainingFormat')} style={{gap:8}}><Text variant="label">Формат занятий *</Text><View style={{flexDirection:'row',gap:8}}>{(['offline','online'] as const).map(format=><Button key={format} title={format==='online'?'Онлайн':'Офлайн'} variant={trainingFormat===format?'primary':'secondary'} size="sm" onPress={()=>setTrainingFormat(format)}/>)}</View>{errors.trainingFormat?<Text color="error">{errors.trainingFormat}</Text>:null}</View>
             <Input
               label="Телефон"
               value={phone}
@@ -145,7 +148,7 @@ const ClientModal: React.FC<{
               keyboardType="phone-pad"
               error={errors.phone}
             />
-            <Input
+            <View onLayout={anchor('telegram')}><Input
               label="Telegram"
               value={telegram}
               onChangeText={setTelegram}
@@ -153,7 +156,7 @@ const ClientModal: React.FC<{
               autoCapitalize="none"
               autoCorrect={false}
               error={errors.telegram}
-            />
+            /></View>
             {initialData?.telegram && isTelegramUsername(initialData.telegram) ? (
               <Button variant="outline" size="sm" title="Открыть Telegram" onPress={() => {
                 void Linking.openURL('https://t.me/' + initialData.telegram).catch(() => Alert.alert('Не удалось открыть Telegram'));
@@ -188,7 +191,7 @@ const ClientModal: React.FC<{
               </View>
             </View>
             {isEditing && onDelete && <Button title="Удалить навсегда" variant="danger" disabled={saving} onPress={confirmDelete} />}
-          </ScrollView>
+          </FormScroll>
           <View style={styles.modalFooter}>
             <Button variant="secondary" title="Отмена" onPress={onClose} />
             <Button variant="primary" loading={saving} title={isEditing ? 'Сохранить' : 'Создать'} onPress={handleSubmit} />

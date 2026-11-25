@@ -1,5 +1,6 @@
+import {FormScroll} from '@/components/FormScroll';
 import React,{useEffect,useState,useRef} from 'react';
-import {Keyboard,KeyboardAvoidingView,Platform,ScrollView,TouchableOpacity,View} from 'react-native';
+import {Keyboard,KeyboardAvoidingView,Platform,TouchableOpacity,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -75,7 +76,7 @@ export default function AccountScreen({standalone=false,onOpenWorkspace}:{standa
    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" accessibilityState={{disabled:busy}} disabled={busy} onPress={()=>router.canGoBack()?router.back():router.replace('/settings')} style={{flexDirection:'row',alignItems:'center',gap:4,minHeight:44,paddingRight:12,opacity:busy?0.5:1}}><MaterialCommunityIcons name="chevron-left" size={26} color={colors.accent}/><Text color="accent" weight="medium">Назад</Text></TouchableOpacity>
   </View>:null}
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-  <ScrollView style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} contentContainerStyle={{padding:20,paddingBottom:36,gap:12,width:'100%',maxWidth:520,alignSelf:'center',flexGrow:1}}>
+  <FormScroll style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} contentContainerStyle={{padding:20,paddingBottom:36,gap:12,width:'100%',maxWidth:520,alignSelf:'center',flexGrow:1}}>
    <View style={{alignItems:'center',gap:8,paddingVertical:8}}><View style={{backgroundColor:colors.accent,borderRadius:18,padding:14}}><MaterialCommunityIcons name="dumbbell" size={34} color={colors.textInverse}/></View><Text variant="h1">Trainote</Text><Text color="secondary">Аккаунт тренера</Text></View>
    <View style={{padding:20,borderRadius:20,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,gap:14}}>
     {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Рабочее пространство аккаунта хранится отдельно на этом устройстве. Синхронизация ещё не подключена.</Text>{standalone&&session&&onOpenWorkspace?<Button title="Открыть планер" disabled={busy||stalled} onPress={()=>onOpenWorkspace(session)}/>:null}<Button title="Выйти из аккаунта" variant="secondary" loading={busy} disabled={stalled} onPress={()=>void run('logout')}/></>:<>
@@ -92,7 +93,7 @@ export default function AccountScreen({standalone=false,onOpenWorkspace}:{standa
    </View>
    {supabase?<><Button title="Проверить связь с сервером" variant="outline" loading={diagnosing} onPress={()=>void diagnose()}/>{diagnostic?<Text color="secondary">{diagnostic}</Text>:null}</>:null}
    <Text color="secondary" variant="caption">Тестовый этап. Существующая старая база сохранена отдельно. Автоматический перенос и синхронизация ещё не включены. Используйте вымышленные данные.</Text>
-  </ScrollView>
+  </FormScroll>
   </KeyboardAvoidingView>
  </SafeAreaView>;
 }

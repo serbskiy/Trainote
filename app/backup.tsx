@@ -1,5 +1,6 @@
+import {FormScroll} from '@/components/FormScroll';
 import React,{useState} from 'react';
-import {View,ScrollView,TextInput,Platform,TouchableOpacity} from 'react-native';
+import {KeyboardAvoidingView,View,TextInput,Platform,TouchableOpacity} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
@@ -34,7 +35,7 @@ export default function BackupScreen(){
  const summary=preview?backupSummary(preview):null;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>Резервные копии</Text><HelpButton topic="backup"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
-  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
+  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
    <Text color="secondary">Сохраните рабочие данные локально и перенесите их на другое устройство. Это не автоматическая синхронизация.</Text>
    <View style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
     <Text variant="h4">Создать копию</Text>
@@ -58,6 +59,6 @@ export default function BackupScreen(){
    </View>
    {message?<Text color="success">{message}</Text>:null}
    {error?<Text color="error">{error}</Text>:null}
-  </ScrollView>
+  </FormScroll></KeyboardAvoidingView>
  </SafeAreaView>;
 }

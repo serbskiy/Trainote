@@ -1,3 +1,4 @@
+import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React,{useState} from 'react';
 import {View,ScrollView,TouchableOpacity,Modal,KeyboardAvoidingView,Platform,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
@@ -26,6 +27,7 @@ function blank(date:string):EventDraft{return {title:'',kind:'personal',date,tim
 function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing?:ScheduleEvent;onClose:()=>void;onSaved:()=>Promise<void>}){
  const {colors,spacing}=useTheme();
  const {clients,loading,error}=useClients();
+ const {scroll,anchor,reveal}=useErrorScroll();
  const [draft,setDraft]=useState(initial),[duration,setDuration]=useState(String(initial.duration));
  const [saving,setSaving]=useState(false),[problem,setProblem]=useState(''),[repeat,setRepeat]=useState('1');
  const people=[...clients,...(editing?.participants??[]).filter(p=>!clients.some(c=>c.id===p.id))];
@@ -35,7 +37,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
  const save=async()=>{
   if(saving)return;
   const next={...draft,title:draft.title.trim()||EVENT_KINDS[draft.kind],duration:Number(duration)};
-  const issue=validateEvent(next);if(issue){setProblem(issue);return;}
+  const issue=validateEvent(next);if(issue){setProblem(issue);reveal('problem');return;}
   setSaving(true);setProblem('');
   try{if(editing||repeat==='1')await saveSchedule(next,editing?.id);else await saveWeeklySchedule(next,Number(repeat));await onSaved();onClose();}
   catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');}finally{setSaving(false);}
@@ -49,7 +51,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      <Text variant="h2" style={{flex:1,minWidth:0}}>{editing?'Событие':'Новое событие'}</Text>
      <Button title="Закрыть" size="sm" variant="ghost" disabled={saving} onPress={onClose}/>
     </View>
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
+    <FormScroll ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
      <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="label" style={{flex:1}}>Тип события</Text><HelpButton topic="event"/></View>
      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_KINDS) as EventKind[]).filter(k=>k!=='routine'||draft.kind==='routine').map(k=>chip(EVENT_KINDS[k],draft.kind===k,()=>chooseKind(k),k))}</View>
      <Input label="Название (необязательно)" value={draft.title} onChangeText={title=>setDraft(d=>({...d,title}))} placeholder={EVENT_KINDS[draft.kind]}/>
@@ -64,9 +66,9 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      {!editing&&<><Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/><Text variant="caption" color="secondary">1 — только выбранный день. Повторы создаются отдельными событиями.</Text></>}
      {editing&&<><Text variant="label">Статус</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).map(s=>chip(EVENT_STATUSES[s],draft.status===s,()=>setDraft(d=>({...d,status:s})),s))}</View></>}
      {editing&&<Button title="Удалить событие" variant="danger" disabled={saving} onPress={remove}/>}
-     {problem?<Text color="error">{problem}</Text>:null}
+     <View onLayout={anchor('problem')}>{problem?<Text color="error">{problem}</Text>:null}</View>
      <Text variant="caption" color="secondary">Пересечения разрешены. Прошедшие события завершаются автоматически при открытии расписания. Отмена и неявка не списываются.</Text>
-    </ScrollView>
+    </FormScroll>
     <View style={{padding:spacing.md}}><Button fullWidth title="Сохранить" loading={saving} onPress={()=>void save()}/></View>
    </KeyboardAvoidingView>
   </SafeAreaView></SafeAreaProvider>

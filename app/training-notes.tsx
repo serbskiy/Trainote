@@ -1,5 +1,6 @@
+import {FormScroll} from '@/components/FormScroll';
 import React,{useState,useCallback} from 'react';
-import {View,ScrollView,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform} from 'react-native';
+import {View,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform} from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter,useFocusEffect,useLocalSearchParams} from 'expo-router';
@@ -49,7 +50,7 @@ export default function TrainingNotes(){
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
    <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><HelpButton topic="notes"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
-   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
+   <FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
     {person?<><Button title="← Все подопечные" variant="ghost" disabled={busy} onPress={()=>{setScope('');setSelected('');setPreview(null);setMode('history');}}/><Text variant="h3">{person.name}</Text><ClientFormat client={person}/></>:null}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('Импорт заметки',mode==='import',()=>{Keyboard.dismiss();setMode('import');})}{chip('История',mode==='history',()=>{Keyboard.dismiss();setMode('history');})}</View>
     {result?<Text color="success">{result}</Text>:null}
@@ -81,7 +82,7 @@ export default function TrainingNotes(){
      </>}
     </>}
     {error?<Text color="error">{error}</Text>:null}
-   </ScrollView>
+   </FormScroll>
   </KeyboardAvoidingView>
  </SafeAreaView>;
 }

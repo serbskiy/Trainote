@@ -1,5 +1,6 @@
+import {FormScroll} from '@/components/FormScroll';
 import React,{useState} from 'react';
-import {View,ScrollView,TextInput,TouchableOpacity,KeyboardAvoidingView,Platform,Keyboard} from 'react-native';
+import {View,TextInput,TouchableOpacity,KeyboardAvoidingView,Platform,Keyboard} from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
@@ -37,7 +38,7 @@ export default function ImportDataScreen(){
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
    <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Импорт таблицы</Text><HelpButton topic="table"/><Button size="sm" variant="ghost" title="Назад" disabled={busy} onPress={()=>router.back()}/></View>
-   <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
+   <FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
     {!editing?<><Text color="secondary">Вставьте ссылку на Google Таблицу. Загружается выбранный лист; данные сохраняются только после подтверждения.</Text>
      <Input label="Ссылка на таблицу" value={link} disabled={busy} autoCorrect={false} autoCapitalize="none" onChangeText={v=>{setLink(v);reset();setSource('');setMode(null);}} placeholder="https://docs.google.com/spreadsheets/..."/>
      <Button title="Загрузить таблицу" loading={busy} disabled={!link.trim()} onPress={()=>void download()}/>
@@ -57,7 +58,7 @@ export default function ImportDataScreen(){
     </>:<><Text variant="h4">Уточнение строки</Text>{fields.map(k=>k==='kind'?<View key={k} style={{gap:6}}><Text color="secondary" variant="label">Категория</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{Object.entries(EVENT_KINDS).map(([value,label])=>chip(label,(editing.data as EventInput).kind===value|| (editing.data as EventInput).kind===label,()=>change('kind',value)))}</View></View>:<Input key={k} label={labels[k]} value={(editing.data as unknown as Record<string,string>)[k]??''} onChangeText={v=>change(k,v)}/>)}
      <Button title="Проверить исправление" loading={busy} onPress={()=>void saveEdit()}/><Button title="Отмена" disabled={busy} variant="ghost" onPress={()=>setEditing(null)}/></>}
     {error?<Text color="error">{error}</Text>:null}{result?<Text color="success">{result}</Text>:null}
-   </ScrollView>
+   </FormScroll>
   </KeyboardAvoidingView>
  </SafeAreaView>;
 }
