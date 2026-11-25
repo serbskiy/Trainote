@@ -29,13 +29,13 @@ export default function HomeScreen() {
     content: { padding: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     heading: { flex: 1, minWidth: 0 },
-    logo: { fontSize: 28, fontWeight: '700', letterSpacing: -0.5 },
-    date: { fontSize: 13, color: colors.textSecondary, marginTop: 3 },
+    logo: { fontSize: 28, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5 },
+    date: { fontSize: 13, lineHeight: 19, color: colors.textSecondary, marginTop: 3 },
     icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: spacing.borderWidth.hairline, borderColor: colors.border },
     statsRow: { flexDirection: 'row', gap: spacing.sm },
     stat: { flex: 1, minWidth: 0, padding: spacing.sm + 4, backgroundColor: colors.surface, borderRadius: spacing.radius.lg, borderWidth: spacing.borderWidth.hairline, borderColor: colors.border },
     label: { fontSize: 12, color: colors.textSecondary },
-    value: { fontSize: 21, fontWeight: '700', marginTop: 3 },
+    value: { fontSize: 21, lineHeight: 28, fontWeight: '700', marginTop: 3 },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     section: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     event: { flexDirection: 'row', gap: spacing.sm, alignItems: 'center', padding: spacing.md, backgroundColor: colors.surface, borderRadius: spacing.radius.lg },
@@ -46,8 +46,8 @@ export default function HomeScreen() {
     try { await refresh?.(); } finally { setRefreshing(false); }
   };
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}>
+    <SafeAreaView style={styles.root} edges={['top', 'left', 'right']}>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="never" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.accent} />}>
         <View style={styles.header}>
           <View style={styles.heading}>
             <Text style={styles.logo}>trainote</Text>
@@ -84,7 +84,7 @@ export default function HomeScreen() {
           const name = clients.find(c => c.id === workout.clientId)?.name ?? 'Подопечный';
           return <View key={workout.id} style={styles.event}>
             <Avatar name={name} size="sm" />
-            <View style={{ flex: 1 }}><Text weight="medium">{name}</Text><Text color="secondary" variant="caption">{workout.time} · {workout.type || 'Тренировка'}</Text></View>
+            <View style={{ flex: 1, minWidth: 0 }}><Text weight="medium" numberOfLines={2}>{name}</Text><Text color="secondary" variant="caption">{workout.time} · {workout.type || 'Тренировка'}</Text></View>
             <Text color="secondary">{workout.duration} мин</Text>
           </View>;
         })}

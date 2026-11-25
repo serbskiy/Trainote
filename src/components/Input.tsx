@@ -15,6 +15,7 @@ interface InputProps {
   rightIcon?: React.ReactNode;
   disabled?: boolean;
   required?: boolean;
+  autoCorrect?: boolean;
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
   style?: ViewStyle;
   testID?: string;
@@ -33,6 +34,7 @@ const Input: React.FC<InputProps> = ({
   rightIcon,
   disabled = false,
   required = false,
+  autoCorrect,
   autoCapitalize = 'sentences',
   style,
   testID,
@@ -77,6 +79,7 @@ const Input: React.FC<InputProps> = ({
           secureTextEntry={secureTextEntry}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
+          autoCorrect={autoCorrect}
           editable={!disabled}
           style={[
             styles.input,

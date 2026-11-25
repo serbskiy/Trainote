@@ -50,6 +50,9 @@ const TextComponent: React.FC<TextProps> = ({
   const { colors, typography } = useTheme();
 
   const variantStyle = typography.styles[variant];
+  const custom = StyleSheet.flatten(style);
+  const customLineHeight = custom?.fontSize !== undefined && custom.lineHeight === undefined
+    ? Math.ceil(custom.fontSize * 1.3) : undefined;
   const weightValue = weight ? typography.fontWeights[weight] : variantStyle.fontWeight;
 
   const colorMap = {
@@ -76,6 +79,7 @@ const TextComponent: React.FC<TextProps> = ({
           letterSpacing: variantStyle.letterSpacing,
         },
         style,
+        customLineHeight !== undefined ? { lineHeight: customLineHeight } : undefined,
       ]}
       numberOfLines={numberOfLines}
       ellipsizeMode={ellipsizeMode}
