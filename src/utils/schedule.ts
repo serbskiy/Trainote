@@ -1,6 +1,7 @@
 export const EVENT_KINDS = {
  personal:'Персональная',split:'Сплит',intro:'Вводная',smart:'SMART',group:'Групповая',
  online:'Онлайн',task:'Рабочая задача',personal_task:'Личное дело',
+ own_workout:'Своя тренировка',study:'Учёба',duty:'Дежурство',routine:'Режим',
 } as const;
 export type EventKind=keyof typeof EVENT_KINDS;
 export const EVENT_STATUSES={scheduled:'Запланировано',completed:'Завершено',cancelled:'Отменено',no_show:'Неявка'} as const;
@@ -27,7 +28,7 @@ export function validateEvent(e:EventDraft):string|null{
  if(e.kind==='personal'&&count!==1)return 'Выберите одного подопечного';
  if(e.kind==='split'&&count!==2)return 'Выберите двух подопечных';
  if(e.kind==='intro'&&count>1)return 'Выберите не больше одного подопечного';
- if(e.kind==='personal_task'&&count!==0)return 'Личное дело не требует участников';
+ if(['personal_task','own_workout','study','routine','duty'].includes(e.kind)&&count!==0)return 'Личное дело не требует участников';
  return null;
 }
 export function overlaps(a:Pick<EventDraft,'date'|'time'|'duration'>,b:Pick<EventDraft,'date'|'time'|'duration'>){
