@@ -146,6 +146,9 @@ const SettingsScreen: React.FC = () => {
       </View>
 
       <Card style={styles.card}>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/account')} style={styles.themeOption}><View style={{flex:1,minWidth:0,gap:4}}><Text>Аккаунт Trainote</Text><Text variant="caption" color="secondary">Вход и регистрация · тестовый режим</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
+      </Card>
+      <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>Внешний вид</Text>
         {themeOptions.map(renderThemeOption)}
       </Card>
