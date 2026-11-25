@@ -6,6 +6,7 @@
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { webConnection } from './webConnection';
+import { workspaceLock } from './workspace';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
 import { normalizePhone, normalizeTelegram } from '@/utils/contacts';
 import { CLIENT_DELETE_SQL } from './clientDeletion';
@@ -22,7 +23,7 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) return db;
   if (!opening) {
     opening = (async () => {
-      const raw = await SQLite.openDatabaseAsync('trainote.db');
+      const raw = await SQLite.openDatabaseAsync(workspaceLock.required());
       const connection = Platform.OS === 'web' ? webConnection(raw) : raw;
       try {
         await connection.execAsync('PRAGMA foreign_keys = ON;');
@@ -34,6 +35,9 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
         }
         if (!columns.some(column => column.name === 'pinned')) {
           await connection.execAsync('ALTER TABLE clients ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1))');
+        }
+        if (!columns.some(column => column.name === 'training_format')) {
+          await connection.execAsync("ALTER TABLE clients ADD COLUMN training_format TEXT NOT NULL DEFAULT 'unspecified' CHECK(training_format IN ('unspecified','online','offline'))");
         }
         await connection.withExclusiveTransactionAsync(async tx => {
           await tx.execAsync(SCHEDULE_MIGRATION);
@@ -100,13 +104,13 @@ export const createClient = async (client: Omit<Client, 'id' | 'createdAt' | 'up
   await database.withExclusiveTransactionAsync(async tx => {
     await assertPhoneAvailable(tx, client.phone);
     await tx.runAsync(
-      `INSERT INTO clients (id, name, phone, telegram, email, goal, notes, avatar_color, archived, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO clients (id, name, phone, telegram, email, goal, notes, avatar_color, archived, training_format, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [id, client.name, client.phone ?? null, telegram || null, client.email ?? null, client.goal ?? null,
-       client.notes ?? null, client.avatarColor ?? null, client.archived ?? 0, now, now]
+       client.notes ?? null, client.avatarColor ?? null, client.archived ?? 0, client.trainingFormat ?? 'unspecified', now, now]
     );
   });
-  return { ...client, telegram: telegram || null, id, createdAt: now, updatedAt: now };
+  return { ...client, trainingFormat: client.trainingFormat ?? 'unspecified', telegram: telegram || null, id, createdAt: now, updatedAt: now };
 };
 
 export const getClients = async (includeArchived = false): Promise<Client[]> => {
@@ -133,7 +137,7 @@ export const updateClient = async (id: string, updates: Partial<Omit<Client, 'id
   const values: any[] = [];
 
   for (const [key, value] of Object.entries(updates)) {
-    if (['name','phone','telegram','email','goal','notes','avatarColor','archived','pinned'].includes(key)) {
+    if (['name','phone','telegram','email','goal','notes','avatarColor','archived','pinned','trainingFormat'].includes(key)) {
       const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
       fields.push(`${snakeKey} = ?`);
       values.push(key === 'telegram' ? normalizeTelegram(typeof value === 'string' ? value : null) || null : value ?? null);

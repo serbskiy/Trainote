@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, ViewStyle, StyleSheet } from 'react-native';
+import { useFormFocus } from './FormScroll';
 import { useTheme } from '../hooks/useTheme';
 
 interface InputProps {
@@ -41,6 +42,7 @@ const Input: React.FC<InputProps> = ({
 }) => {
   const { colors, spacing, typography } = useTheme();
 
+  const reveal = useFormFocus();
   const hasError = !!error;
   const borderColor = hasError ? colors.error : disabled ? colors.border : colors.borderStrong;
   const backgroundColor = disabled ? colors.surfaceElevated : colors.surface;
@@ -72,6 +74,7 @@ const Input: React.FC<InputProps> = ({
       >
         {leftIcon && <View style={styles.iconWrapper}>{leftIcon}</View>}
         <TextInput
+          onFocus={reveal}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}

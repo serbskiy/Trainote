@@ -14,7 +14,9 @@ test('backup round trip preserves records and rejects inconsistent data before r
   const b=parseBackup(JSON.stringify(await snapshot(c)));
   assert.deepEqual(backupSummary(b),{clients:1,events:1,journal:1,blocks:1});
   const old=structuredClone(b);delete old.tables.clients[0].pinned;assert.equal(parseBackup(JSON.stringify(old)).tables.clients[0].pinned,0);
-  b.tables.clients[0].pinned=1;
+  delete old.tables.clients[0].training_format;assert.equal(parseBackup(JSON.stringify(old)).tables.clients[0].training_format,'unspecified');
+  b.tables.clients[0].pinned=1;b.tables.clients[0].training_format='online';
+  const invalid=structuredClone(b);invalid.tables.clients[0].training_format='invalid';assert.throws(()=>parseBackup(JSON.stringify(invalid)));
   db.exec("UPDATE clients SET name='Changed'");
   db.exec('BEGIN');await replaceFromBackup(c,b);db.exec('COMMIT');
   assert.deepEqual((await snapshot(c)).tables,b.tables);

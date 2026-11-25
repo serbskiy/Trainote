@@ -1,5 +1,6 @@
+import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React,{useEffect,useState} from 'react';
-import {View,ScrollView,TouchableOpacity} from 'react-native';
+import {View,TouchableOpacity,KeyboardAvoidingView,Platform} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useLocalSearchParams,useRouter} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
@@ -8,14 +9,17 @@ import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
 import {HelpButton} from '@/components/HelpButton';
+import {searchExercises} from '@/utils/exerciseSearch';
 import {ExercisePicker} from '@/components/ExercisePicker';
 import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
 import {exerciseInput,makeSession,type ExerciseInput} from '@/utils/journalEntry';
 import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
 export default function JournalEdit(){
- const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog}=useLocalSearchParams<{id?:string;catalog?:string}>(),{clients,archivedClients}=useClients();
- const [clientId,setClientId]=useState(''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
+ const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string}>(),{clients,archivedClients}=useClients();
+ const [clientId,setClientId]=useState(initialClient??''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
+ const {scroll,anchor,reveal}=useErrorScroll();
+ const [suggest,setSuggest]=useState<number|null>(null);
  const [picker,setPicker]=useState<number|null>(catalog==='1'?0:null);
  const [rows,setRows]=useState<ExerciseInput[]>([exerciseInput()]),[loading,setLoading]=useState(!!id),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{
@@ -37,21 +41,23 @@ export default function JournalEdit(){
    if(id)await updateJournal(id,clientId,s);
    else {const result=await importTrainingNotes(clientId,[s]);if(!result.inserted)throw Error('Такая тренировка уже есть в истории');}
    router.back();
-  }catch(e){setError(e instanceof Error?e.message:'Не удалось сохранить');}finally{setBusy(false);}
+  }catch(e){const message=e instanceof Error?e.message:'Не удалось сохранить';setError(message);const row=message.match(/^Упражнение (\d+):/);if(row)reveal('row'+(Number(row[1])-1));else if(message.includes('подопечного'))reveal('client');else if(message.includes('дату')||message.includes('название тренировки'))reveal('details');else reveal('error');}finally{setBusy(false);}
  };
  const remove=()=>{if(!id||busy||loading)return;Alert.alert('Удалить тренировку из дневника?','Расписание и блоки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setBusy(true);try{await deleteJournal(id);router.back();}catch(e){setError(e instanceof Error?e.message:'Не удалось удалить');}finally{setBusy(false);}}}]);};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>{id?'Редактировать тренировку':'Новая тренировка'}</Text><HelpButton topic="journalEdit"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
-  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
+  <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
    {loading?<Text>Загрузка…</Text>:<>
-    <Text variant="label">Подопечный</Text>
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>setClientId(c.id)} style={{padding:10,borderRadius:10,backgroundColor:clientId===c.id?colors.accent:colors.surface}}><Text color={clientId===c.id?'inverse':'primary'}>{c.name}</Text></TouchableOpacity>)}</View>
+    <View onLayout={anchor('client')} style={{gap:8}}><Text variant="label">Подопечный</Text>
+    {initialClient&&people.some(c=>c.id===clientId)?<Text weight="semibold">{people.find(c=>c.id===clientId)?.name}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>setClientId(c.id)} style={{padding:10,borderRadius:10,backgroundColor:clientId===c.id?colors.accent:colors.surface}}><Text color={clientId===c.id?'inverse':'primary'}>{c.name}</Text></TouchableOpacity>)}</View>}
     {!people.length&&<Text color="warning">Добавьте подопечного перед созданием тренировки.</Text>}
-    <Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
-    <Input label="Название" value={title} onChangeText={setTitle}/>
-    {rows.map((r,i)=><View key={i} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
-     <Input label="Название упражнения" value={r.name} onChangeText={v=>change(i,'name',v)}/>
+    {error.includes('подопечного')?<Text color="error">{error}</Text>:null}</View>
+    <View onLayout={anchor('details')} style={{gap:8}}>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
+    <Input label="Название" value={title} onChangeText={setTitle}/></View>
+    {rows.map((r,i)=><View key={i} onLayout={anchor('row'+i)} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>{error.startsWith('Упражнение '+(i+1)+':')?<Text color="error">{error}</Text>:null}
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setSuggest(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
+     <Input label="Название упражнения" value={r.name} onChangeText={v=>{change(i,'name',v);setSuggest(i);}} autoCorrect={false}/>
+     {suggest===i&&r.name.trim().length>=2?<View style={{gap:4}}>{searchExercises(r.name).filter(e=>e.name!==r.name).slice(0,6).map(e=><TouchableOpacity key={e.id} accessibilityRole="button" onPress={()=>{change(i,'name',e.name);setSuggest(null);}} style={{padding:10,borderBottomWidth:1,borderColor:colors.border}}><Text>{e.name}</Text></TouchableOpacity>)}<Button title="Оставить своё название" variant="ghost" size="sm" onPress={()=>setSuggest(null)}/></View>:null}
      <Button title="Выбрать из каталога упражнений" variant="secondary" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
      {picker===i&&<ExercisePicker onChoose={name=>{change(i,'name',name);setPicker(null);}} onClose={()=>setPicker(null)}/>}
      <View style={{flexDirection:'row',gap:8}}>
@@ -65,7 +71,7 @@ export default function JournalEdit(){
     <Button title="Сохранить тренировку" loading={busy} onPress={()=>void save()}/>
     {id&&<Button title="Удалить тренировку" variant="danger" disabled={busy} onPress={remove}/>}
    </>}
-   {error?<Text color="error">{error}</Text>:null}
-  </ScrollView>
+   <View onLayout={anchor('error')}>{error?<Text color="error">{error}</Text>:null}</View>
+  </FormScroll></KeyboardAvoidingView>
  </SafeAreaView>;
 }

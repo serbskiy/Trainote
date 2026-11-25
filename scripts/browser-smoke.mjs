@@ -17,6 +17,7 @@ try{
  await page.getByText('+ Добавить',{exact:true}).click();
  await page.getByPlaceholder('Иван Иванов').fill('CI тестовый клиент');
  await page.getByPlaceholder('+7 (999) 123-45-67').fill('+79990000001');
+ await page.getByText('Офлайн',{exact:true}).click();
  await page.getByText('Создать',{exact:true}).click();
  await page.getByText('CI тестовый клиент',{exact:true}).waitFor({timeout:30000});
  await page.reload({waitUntil:'domcontentloaded'});
@@ -28,11 +29,19 @@ try{
  await page.getByText('Временная сетка',{exact:true}).click();
  await page.getByText('Список занятий',{exact:true}).waitFor();
  await page.getByText('Прогресс',{exact:true}).first().click();
- await page.getByText('Тренировок в истории',{exact:true}).waitFor();
+ await page.getByPlaceholder('Поиск подопечного').fill('CI тестовый');
  await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByText('Тренировок в истории',{exact:true}).waitFor();
  await page.getByText('Нет подтверждённых числовых записей для этого подопечного.',{exact:true}).waitFor();
  await page.getByText('Тренировочный дневник',{exact:true}).click();
- await page.getByText('+ Записать тренировку',{exact:true}).waitFor();
+ await page.waitForURL(url=>url.pathname.endsWith('/training-notes')&&url.searchParams.has('clientId'));
+ const selectedClientId=new URL(page.url()).searchParams.get('clientId');
+ await page.getByTestId('journal-record-workout').click();
+ await page.waitForURL(url=>url.pathname.endsWith('/journal-edit')&&url.searchParams.get('clientId')===selectedClientId);
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ await page.getByText('CI тестовый клиент',{exact:true}).filter({visible:true}).waitFor();
+ await page.getByLabel('Название упражнения',{exact:true}).fill('болг');
+ await page.getByText('Болгарские выпады',{exact:true}).click();
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}

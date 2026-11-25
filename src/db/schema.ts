@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS clients (
   avatar_color TEXT,
   archived INTEGER DEFAULT 0,
   pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),
+  training_format TEXT NOT NULL DEFAULT 'unspecified' CHECK(training_format IN ('unspecified','online','offline')),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -123,6 +124,7 @@ export type Client = {
   status: 'active' | 'inactive' | 'archived';
   archived: number;
   pinned?: number;
+  trainingFormat?: 'unspecified' | 'online' | 'offline';
   blockInfo?: {
     total: number;
     used: number;

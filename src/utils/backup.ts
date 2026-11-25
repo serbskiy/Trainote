@@ -4,7 +4,7 @@ type Cell=string|number|null;
 export type BackupRow=Record<string,Cell>;
 // Column descriptors: s text, n finite number, ? nullable. Never execute imported SQL.
 export const BACKUP_TABLES={
- clients:'id:s name:s phone:s? telegram:s? email:s? goal:s? notes:s? avatar_color:s? archived:n? pinned:n created_at:s updated_at:s',
+ clients:'id:s name:s phone:s? telegram:s? email:s? goal:s? notes:s? avatar_color:s? archived:n? pinned:n training_format:s created_at:s updated_at:s',
  workouts:'id:s client_id:s date:s time:s duration:n type:s? notes:s? completed:n? created_at:s updated_at:s',
  subscriptions:'id:s client_id:s name:s total_sessions:n used_sessions:n? price:n? start_date:s end_date:s? active:n? created_at:s updated_at:s',
  schedule_events:'id:s title:s kind:s date:s time:s duration:n notes:s? status:s created_at:s updated_at:s',
@@ -37,12 +37,13 @@ export function parseBackup(raw:string):Backup{
   const spec=BACKUP_TABLES[t].split(' ').map(x=>x.split(':'));
   tables[t]=list.map((row,i)=>{
    if(!record(row))return invalid(t+' / '+(i+1));
-   const normalized=t==='clients'&&!Object.prototype.hasOwnProperty.call(row,'pinned')?{...row,pinned:0}:row;
+   const normalized=t==='clients'?{pinned:0,training_format:'unspecified',...row}:row;
    if(Object.keys(normalized).length!==spec.length)return invalid(t+' / '+(i+1));
    const result:BackupRow={};
    for(const [k,kind] of spec){
     if(!Object.prototype.hasOwnProperty.call(normalized,k))return invalid(t+' / '+k);
     const x=normalized[k];
+    if(t==='clients'&&k==='training_format'&&x!=='online'&&x!=='offline'&&x!=='unspecified')return invalid('неверный формат занятий');
     if(t==='clients'&&k==='pinned'&&x!==0&&x!==1)return invalid('неверное закрепление');
     if(x===null&&kind.endsWith('?'))result[k]=null;
     else if(kind.startsWith('s')&&typeof x==='string')result[k]=x;
