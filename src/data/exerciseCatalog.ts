@@ -2,6 +2,9 @@
 // Russian labels, groups and synonyms are Trainote adaptations. See third-party license.
 export type CatalogExercise={id:string;name:string;group:string;aliases:string[]};
 export const EXERCISES:CatalogExercise[]=[
+  // Original Trainote names and aliases.
+  {id:'trainote_bulgarian_split_squat',name:'Болгарские выпады',group:'Ноги и ягодицы',aliases:['болгарский сплит присед','болгарские приседания','болгарка','болг']},
+  {id:'trainote_bulgarian_deadlift',name:'Болгарская тяга',group:'Ноги и ягодицы',aliases:['болгарская румынская тяга','тяга в разножке','болг']},
   {
     "id": "Barbell_Bench_Press_-_Medium_Grip",
     "name": "Жим штанги лёжа",
