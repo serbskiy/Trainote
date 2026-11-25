@@ -200,6 +200,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     flex: 1,
     backgroundColor: colors.background,
     paddingHorizontal: 16,
+    width:'100%',maxWidth:1100,alignSelf:'center',
   },
   header: {
     marginBottom: 24,

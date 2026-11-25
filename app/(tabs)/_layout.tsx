@@ -13,7 +13,9 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textTertiary,
+        tabBarInactiveTintColor: colors.textSecondary,
+        tabBarActiveBackgroundColor: colors.accentLight,
+        tabBarInactiveBackgroundColor: colors.surface,
         headerShown: false,
         tabBarPosition: desktop ? 'left' : 'bottom',
         tabBarStyle: {
@@ -21,10 +23,11 @@ export default function TabLayout() {
           borderTopColor: colors.divider,
           paddingBottom: 8,
           paddingTop: 4,
-          ...(desktop ? { width: 200, paddingTop: 24 } : {}),
+          ...(desktop ? { width: 216, paddingTop: 24, paddingHorizontal: 10, borderRightColor: colors.border } : {}),
         },
         tabBarItemStyle: {
           paddingBottom: 4,
+          ...(desktop ? { borderRadius: 10, marginBottom: 6 } : {}),
         },
       }}
     >

@@ -17,7 +17,7 @@ export async function saveBackupFile(raw:string){
 }
 export async function openBackupFile(receive:(raw:string)=>void,error:(message:string)=>void){
  try{
-  const picked=await File.pickFileAsync();
+  const picked=await File.pickFileAsync({multipleFiles:false});
   if(picked.canceled)return;
   const file=picked.result;
   if(file.size>MAX_BACKUP_LENGTH*4){error('Файл слишком большой');return;}

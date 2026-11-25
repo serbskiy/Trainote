@@ -19,7 +19,7 @@ export default function ProgressScreen(){
  const series=exerciseSeries(subset,exercise),max=Math.max(1,...series.map(p=>p.load));
  const chip=(label:string,active:boolean,action:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:active}} onPress={action} style={{padding:10,borderRadius:10,backgroundColor:active?colors.accent:colors.surface}}><Text color={active?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom']}>
-  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
+  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.md,width:'100%',maxWidth:1100,alignSelf:'center'}}>
    <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="h2" style={{flex:1}}>Прогресс</Text><HelpButton topic="progress"/></View>
    <TourAnchor id="journal"><Button title="Тренировочный дневник" onPress={()=>router.push('/training-notes')}/></TourAnchor>
    <View style={{flexDirection:'row',gap:8}}>
@@ -28,13 +28,13 @@ export default function ProgressScreen(){
    </View>
    <Text variant="labelLarge">Подопечный</Text>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{[...clients,...archivedClients].map(c=>chip(c.name,c.id===selected,()=>{setSelected(c.id);setExercise('');},c.id))}</View>
-   {selected&&<><Text variant="labelLarge">Упражнение</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{names.map(n=>chip(n,n===exercise,()=>setExercise(n)))}</View>
+   {selected?<><Text variant="labelLarge">Упражнение</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{names.map(n=>chip(n,n===exercise,()=>setExercise(n)))}</View>
     {!names.length&&<Text color="secondary">Нет подтверждённых числовых записей для этого подопечного.</Text>}
-    {exercise&&series.length>0&&<View style={{backgroundColor:colors.surface,borderRadius:12,padding:12,gap:10}}>
+    {exercise&&series.length>0?<View style={{backgroundColor:colors.surface,borderRadius:12,padding:12,gap:10}}>
      <Text variant="h4">{exercise}</Text><Text color="secondary" variant="caption">Максимальная записанная нагрузка за день. Не обязательно килограммы: противовес и единицы требуют отдельного учёта.</Text>
      {series.slice(-20).map(p=><View key={p.date} style={{gap:4}}><View style={{flexDirection:'row',justifyContent:'space-between',gap:8}}><Text variant="caption">{p.date}</Text><Text variant="caption">{p.load} × {p.sets} × {p.reps}</Text></View><View style={{height:10,borderRadius:5,backgroundColor:colors.border,overflow:'hidden'}}><View style={{width:(p.load/max*100)+'%' as `${number}%`,height:10,backgroundColor:colors.accent,borderRadius:5}}/></View></View>)}
-    </View>}
-   </>}
+    </View>:null}
+   </>:null}
    {error?<Text color="error">{error}</Text>:null}
    {!sessions.length&&<Text color="secondary">Добавьте тренировку вручную или импортируйте заметки, чтобы увидеть реальные данные.</Text>}
   </ScrollView>
