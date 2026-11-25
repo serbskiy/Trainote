@@ -1,0 +1,40 @@
+export const EVENT_KINDS = {
+ personal:'Персональная',split:'Сплит',intro:'Вводная',smart:'SMART',group:'Групповая',
+ online:'Онлайн',task:'Рабочая задача',personal_task:'Личное дело',
+} as const;
+export type EventKind=keyof typeof EVENT_KINDS;
+export const EVENT_STATUSES={scheduled:'Запланировано',completed:'Завершено',cancelled:'Отменено',no_show:'Неявка'} as const;
+export type EventStatus=keyof typeof EVENT_STATUSES;
+export type EventDraft={title:string;kind:EventKind;date:string;time:string;duration:number;notes:string;status:EventStatus;clientIds:string[]};
+export function minutes(time:string){
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return NaN;
+ const [h,m]=time.split(':').map(Number);return h*60+m;
+}
+export function validDate(value:string){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const d=new Date(value+'T12:00:00Z');
+ return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;
+}
+export function validateEvent(e:EventDraft):string|null{
+ if(!Object.prototype.hasOwnProperty.call(EVENT_KINDS,e.kind)||!Object.prototype.hasOwnProperty.call(EVENT_STATUSES,e.status))return 'Неизвестный тип или статус';
+ if(!e.title.trim())return 'Введите название';
+ if(!validDate(e.date))return 'Введите дату в формате ГГГГ-ММ-ДД';
+ if(!Number.isFinite(minutes(e.time)))return 'Введите время в формате ЧЧ:ММ';
+ if(!Number.isSafeInteger(e.duration)||e.duration<1||e.duration>1440)return 'Длительность от 1 до 1440 минут';
+ if(minutes(e.time)+e.duration>1440)return 'Разделите событие через полночь на два дня';
+ const count=new Set(e.clientIds).size;
+ if(count!==e.clientIds.length)return 'Участники не должны повторяться';
+ if(e.kind==='personal'&&count!==1)return 'Выберите одного подопечного';
+ if(e.kind==='split'&&count!==2)return 'Выберите двух подопечных';
+ if(e.kind==='intro'&&count>1)return 'Выберите не больше одного подопечного';
+ if(e.kind==='personal_task'&&count!==0)return 'Личное дело не требует участников';
+ return null;
+}
+export function overlaps(a:Pick<EventDraft,'date'|'time'|'duration'>,b:Pick<EventDraft,'date'|'time'|'duration'>){
+ return a.date===b.date&&minutes(a.time)<minutes(b.time)+b.duration&&minutes(b.time)<minutes(a.time)+a.duration;
+}
+export function endTime(time:string,duration:number){
+ const total=minutes(time)+duration;
+ if(!Number.isFinite(total))return '—';
+ const n=total%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+(total>=1440?' (+1 день)':'');
+}
