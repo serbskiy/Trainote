@@ -24,12 +24,12 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
-        name="today"
+        name="home"
         options={{
-          title: 'Сегодня',
+          title: 'Главная',
           tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
-              name={focused ? 'calendar-today' : 'calendar-outline'}
+              name={focused ? 'home' : 'home-outline'}
               size={26}
               color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
@@ -63,25 +63,12 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="analytics"
+        name="progress"
         options={{
-          title: 'Аналитика',
+          title: 'Прогресс',
           tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
               name={focused ? 'chart-line' : 'chart-line-variant'}
-              size={26}
-              color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: 'Настройки',
-          tabBarIcon: ({ color, focused }) => (
-            <MaterialCommunityIcons
-              name={focused ? 'cog' : 'cog-outline'}
               size={26}
               color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />

@@ -5,6 +5,7 @@
 
 import * as SQLite from 'expo-sqlite';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
+import { generateId } from '@/utils/id';
 
 // Re-export types for consumers
 export type { Client, Workout, Subscription, Notification };
@@ -59,7 +60,7 @@ const _toSnakeCase = toSnakeCase;
 
 export const createClient = async (client: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>): Promise<Client> => {
   const database = await getDatabase();
-  const id = crypto.randomUUID();
+  const id = generateId();
   const now = new Date().toISOString();
 
   await database.runAsync(
@@ -131,7 +132,7 @@ export const deleteClient = async (id: string): Promise<boolean> => {
 
 export const createWorkout = async (workout: Omit<Workout, 'id' | 'createdAt' | 'updatedAt'>): Promise<Workout> => {
   const database = await getDatabase();
-  const id = crypto.randomUUID();
+  const id = generateId();
   const now = new Date().toISOString();
 
   await database.runAsync(
@@ -166,7 +167,7 @@ export const getWorkoutsByClient = async (clientId: string): Promise<Workout[]> 
 
 export const createSubscription = async (sub: Omit<Subscription, 'id' | 'createdAt' | 'updatedAt'>): Promise<Subscription> => {
   const database = await getDatabase();
-  const id = crypto.randomUUID();
+  const id = generateId();
   const now = new Date().toISOString();
 
   await database.runAsync(
@@ -312,9 +313,9 @@ export const seedDemoData = async (): Promise<void> => {
     (?, ?, ?, ?, ?, ?, ?),
     (?, ?, ?, ?, ?, ?, ?)`,
     [
-      crypto.randomUUID(), 'Новая запись', 'Анна Петрова записалась на 09:00 завтра', 'booking', 0, null, now,
-      crypto.randomUUID(), 'Напоминание', 'У Михаила Волкова заканчивается абонемент', 'subscription', 0, null, now,
-      crypto.randomUUID(), 'Отмена', 'Елена Соколова отменила тренировку на 16:00', 'cancellation', 1, null, now,
+      generateId(), 'Новая запись', 'Анна Петрова записалась на 09:00 завтра', 'booking', 0, null, now,
+      generateId(), 'Напоминание', 'У Михаила Волкова заканчивается абонемент', 'subscription', 0, null, now,
+      generateId(), 'Отмена', 'Елена Соколова отменила тренировку на 16:00', 'cancellation', 1, null, now,
     ]
   );
 };

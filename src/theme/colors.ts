@@ -1,88 +1,88 @@
 /**
  * Trainote Color System
- * Modern, friendly, minimalist premium-level interface
- * Light: soft neutral milky/beige tones with muted teal accent
- * Dark: graphite tones with same teal accent
+ * Modern minimalist interface with graphite dark theme and muted purple accents
+ * Light: clean white surfaces with deep purple accent
+ * Dark: graphite backgrounds with muted purple accent
  */
 
 export const colors = {
   // Light theme
   light: {
     // Background
-    background: '#FBF9F5',           // Milky white
-    surface: '#FFFFFF',              // Pure white cards
-    surfaceElevated: '#F5F3EE',      // Slightly elevated surface
-    surfaceHover: '#EDEAE3',         // Hover state
+    background: '#FAFAFC',           // Primary background
+    surface: '#FFFFFF',              // Card surfaces
+    surfaceElevated: '#F0F0F4',      // Elevated surfaces
+    surfaceHover: '#E8E8EE',         // Hover/pressed state
 
     // Text
-    textPrimary: '#1A1A1A',          // Near black
-    textSecondary: '#4A4A4A',        // Dark gray
-    textTertiary: '#8A8A8A',         // Medium gray
-    textInverse: '#FBF9F5',          // White text on dark
+    textPrimary: '#17171D',          // Primary text
+    textSecondary: '#777783',        // Secondary text
+    textTertiary: '#A0A0AA',         // Tertiary text
+    textInverse: '#FAFAFC',          // Inverse text (on dark surfaces)
 
-    // Accent - muted teal
-    accent: '#5A8A8A',               // Primary accent
-    accentLight: '#E8F2F2',          // Light accent background
-    accentDark: '#457070',           // Darker accent for pressed
-    accentMuted: '#A8C8C8',          // Muted accent for borders
+    // Accent - muted purple
+    accent: '#7054D0',               // Primary accent
+    accentLight: '#EDEBFA',          // Light accent background
+    accentDark: '#5A42B8',           // Darker accent for pressed
+    accentMuted: '#B8AFF5',          // Muted accent for borders
 
     // Semantic
-    success: '#6A9C6A',              // Muted green
-    successLight: '#E8F2E8',
-    warning: '#C4A35A',              // Muted amber
-    warningLight: '#F5EFE8',
-    error: '#B86A6A',                // Muted red
-    errorLight: '#F2E8E8',
+    success: '#8DBEAC',              // Success green
+    successLight: '#E8F5F0',
+    warning: '#DDB47B',              // Warning amber
+    warningLight: '#F5EDE8',
+    error: '#E18B96',                // Error red
+    errorLight: '#FDE8EA',
 
     // Borders & Dividers
-    border: '#E0DCD3',               // Soft border
-    borderStrong: '#D0CBBF',         // Stronger border
-    divider: '#EBE8E0',              // Divider lines
+    border: '#E0E0E6',               // Soft border
+    borderStrong: '#D0D0D8',         // Stronger border
+    divider: '#E8E8EE',              // Divider lines
 
     // Shadows
-    shadow: 'rgba(26, 26, 26, 0.06)',
-    shadowStrong: 'rgba(26, 26, 26, 0.10)',
+    shadow: 'rgba(23, 23, 29, 0.08)',
+    shadowStrong: 'rgba(23, 23, 29, 0.12)',
 
     // Status bar
     statusBar: 'dark-content',
   },
 
-  // Dark theme
+  // Dark theme (DEFAULT)
   dark: {
     // Background
-    background: '#1A1C1E',           // Graphite black
-    surface: '#232629',              // Dark card surface
-    surfaceElevated: '#2A2E32',      // Elevated surface
-    surfaceHover: '#33383C',         // Hover state
+    background: '#111114',           // Primary background
+    surface: '#24242C',              // Card surfaces
+    surfaceElevated: '#1D1D23',      // Elevated surfaces
+    surfaceHover: '#2A2A32',         // Hover/pressed state
 
     // Text
-    textPrimary: '#F5F3F0',          // Near white
-    textSecondary: '#C8C5C0',        // Light gray
-    textTertiary: '#8A8884',         // Medium gray
-    textInverse: '#1A1C1E',          // Dark text on light
+    textPrimary: '#F5F5F7',          // Primary text
+    textSecondary: '#94949F',        // Secondary text
+    textTertiary: '#6A6A73',         // Tertiary text
+    textInverse: '#111114',          // Inverse text (on light surfaces)
 
-    // Accent - same muted teal
-    accent: '#7AB8B8',               // Lighter teal for dark
-    accentLight: '#2A3D3D',          // Dark accent background
-    accentDark: '#9AD0D0',           // Lighter accent for pressed
-    accentMuted: '#5A7A7A',          // Muted accent for borders
+    // Accent - muted purple
+    accent: '#B6A6FC',               // Primary accent
+    accentLight: '#1E1D2A',          // Dark accent background
+    accentDark: '#CCC2FF',           // Lighter accent for pressed
+    accentMuted: '#7A6FD8',          // Muted accent for borders
 
     // Semantic
-    success: '#8AC08A',
-    successLight: '#2D3D2D',
-    warning: '#D4B87A',
-    warningLight: '#3D382D',
-    error: '#D08A8A',
-    errorLight: '#3D2D2D',
+    success: '#8DBEAC',
+    successLight: '#1A2A24',
+    warning: '#DDB47B',
+    warningLight: '#2D2A1E',
+    error: '#E18B96',
+    errorLight: '#2D1A1E',
 
     // Borders & Dividers
-    border: '#3A3D40',
-    borderStrong: '#4A4E52',
-    divider: '#2E3135',
+    border: '#303036',
+    borderStrong: '#3A3A42',
+    divider: '#24242C',
 
     // Shadows
-    shadow: 'rgba(0, 0, 0, 0.25)',
-    shadowStrong: 'rgba(0, 0, 0, 0.40)',
+    shadow: 'rgba(0, 0, 0, 0.35)',
+    shadowStrong: 'rgba(0, 0, 0, 0.50)',
 
     // Status bar
     statusBar: 'light-content',

@@ -1,17 +1,18 @@
 /**
  * Settings Screen
- * App settings including theme selection
+ * Accessible from header on Home screen
  */
 
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, Platform, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Card } from '@/components/Card';
+import { Button } from '@/components/Button';
 
 const SettingsScreen: React.FC = () => {
-  const { themeMode, colors, spacing, typography } = useTheme();
+  const { themeMode, setThemeMode, colors, spacing, typography } = useTheme();
 
   const styles = StyleSheet.create({
     container: {
@@ -22,6 +23,10 @@ const SettingsScreen: React.FC = () => {
     header: {
       marginBottom: spacing.lg,
       paddingTop: spacing.md,
+      paddingBottom: spacing.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
     },
     title: {
       ...typography.styles.h1,
@@ -35,6 +40,7 @@ const SettingsScreen: React.FC = () => {
       color: colors.textSecondary,
       marginBottom: spacing.md,
       textTransform: 'uppercase',
+      letterSpacing: 0.5,
     },
     themeOption: {
       flexDirection: 'row',
@@ -63,6 +69,10 @@ const SettingsScreen: React.FC = () => {
     },
     card: {
       padding: spacing.md,
+      backgroundColor: colors.surface,
+      borderRadius: spacing.radius.xl,
+      borderWidth: spacing.borderWidth.hairline,
+      borderColor: colors.border,
     },
     version: {
       ...typography.styles.caption,
@@ -70,39 +80,60 @@ const SettingsScreen: React.FC = () => {
       textAlign: 'center',
       marginTop: spacing['2xl'],
     },
+    indicator: {
+      width: 20,
+      height: 20,
+      borderRadius: 10,
+      borderWidth: 2,
+      backgroundColor: 'transparent',
+    },
+    indicatorActive: {
+      backgroundColor: colors.accent,
+      borderColor: colors.accent,
+    },
+    indicatorInactive: {
+      borderColor: colors.border,
+    },
+    checkmark: {
+      color: colors.accent,
+      fontWeight: '600',
+      fontSize: 14,
+    },
   });
 
   const themeOptions: { value: 'light' | 'dark' | 'system'; label: string; desc: string }[] = [
     { value: 'light', label: 'Светлая', desc: 'Всегда светлая тема' },
-    { value: 'dark', label: 'Тёмная', desc: 'Всегда тёмная тема' },
+    { value: 'dark', label: 'Тёмная', desc: 'Всегда тёмная тема (по умолчанию)' },
     { value: 'system', label: 'Системная', desc: 'Следует за настройками iOS' },
   ];
 
   const renderThemeOption = (option: typeof themeOptions[0]) => {
     const isActive = themeMode === option.value;
     return (
-      <View key={option.value} style={styles.themeOption}>
+      <TouchableOpacity
+        key={option.value}
+        style={styles.themeOption}
+        onPress={() => setThemeMode(option.value)}
+        activeOpacity={0.8}
+      >
         <View style={styles.themeOptionContent}>
           <View
-            style={{
-              width: 20,
-              height: 20,
-              borderRadius: 10,
-              borderWidth: 2,
-              borderColor: isActive ? colors.accent : colors.border,
-              backgroundColor: isActive ? colors.accent : 'transparent',
-            }}
+            style={[
+              styles.indicator,
+              isActive ? styles.indicatorActive : styles.indicatorInactive,
+            ]}
           />
           <View>
             <Text style={styles.themeOptionText}>{option.label}</Text>
             <Text style={styles.themeOptionDesc}>{option.desc}</Text>
           </View>
         </View>
-        {isActive && <Text style={{ color: colors.accent, fontWeight: '600' }}>✓</Text>}
-      </View>
+        {isActive && <Text style={styles.checkmark}>✓</Text>}
+      </TouchableOpacity>
     );
   };
 
+  // Need to import TouchableOpacity
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -120,19 +151,21 @@ const SettingsScreen: React.FC = () => {
           <View style={styles.themeOptionContent}>
             <Text style={styles.themeOptionText}>Версия</Text>
           </View>
-          <Text style={{ ...typography.styles.caption, color: colors.textTertiary }}>1.0.0 (Beta)</Text>
+          <Text style={{ ...typography.styles.caption, color: colors.textTertiary }}>0.3.0 (MVP)</Text>
         </View>
         <View style={styles.divider} />
         <View style={styles.themeOption}>
           <View style={styles.themeOptionContent}>
             <Text style={styles.themeOptionText}>Платформа</Text>
           </View>
-          <Text style={{ ...typography.styles.caption, color: colors.textTertiary }}>iOS / Expo</Text>
+          <Text style={{ ...typography.styles.caption, color: colors.textTertiary }}>
+            {Platform.OS === 'ios' ? 'iOS' : 'Android'} / Expo
+          </Text>
         </View>
       </Card>
 
       <Text variant="caption" style={styles.version}>
-        Trainote — Планер для фитнес-тренеров
+        Trainote — Рабочий ассистент тренера
       </Text>
     </SafeAreaView>
   );
