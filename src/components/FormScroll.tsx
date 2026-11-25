@@ -6,12 +6,13 @@ export const useFormFocus=()=>useContext(FocusContext);
 export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormScroll(props,ref){
  const inner=useRef<ScrollViewRef>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  useImperativeHandle(ref,()=>inner.current!,[]);
+ const focusedHere=useRef<ReturnType<typeof TextInput.State.currentlyFocusedInput>>(null);
  const reveal=useCallback(()=>{
   if(Platform.OS==='web')return;
   if(timer.current)clearTimeout(timer.current);
   timer.current=setTimeout(()=>{
    const focused=TextInput.State.currentlyFocusedInput();
-   if(!focused||!Keyboard.isVisible())return;
+   if(!focused||focused!==focusedHere.current||!Keyboard.isVisible())return;
    const keyboard=Keyboard.metrics();
    if(!keyboard)return;
    focused.measureInWindow((_x,y,_w,h)=>{
@@ -20,12 +21,13 @@ export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormS
    });
   },180);
  },[]);
+ const focus=useCallback(()=>{focusedHere.current=TextInput.State.currentlyFocusedInput();reveal();},[reveal]);
  useEffect(()=>{
   const sub=Keyboard.addListener('keyboardDidShow',reveal);
   const hide=Keyboard.addListener('keyboardDidHide',()=>{if(timer.current)clearTimeout(timer.current);});
   return()=>{sub.remove();hide.remove();if(timer.current)clearTimeout(timer.current);};
  },[reveal]);
- return <FocusContext.Provider value={reveal}><ScrollView ref={inner} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} {...props}/></FocusContext.Provider>;
+ return <FocusContext.Provider value={focus}><ScrollView ref={inner} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" {...props}/></FocusContext.Provider>;
 });
 export function useErrorScroll(){
  const scroll=useRef<ScrollViewRef>(null),positions=useRef<Record<string,number>>({});
