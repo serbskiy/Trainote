@@ -13,3 +13,7 @@
 - Expo Sharing: https://docs.expo.dev/versions/v58.0.0/sdk/sharing/ — приём внешних данных; проверить нативную конфигурацию и dev build.
 - ical.js: https://github.com/kewisch/ical.js — ICS и повторы, нужна проверка версий/лицензии перед подключением.
 Никакие реальные записи клиентов не отправляются сторонним сервисам для разбора.
+
+
+## Free Exercise DB — first integration
+36 source exercise IDs verified against pinned revision f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5; original names localized and Russian aliases/groups authored for Trainote. License retained in docs/licenses/free-exercise-db.txt. Offline picker, search and free entry; no image or instruction reuse. Full catalogue, detailed metadata and media remain future work.

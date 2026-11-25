@@ -8,6 +8,7 @@ import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
 import {HelpButton} from '@/components/HelpButton';
+import {ExercisePicker} from '@/components/ExercisePicker';
 import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
 import {exerciseInput,makeSession,type ExerciseInput} from '@/utils/journalEntry';
@@ -15,6 +16,7 @@ import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/t
 export default function JournalEdit(){
  const {colors,spacing}=useTheme(),router=useRouter(),{id}=useLocalSearchParams<{id?:string}>(),{clients,archivedClients}=useClients();
  const [clientId,setClientId]=useState(''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
+ const [picker,setPicker]=useState<number|null>(null);
  const [rows,setRows]=useState<ExerciseInput[]>([exerciseInput()]),[loading,setLoading]=useState(!!id),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{
   if(!id)return;
@@ -48,8 +50,10 @@ export default function JournalEdit(){
     <Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
     <Input label="Название" value={title} onChangeText={setTitle}/>
     {rows.map((r,i)=><View key={i} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>setRows(old=>old.filter((_,j)=>j!==i))}/>}</View>
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
      <Input label="Название упражнения" value={r.name} onChangeText={v=>change(i,'name',v)}/>
+     <Button title="Выбрать из каталога" size="sm" variant="ghost" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
+     {picker===i&&<ExercisePicker onChoose={name=>{change(i,'name',name);setPicker(null);}} onClose={()=>setPicker(null)}/>}
      <View style={{flexDirection:'row',gap:8}}>
       <View style={{flex:1,minWidth:0}}><Input label="Нагрузка" keyboardType="decimal-pad" value={r.load} onChangeText={v=>change(i,'load',v)}/></View>
       <View style={{flex:1,minWidth:0}}><Input label="Подходы" keyboardType="number-pad" value={r.sets} onChangeText={v=>change(i,'sets',v)}/></View>
