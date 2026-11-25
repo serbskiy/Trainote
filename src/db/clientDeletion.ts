@@ -10,6 +10,8 @@ export const CLIENT_DELETE_SQL = [
     AND (SELECT COUNT(*) FROM schedule_participants p WHERE p.event_id = schedule_events.id AND p.client_id <> ?) = 1`,
   'DELETE FROM schedule_participants WHERE client_id = ?',
   'DELETE FROM workouts WHERE client_id = ?',
+  'DELETE FROM block_debits WHERE client_id = ?',
+  'DELETE FROM training_blocks WHERE client_id = ?',
   'DELETE FROM subscriptions WHERE client_id = ?',
   'DELETE FROM journal_exercises WHERE session_id IN (SELECT id FROM journal_sessions WHERE client_id = ?)',
   'DELETE FROM journal_sessions WHERE client_id = ?',

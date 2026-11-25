@@ -11,6 +11,7 @@ import { Input } from '@/components/Input';
 import type { Client } from '@/db/database';
 import { useClients } from '@/hooks/useClients';
 import { HelpButton } from '@/components/HelpButton';
+import { useRouter } from 'expo-router';
 import { TourAnchor } from '@/components/GuidedTour';
 
 const EmptyState: React.FC = () => {
@@ -309,6 +310,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
 
 const ClientsScreen: React.FC = () => {
   const { spacing, colors } = useTheme();
+  const router=useRouter();
   const styles = makeStyles(colors);
   const { clients, archivedClients, loading, error, addClient, editClient, archiveClient, deleteClient } = useClients();
   const [showArchive, setShowArchive] = useState(false);
@@ -392,6 +394,7 @@ const ClientsScreen: React.FC = () => {
         <Button size="sm" variant={showArchive ? 'secondary' : 'primary'} title={`Активные (${clients.length})`} onPress={() => setShowArchive(false)} />
         <Button size="sm" variant={showArchive ? 'primary' : 'secondary'} title={`Архив (${archivedClients.length})`} onPress={() => setShowArchive(true)} />
       </View>
+      <Button title="Блоки тренировок" size="sm" variant="secondary" onPress={()=>router.push('/training-blocks')} style={{marginBottom:12}}/>
       <FlatList
         data={showArchive ? archivedClients : clients}
         renderItem={renderClientItem}

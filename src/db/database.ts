@@ -173,6 +173,8 @@ export const deleteClient = async (id: string): Promise<boolean> => {
     }
     // In case this connection does not enforce cascades, remove orphan links.
     await tx.runAsync('DELETE FROM schedule_participants WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id = schedule_participants.event_id)');
+    await tx.runAsync('DELETE FROM block_debits WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id=block_debits.event_id)');
+    await tx.runAsync('DELETE FROM schedule_block_rules WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id=schedule_block_rules.event_id)');
   });
   return deleted;
 };

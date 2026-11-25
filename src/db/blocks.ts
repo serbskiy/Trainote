@@ -1,0 +1,35 @@
+import type {SQLiteDatabase} from 'expo-sqlite';
+import {getDatabase} from './database';
+import {reconcileBlocks} from './blockEngine';
+import {localStamp,validateBlock,type BlockDraft} from '@/utils/trainingBlocks';
+import {generateId} from '@/utils/id';
+export type TrainingBlock={id:string;client_id:string;client_name:string;name:string;total:number;initial_used:number;used:number;start_date:string;end_date:string|null;closed:number};
+export async function reconcileOnConnection(tx:SQLiteDatabase){
+ await reconcileBlocks({all:<T>(sql:string,params:(string|number|null)[]=[])=>tx.getAllAsync<T>(sql,params),run:(sql,params=[])=>tx.runAsync(sql,params)},localStamp());
+}
+export async function syncTrainingBlocks(){
+ const db=await getDatabase();
+ await db.withExclusiveTransactionAsync(reconcileOnConnection);
+}
+export async function getTrainingBlocks(clientId?:string):Promise<TrainingBlock[]>{
+ await syncTrainingBlocks();
+ const db=await getDatabase();
+ return db.getAllAsync<TrainingBlock>('SELECT b.*,c.name AS client_name,b.initial_used+(SELECT COUNT(*) FROM block_debits d WHERE d.block_id=b.id) AS used FROM training_blocks b JOIN clients c ON c.id=b.client_id'+(clientId?' WHERE b.client_id=?':'')+' ORDER BY b.closed,b.start_date DESC,b.id',clientId?[clientId]:[]);
+}
+export async function createTrainingBlock(clientId:string,draft:BlockDraft){
+ validateBlock(draft);
+ const db=await getDatabase();
+ await db.withExclusiveTransactionAsync(async tx=>{
+  const client=await tx.getFirstAsync<{id:string}>('SELECT id FROM clients WHERE id=? AND archived=0',[clientId]);
+  if(!client)throw Error('Выберите активного подопечного');
+  await tx.runAsync('INSERT INTO training_blocks(id,client_id,name,total,initial_used,start_date,end_date,created_local,closed) VALUES(?,?,?,?,?,?,?,?,0)',[generateId(),clientId,draft.name.trim(),draft.total,draft.initialUsed,draft.startDate,draft.endDate||null,localStamp()]);
+ });
+}
+export async function closeTrainingBlock(id:string){
+ const db=await getDatabase();
+ await db.withExclusiveTransactionAsync(async tx=>{
+  await reconcileOnConnection(tx);
+  const result=await tx.runAsync('UPDATE training_blocks SET closed=1 WHERE id=?',[id]);
+  if(!result.changes)throw Error('Блок не найден');
+ });
+}

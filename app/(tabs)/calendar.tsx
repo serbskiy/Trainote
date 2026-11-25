@@ -6,6 +6,7 @@ import {useClients} from '@/hooks/useClients';
 import {useSchedule} from '@/hooks/useSchedule';
 import {Alert} from '@/utils/platformAlert';
 import {CalendarMonth,DailyTimeline} from '@/components/CalendarWidgets';
+import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
 import {monthDays,moveMonth} from '@/utils/calendarViews';
 import {saveSchedule,saveWeeklySchedule,deleteSchedule,type ScheduleEvent} from '@/db/schedule';
 import {localDateKey,sessionCount} from '@/utils/calendarDate';
@@ -20,15 +21,16 @@ import {MaterialCommunityIcons} from '@expo/vector-icons';
 function shift(date:string,days:number){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return localDateKey(d);}
 function monday(date:string){return shift(date,-((new Date(date+'T12:00:00').getDay()+6)%7));}
 function pretty(date:string){return new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});}
-function blank(date:string):EventDraft{return {title:'',kind:'personal',date,time:'10:00',duration:60,notes:'',status:'scheduled',clientIds:[]};}
+function blank(date:string):EventDraft{return {title:'',kind:'personal',date,time:'10:00',duration:60,notes:'',status:'scheduled',clientIds:[],countBlock:true};}
 function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing?:ScheduleEvent;onClose:()=>void;onSaved:()=>Promise<void>}){
  const {colors,spacing}=useTheme();
  const {clients,loading,error}=useClients();
  const [draft,setDraft]=useState(initial),[duration,setDuration]=useState(String(initial.duration));
  const [saving,setSaving]=useState(false),[problem,setProblem]=useState(''),[repeat,setRepeat]=useState('1');
  const people=[...clients,...(editing?.participants??[]).filter(p=>!clients.some(c=>c.id===p.id))];
- const chooseKind=(kind:EventKind)=>setDraft(old=>({...old,kind,clientIds:['personal_task','own_workout','study','routine','duty'].includes(kind)?[]:kind==='personal'||kind==='intro'?old.clientIds.slice(0,1):kind==='split'?old.clientIds.slice(0,2):old.clientIds}));
+ const chooseKind=(kind:EventKind)=>setDraft(old=>({...old,kind,countBlock:defaultBlockKind(kind),clientIds:['personal_task','own_workout','study','routine','duty'].includes(kind)?[]:kind==='personal'||kind==='intro'?old.clientIds.slice(0,1):kind==='split'?old.clientIds.slice(0,2):old.clientIds}));
  const toggle=(id:string)=>setDraft(old=>({...old,clientIds:old.clientIds.includes(id)?old.clientIds.filter(x=>x!==id):old.kind==='personal'||old.kind==='intro'?[id]:old.kind==='split'?[...old.clientIds,id].slice(-2):[...old.clientIds,id]}));
+ const reschedule=(changes:Partial<EventDraft>)=>setDraft(old=>({...old,...changes,status:old.status==='completed'?'scheduled':old.status}));
  const save=async()=>{
   if(saving)return;
   const next={...draft,title:draft.title.trim()||EVENT_KINDS[draft.kind],duration:Number(duration)};
@@ -53,15 +55,16 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      {!['personal_task','own_workout','study','routine','duty'].includes(draft.kind)&&<View style={{gap:8}}><Text variant="label">Участники</Text>
       {loading?<Text color="secondary">Загрузка…</Text>:error?<Text color="error">Не удалось загрузить подопечных</Text>:people.length===0?<Text color="secondary">Подопечных пока нет. События без участников доступны.</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(p=>chip(p.name,draft.clientIds.includes(p.id),()=>toggle(p.id),p.id))}</View>}
      </View>}
-     <Input label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>setDraft(d=>({...d,date}))} autoCapitalize="none"/>
-     <Input label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>setDraft(d=>({...d,time}))}/>
-     <Input label="Длительность, минут" value={duration} onChangeText={setDuration} keyboardType="number-pad"/>
+     <Input label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>reschedule({date})} autoCapitalize="none"/>
+     <Input label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>reschedule({time})}/>
+     <Input label="Длительность, минут" value={duration} onChangeText={v=>{setDuration(v);if(v!==duration)reschedule({});}} keyboardType="number-pad"/>
      <Input label="Заметки" value={draft.notes} onChangeText={notes=>setDraft(d=>({...d,notes}))}/>
+     {eligibleBlockKind(draft.kind)&&<TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:!!draft.countBlock}} onPress={()=>setDraft(d=>({...d,countBlock:!d.countBlock}))} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{draft.countBlock?'☑':'☐'} Учитывать в блоке тренировок</Text><Text color="secondary" variant="caption">После окончания по одному занятию на участника, если есть подходящий блок.</Text></TouchableOpacity>}
      {!editing&&<><Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/><Text variant="caption" color="secondary">1 — только выбранный день. Повторы создаются отдельными событиями.</Text></>}
      {editing&&<><Text variant="label">Статус</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).map(s=>chip(EVENT_STATUSES[s],draft.status===s,()=>setDraft(d=>({...d,status:s})),s))}</View></>}
      {editing&&<Button title="Удалить событие" variant="danger" disabled={saving} onPress={remove}/>}
      {problem?<Text color="error">{problem}</Text>:null}
-     <Text variant="caption" color="secondary">Пересечения разрешены. Статусы пока меняются вручную.</Text>
+     <Text variant="caption" color="secondary">Пересечения разрешены. Прошедшие события завершаются автоматически при открытии расписания. Отмена и неявка не списываются.</Text>
     </ScrollView>
     <View style={{padding:spacing.md}}><Button fullWidth title="Сохранить" loading={saving} onPress={()=>void save()}/></View>
    </KeyboardAvoidingView>
