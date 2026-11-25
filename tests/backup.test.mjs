@@ -28,3 +28,24 @@ test('backup round trip preserves records and rejects inconsistent data before r
   assert.deepEqual((await snapshot(c)).tables,b.tables);
  }finally{db.close();}
 });
+
+test('version 2 preserves individual sets, accepts v1 and rejects broken set sequences',async()=>{
+ const db=new DatabaseSync(':memory:');
+ const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+ try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'); INSERT INTO journal_sessions VALUES('j','a','2026-11-25','Тест','f','x'); INSERT INTO journal_exercises(id,session_id,position,raw,name,sets,ambiguous) VALUES('e','j',0,'Жим','Жим',2,0); INSERT INTO journal_sets VALUES('e',0,60,12),('e',1,80,8);");
+  const b=parseBackup(JSON.stringify(await snapshot(c)));
+  assert.equal(b.version,2);
+  assert.deepEqual(b.tables.journal_sets.map(x=>[x.position,x.load,x.reps]),[[0,60,12],[1,80,8]]);
+  const broken=structuredClone(b);broken.tables.journal_sets[1].position=3;assert.throws(()=>parseBackup(JSON.stringify(broken)));
+  const missing=structuredClone(b);missing.tables.journal_sets=[];assert.throws(()=>parseBackup(JSON.stringify(missing)));
+  const bad=structuredClone(b);bad.tables.journal_sets[0].exercise_id='missing';assert.throws(()=>parseBackup(JSON.stringify(bad)));
+  db.exec('BEGIN');await replaceFromBackup(c,b);db.exec('COMMIT');
+  assert.deepEqual((await snapshot(c)).tables,b.tables);
+  db.exec("DELETE FROM journal_exercises WHERE id='e'");
+  assert.equal(db.prepare('SELECT count(*) AS n FROM journal_sets').get().n,0);
+  const legacy=await snapshot(c);legacy.version=1;delete legacy.tables.journal_sets;
+  assert.deepEqual(parseBackup(JSON.stringify(legacy)).tables.journal_sets,[]);
+ }finally{db.close();}
+});
