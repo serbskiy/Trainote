@@ -5,6 +5,7 @@ import {useRouter,useFocusEffect} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
+import {HelpButton} from '@/components/HelpButton';
 import {Button} from '@/components/Button';
 import {parseTrainingNote,type ParsedNote,type NoteExercise} from '@/utils/trainingNotes';
 import {getJournal,importTrainingNotes,type JournalSession} from '@/db/trainingNotes';
@@ -34,7 +35,7 @@ export default function TrainingNotes(){
  const client=clients.find(c=>c.id===selected);
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
+   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><HelpButton topic="notes"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('Импорт заметки',mode==='import',()=>{Keyboard.dismiss();setMode('import');})}{chip('История',mode==='history',()=>{Keyboard.dismiss();setMode('history');})}</View>
     {result?<Text color="success">{result}</Text>:null}

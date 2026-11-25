@@ -9,6 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/Button';
+import { HelpButton } from '@/components/HelpButton';
+import { TourAnchor } from '@/components/GuidedTour';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -105,11 +107,11 @@ const ProgressScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
       <View style={styles.header}>
-        <Text style={styles.title}>Прогресс</Text>
+        <View style={{flexDirection:'row',alignItems:'center'}}><Text style={[styles.title,{flex:1}]}>Прогресс</Text><HelpButton topic="progress"/></View>
         <Text style={styles.subtitle}>Аналитика тренировок и клиентов</Text>
       </View>
 
-      <Button title="Тренировочный дневник" onPress={()=>router.push('/training-notes')} style={{marginBottom:spacing.md}}/>
+      <TourAnchor id="journal" style={{marginBottom:spacing.md}}><Button title="Тренировочный дневник" onPress={()=>router.push('/training-notes')}/></TourAnchor>
       <View style={styles.card}>
         <MaterialCommunityIcons name="chart-areaspline" size={56} color={colors.accent} style={styles.icon} />
         <Text style={styles.cardTitle}>Аналитика в разработке</Text>

@@ -8,6 +8,8 @@ import {saveSchedule,type ScheduleEvent} from '@/db/schedule';
 import {localDateKey,sessionCount} from '@/utils/calendarDate';
 import {EVENT_KINDS,EVENT_STATUSES,validateEvent,overlaps,endTime,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
 import {Text} from '@/components/Text';
+import {HelpButton} from '@/components/HelpButton';
+import {TourAnchor} from '@/components/GuidedTour';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -22,7 +24,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
  const [draft,setDraft]=useState(initial),[duration,setDuration]=useState(String(initial.duration));
  const [saving,setSaving]=useState(false),[problem,setProblem]=useState('');
  const people=[...clients,...(editing?.participants??[]).filter(p=>!clients.some(c=>c.id===p.id))];
- const chooseKind=(kind:EventKind)=>setDraft(old=>({...old,kind,clientIds:kind==='personal_task'?[]:kind==='personal'||kind==='intro'?old.clientIds.slice(0,1):kind==='split'?old.clientIds.slice(0,2):old.clientIds}));
+ const chooseKind=(kind:EventKind)=>setDraft(old=>({...old,kind,clientIds:['personal_task','own_workout','study','routine','duty'].includes(kind)?[]:kind==='personal'||kind==='intro'?old.clientIds.slice(0,1):kind==='split'?old.clientIds.slice(0,2):old.clientIds}));
  const toggle=(id:string)=>setDraft(old=>({...old,clientIds:old.clientIds.includes(id)?old.clientIds.filter(x=>x!==id):old.kind==='personal'||old.kind==='intro'?[id]:old.kind==='split'?[...old.clientIds,id].slice(-2):[...old.clientIds,id]}));
  const save=async()=>{
   if(saving)return;
@@ -41,10 +43,10 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      <Button title="Закрыть" size="sm" variant="ghost" disabled={saving} onPress={onClose}/>
     </View>
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
-     <Text variant="label">Тип события</Text>
+     <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="label" style={{flex:1}}>Тип события</Text><HelpButton topic="event"/></View>
      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_KINDS) as EventKind[]).map(k=>chip(EVENT_KINDS[k],draft.kind===k,()=>chooseKind(k),k))}</View>
      <Input label="Название (необязательно)" value={draft.title} onChangeText={title=>setDraft(d=>({...d,title}))} placeholder={EVENT_KINDS[draft.kind]}/>
-     {draft.kind!=='personal_task'&&<View style={{gap:8}}><Text variant="label">Участники</Text>
+     {!['personal_task','own_workout','study','routine','duty'].includes(draft.kind)&&<View style={{gap:8}}><Text variant="label">Участники</Text>
       {loading?<Text color="secondary">Загрузка…</Text>:error?<Text color="error">Не удалось загрузить подопечных</Text>:people.length===0?<Text color="secondary">Подопечных пока нет. События без участников доступны.</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(p=>chip(p.name,draft.clientIds.includes(p.id),()=>toggle(p.id),p.id))}</View>}
      </View>}
      <Input label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>setDraft(d=>({...d,date}))} autoCapitalize="none"/>
@@ -81,7 +83,7 @@ export default function CalendarScreen(){
  </View>};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','left','right']}>
   <View style={{padding:spacing.md,gap:12}}>
-   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Календарь</Text><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></View>
+   <TourAnchor id="calendar" style={{flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>Календарь</Text><HelpButton topic="calendar"/><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></TourAnchor>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="День" size="sm" variant={mode==='day'?'primary':'secondary'} onPress={()=>setMode('day')}/><Button title="Неделя" size="sm" variant={mode==='week'?'primary':'secondary'} onPress={()=>setMode('week')}/><Button title="Сегодня" size="sm" variant="ghost" onPress={()=>setDate(today)}/></View>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Предыдущая неделя" onPress={()=>setDate(shift(date,-7))}><MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/></TouchableOpacity>

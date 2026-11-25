@@ -9,6 +9,8 @@ import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import type { Client } from '@/db/database';
 import { useClients } from '@/hooks/useClients';
+import { HelpButton } from '@/components/HelpButton';
+import { TourAnchor } from '@/components/GuidedTour';
 
 const EmptyState: React.FC = () => {
   const { spacing } = useTheme();
@@ -375,15 +377,16 @@ const ClientsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
+      <TourAnchor id="clients" style={styles.header}>
         <Text variant="h1" style={styles.title}>Подопечные</Text>
+        <HelpButton topic="clients"/>
         <Button
           variant="primary"
           size="sm"
           title="+ Добавить"
           onPress={handleAddClient}
         />
-      </View>
+      </TourAnchor>
       <View style={{flexDirection:'row',gap:8,marginBottom:16}}>
         <Button size="sm" variant={showArchive ? 'secondary' : 'primary'} title={`Активные (${clients.length})`} onPress={() => setShowArchive(false)} />
         <Button size="sm" variant={showArchive ? 'primary' : 'secondary'} title={`Архив (${archivedClients.length})`} onPress={() => setShowArchive(true)} />

@@ -11,6 +11,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Card } from '@/components/Card';
+import { HelpButton } from '@/components/HelpButton';
 
 const SettingsScreen: React.FC = () => {
   const router = useRouter();
@@ -140,7 +141,7 @@ const SettingsScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
       <View style={styles.header}>
-        <Text variant="h1" style={styles.title}>Настройки</Text>
+        <Text variant="h1" style={[styles.title,{flex:1,minWidth:0}]}>Настройки</Text><HelpButton topic="settings"/>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')} style={{ padding: spacing.sm }}><MaterialCommunityIcons name="close" size={26} color={colors.textPrimary} /></TouchableOpacity>
       </View>
 
@@ -152,11 +153,20 @@ const SettingsScreen: React.FC = () => {
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>Данные</Text>
         <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/import-data')} style={styles.themeOption}>
-          <View style={{flex:1,minWidth:0,gap:4}}><Text>Импорт данных</Text><Text variant="caption" color="secondary">Подопечные и расписание из таблиц</Text></View>
+          <View style={{flex:1,minWidth:0,gap:4}}><Text>Импорт данных</Text><Text variant="caption" color="secondary">Текстовые заметки и таблицы</Text></View>
           <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
         </TouchableOpacity>
       </Card>
 
+      <Card style={styles.card}>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/notification-settings')} style={styles.themeOption}>
+          <View style={{flex:1,minWidth:0,gap:4}}><Text>Уведомления</Text><Text variant="caption" color="secondary">Напоминания, звук и системные настройки</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
+        </TouchableOpacity>
+        <View style={styles.divider}/>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/help')} style={styles.themeOption}>
+          <View style={{flex:1,minWidth:0,gap:4}}><Text>Помощь</Text><Text variant="caption" color="secondary">Инструкции и повтор обучения</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
+        </TouchableOpacity>
+      </Card>
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>О приложении</Text>
         <View style={styles.themeOption}>
