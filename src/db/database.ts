@@ -6,6 +6,7 @@
 import * as SQLite from 'expo-sqlite';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
 import { normalizePhone, normalizeTelegram } from '@/utils/contacts';
+import { CLIENT_DELETE_SQL } from './clientDeletion';
 import { SCHEDULE_MIGRATION } from './scheduleSchema';
 import { generateId } from '@/utils/id';
 
@@ -158,8 +159,19 @@ export const archiveClient = async (id: string, archived = true): Promise<Client
 
 export const deleteClient = async (id: string): Promise<boolean> => {
   const database = await getDatabase();
-  const result = await database.runAsync('DELETE FROM clients WHERE id = ?', [id]);
-  return result.changes > 0;
+  let deleted = false;
+  await database.withExclusiveTransactionAsync(async tx => {
+    const client = await tx.getFirstAsync<{id: string}>('SELECT id FROM clients WHERE id = ?', [id]);
+    if (!client) return;
+    // Explicitly remove invalid single-client events and preserve shared events.
+    for (const sql of CLIENT_DELETE_SQL) {
+      const result = await tx.runAsync(sql, sql.includes('<> ?') ? [id, id] : [id]);
+      if (sql === CLIENT_DELETE_SQL[CLIENT_DELETE_SQL.length - 1]) deleted = result.changes > 0;
+    }
+    // In case this connection does not enforce cascades, remove orphan links.
+    await tx.runAsync('DELETE FROM schedule_participants WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id = schedule_participants.event_id)');
+  });
+  return deleted;
 };
 
 // ========== Workouts ==========

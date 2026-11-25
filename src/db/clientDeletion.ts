@@ -1,0 +1,15 @@
+// Run every statement with the same client ID inside one transaction.
+export const CLIENT_DELETE_SQL = [
+  // A one-to-one or split session with no other participant cannot remain a valid session.
+  `DELETE FROM schedule_events WHERE kind IN ('personal','split')
+    AND id IN (SELECT event_id FROM schedule_participants WHERE client_id = ?)
+    AND NOT EXISTS (SELECT 1 FROM schedule_participants p WHERE p.event_id = schedule_events.id AND p.client_id <> ?)`,
+  // A split with one participant left becomes an individual session.
+  `UPDATE schedule_events SET kind = 'personal', updated_at = CURRENT_TIMESTAMP
+    WHERE kind = 'split' AND id IN (SELECT event_id FROM schedule_participants WHERE client_id = ?)
+    AND (SELECT COUNT(*) FROM schedule_participants p WHERE p.event_id = schedule_events.id AND p.client_id <> ?) = 1`,
+  'DELETE FROM schedule_participants WHERE client_id = ?',
+  'DELETE FROM workouts WHERE client_id = ?',
+  'DELETE FROM subscriptions WHERE client_id = ?',
+  'DELETE FROM clients WHERE id = ?',
+] as const;
