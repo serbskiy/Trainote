@@ -6,6 +6,7 @@
 import * as SQLite from 'expo-sqlite';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
 import { normalizePhone, normalizeTelegram } from '@/utils/contacts';
+import { SCHEDULE_MIGRATION } from './scheduleSchema';
 import { generateId } from '@/utils/id';
 
 // Re-export types for consumers
@@ -27,6 +28,9 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
         if (!columns.some(column => column.name === 'telegram')) {
           await connection.execAsync('ALTER TABLE clients ADD COLUMN telegram TEXT');
         }
+        await connection.withExclusiveTransactionAsync(async tx => {
+          await tx.execAsync(SCHEDULE_MIGRATION);
+        });
         db = connection;
         return connection;
       } catch (e) {

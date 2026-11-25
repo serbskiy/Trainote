@@ -4,8 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '@/hooks/useTheme';
-import { useClients } from '@/hooks/useClients';
-import { useWorkouts } from '@/hooks/useWorkouts';
+import { useSchedule } from '@/hooks/useSchedule';
+import { EVENT_KINDS, EVENT_STATUSES } from '@/utils/schedule';
 import { localDateKey } from '@/utils/calendarDate';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/Button';
@@ -14,15 +14,15 @@ import { Avatar } from '@/components/Avatar';
 export default function HomeScreen() {
   const router = useRouter();
   const { colors, spacing } = useTheme();
-  const { clients } = useClients();
-  const { workouts, loading, error, refresh } = useWorkouts(localDateKey(new Date()));
+  const { events: workouts, loading, error, refresh } = useSchedule(localDateKey(new Date()));
+  const active = workouts.filter(w => w.status !== 'cancelled' && w.status !== 'no_show');
   const [refreshing, setRefreshing] = React.useState(false);
-  const completed = workouts.filter(w => w.completed === 1).length;
+  const completed = active.filter(w => w.status === 'completed').length;
   const stats = [
-    { label: 'Запланировано', value: String(workouts.length) },
+    { label: 'Запланировано', value: String(active.length) },
     { label: 'Завершено', value: String(completed) },
-    { label: 'Осталось', value: String(workouts.length - completed) },
-    { label: 'Нагрузка', value: workouts.reduce((sum, w) => sum + w.duration, 0) + ' мин' },
+    { label: 'Осталось', value: String(active.length - completed) },
+    { label: 'Нагрузка', value: active.reduce((sum, w) => sum + w.duration, 0) + ' мин' },
   ];
   const styles = StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.background },
@@ -81,10 +81,10 @@ export default function HomeScreen() {
             <Text color="secondary" align="center">Добавьте первое занятие в календаре</Text>
           </View>
         ) : workouts.map(workout => {
-          const name = clients.find(c => c.id === workout.clientId)?.name ?? 'Подопечный';
+          const name = workout.participants.map(p => p.name).join(', ') || workout.title;
           return <View key={workout.id} style={styles.event}>
             <Avatar name={name} size="sm" />
-            <View style={{ flex: 1, minWidth: 0 }}><Text weight="medium" numberOfLines={2}>{name}</Text><Text color="secondary" variant="caption">{workout.time} · {workout.type || 'Тренировка'}</Text></View>
+            <View style={{ flex: 1, minWidth: 0 }}><Text weight="medium" numberOfLines={2}>{name}</Text><Text color="secondary" variant="caption">{workout.time} · {EVENT_KINDS[workout.kind]} · {EVENT_STATUSES[workout.status]}</Text></View>
             <Text color="secondary">{workout.duration} мин</Text>
           </View>;
         })}

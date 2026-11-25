@@ -1,417 +1,96 @@
-/**
- * Calendar Screen
- * Shows date selection, scheduled workouts for the selected date, and option to add workout
- */
+import React,{useState} from 'react';
+import {View,ScrollView,TouchableOpacity,Modal,KeyboardAvoidingView,Platform} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
+import {useTheme} from '@/hooks/useTheme';
+import {useClients} from '@/hooks/useClients';
+import {useSchedule} from '@/hooks/useSchedule';
+import {saveSchedule,type ScheduleEvent} from '@/db/schedule';
+import {localDateKey,sessionCount} from '@/utils/calendarDate';
+import {EVENT_KINDS,EVENT_STATUSES,validateEvent,overlaps,endTime,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
+import {Text} from '@/components/Text';
+import {Button} from '@/components/Button';
+import {Input} from '@/components/Input';
+import {MaterialCommunityIcons} from '@expo/vector-icons';
 
-import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, TouchableOpacity, Modal, ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { localDateKey, sessionCount } from '@/utils/calendarDate';
-import type { Workout } from '@/db/database';
-import { useTheme } from '@/hooks/useTheme';
-import { useWorkouts } from '@/hooks/useWorkouts';
-import { useClients } from '@/hooks/useClients';
-import { Text } from '@/components/Text';
-import { Card } from '@/components/Card';
-import { Button } from '@/components/Button';
-import { Input } from '@/components/Input';
-import { Avatar } from '@/components/Avatar';
-import { Badge } from '@/components/Badge';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-
-const CalendarScreen: React.FC = () => {
-  const { colors, spacing, typography } = useTheme();
-
-  // Format current date as YYYY-MM-DD
-  const todayStr = localDateKey(new Date());
-  const [selectedDate, setSelectedDate] = useState<string>(todayStr);
-  const [modalVisible, setModalVisible] = useState(false);
-
-  // Form state for new workout
-  const { clients, loading: clientsLoading, error: clientsError } = useClients();
-  const [selectedClientId, setSelectedClientId] = useState<string>(clients[0]?.id || '');
-  const [time, setTime] = useState('10:00');
-  const [duration, setDuration] = useState('60');
-  const [workoutType, setWorkoutType] = useState('Силовая');
-  const [notes, setNotes] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  const { workouts, addWorkout, refresh } = useWorkouts(selectedDate);
-
-  // Generate next 7 days for quick selection
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + i);
-    const dateString = localDateKey(d);
-    const dayName = d.toLocaleDateString('ru-RU', { weekday: 'short' });
-    const dayNum = d.getDate();
-    return { dateString, dayName, dayNum };
-  });
-
-  const handleOpenAdd = () => {
-    if (clientsLoading) { alert('Подопечные загружаются. Попробуйте ещё раз.'); return; }
-    if (clientsError) { alert('Не удалось загрузить подопечных.'); return; }
-    if (clients.length === 0) {
-      alert('Сначала добавьте хотя бы одного подопечного в разделе «Подопечные»');
-      return;
-    }
-    if (!clients.some(c => c.id === selectedClientId) && clients[0]) {
-      setSelectedClientId(clients[0].id);
-    }
-    setModalVisible(true);
-  };
-
-  const validate = () => {
-    const errs: Record<string, string> = {};
-    if (!clients.some(c => c.id === selectedClientId)) errs.client = 'Выберите подопечного';
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time.trim())) errs.time = 'Введите время в формате ЧЧ:ММ';
-    if (!Number.isSafeInteger(Number(duration)) || Number(duration) <= 0) errs.duration = 'Укажите длительность в минутах';
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  const handleCreateWorkout = async () => {
-    if (validate()) {
-      try {
-        await addWorkout({
-          clientId: selectedClientId,
-          date: selectedDate,
-          time: time.trim(),
-          duration: Number(duration),
-          type: workoutType.trim() || undefined,
-          notes: notes.trim() || undefined,
-          completed: 0,
-        });
-        if (refresh) await refresh();
-        setModalVisible(false);
-        setNotes('');
-      } catch (e) {
-        alert('Ошибка создания тренировки: ' + (e instanceof Error ? e.message : 'Неизвестная ошибка'));
-      }
-    }
-  };
-
-  const styles = StyleSheet.create({
-    container: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
-    header: {
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.sm,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    title: {
-      ...typography.styles.h1,
-      fontSize: 28,
-      lineHeight: 36,
-      flex: 1,
-      minWidth: 0,
-      color: colors.textPrimary,
-    },
-    dateRow: {
-      flexDirection: 'row',
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-      gap: spacing.xs,
-    },
-    dayCard: {
-      flex: 1,
-      alignItems: 'center',
-      paddingVertical: spacing.sm,
-      paddingHorizontal: 4,
-      borderRadius: spacing.radius.lg,
-      backgroundColor: colors.surface,
-      borderWidth: spacing.borderWidth.hairline,
-      borderColor: colors.border,
-    },
-    dayCardActive: {
-      backgroundColor: colors.accent,
-      borderColor: colors.accent,
-    },
-    dayName: {
-      fontSize: 12,
-      fontWeight: '500',
-      color: colors.textSecondary,
-      textTransform: 'uppercase',
-    },
-    dayNameActive: {
-      color: '#FFFFFF',
-    },
-    dayNum: {
-      fontSize: 16,
-      fontWeight: '700',
-      color: colors.textPrimary,
-      marginTop: 2,
-    },
-    dayNumActive: {
-      color: '#FFFFFF',
-    },
-    sectionHeader: {
-      paddingHorizontal: spacing.md,
-      marginTop: spacing.md,
-      marginBottom: spacing.sm,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    sectionTitle: {
-      fontSize: 17,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    listContent: {
-      paddingHorizontal: spacing.md,
-      paddingBottom: spacing.xl,
-    },
-    card: {
-      marginBottom: spacing.sm,
-      padding: spacing.md,
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    info: {
-      flex: 1,
-      marginLeft: spacing.sm,
-    },
-    clientName: {
-      fontSize: 15,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    workoutDetails: {
-      fontSize: 13,
-      color: colors.textSecondary,
-      marginTop: 2,
-    },
-    emptyState: {
-      alignItems: 'center',
-      paddingVertical: spacing['3xl'],
-    },
-    emptyTitle: {
-      fontSize: 17,
-      fontWeight: '600',
-      color: colors.textPrimary,
-      marginTop: spacing.md,
-      marginBottom: spacing.xs,
-    },
-    emptyDesc: {
-      fontSize: 14,
-      color: colors.textTertiary,
-      textAlign: 'center',
-    },
-    modalOverlay: {
-      flex: 1,
-      backgroundColor: 'rgba(0,0,0,0.5)',
-      justifyContent: 'flex-end',
-    },
-    modalContainer: {
-      backgroundColor: colors.background,
-      borderTopLeftRadius: spacing.radius.xl,
-      borderTopRightRadius: spacing.radius.xl,
-      maxHeight: '90%',
-      width: '100%',
-    },
-    modalHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: spacing.md,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.sm,
-      borderBottomWidth: spacing.borderWidth.hairline,
-      borderBottomColor: colors.divider,
-    },
-    modalTitle: {
-      fontSize: 18,
-      fontWeight: '600',
-      color: colors.textPrimary,
-    },
-    modalContent: {
-      padding: spacing.md,
-      gap: spacing.md,
-    },
-    clientSelectLabel: {
-      fontSize: 13,
-      fontWeight: '500',
-      color: colors.textSecondary,
-      marginBottom: spacing.xs,
-    },
-    clientChips: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: spacing.xs,
-    },
-    clientChip: {
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs,
-      borderRadius: spacing.radius.full,
-      backgroundColor: colors.surface,
-      borderWidth: spacing.borderWidth.hairline,
-      borderColor: colors.border,
-    },
-    clientChipActive: {
-      backgroundColor: colors.accent,
-      borderColor: colors.accent,
-    },
-    clientChipText: {
-      fontSize: 14,
-      color: colors.textPrimary,
-    },
-    clientChipTextActive: {
-      color: '#FFFFFF',
-    },
-    modalFooter: {
-      flexDirection: 'row',
-      justifyContent: 'flex-end',
-      gap: spacing.sm,
-      padding: spacing.md,
-      borderTopWidth: spacing.borderWidth.hairline,
-      borderTopColor: colors.divider,
-    },
-  });
-
-  const renderWorkoutItem = ({ item }: { item: Workout }) => {
-    const client = clients.find(c => c.id === item.clientId);
-    return (
-      <Card style={styles.card}>
-        <View style={styles.row}>
-          <Avatar name={client?.name || 'Клиент'} size="sm" color={client?.avatarColor} />
-          <View style={styles.info}>
-            <Text style={styles.clientName}>{client?.name || 'Неизвестный подопечный'}</Text>
-            <Text style={styles.workoutDetails}>
-              {item.time} • {item.type || 'Тренировка'} ({item.duration} мин)
-            </Text>
-            {item.notes ? <Text style={{ fontSize: 12, color: colors.textTertiary, marginTop: 2 }}>{item.notes}</Text> : null}
-          </View>
-          <Badge variant="accent" size="sm">{item.duration} мин</Badge>
-        </View>
-      </Card>
-    );
-  };
-
-  return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Календарь</Text>
-        <Button variant="primary" size="sm" title="+ Занятие" onPress={handleOpenAdd} />
-      </View>
-
-      {/* Date Selector Row */}
-      <View style={styles.dateRow}>
-        {days.map((d) => {
-          const isActive = selectedDate === d.dateString;
-          return (
-            <TouchableOpacity
-              key={d.dateString}
-              style={[styles.dayCard, isActive && styles.dayCardActive]}
-              onPress={() => setSelectedDate(d.dateString)}
-              activeOpacity={0.8}
-            >
-              <Text style={[styles.dayName, isActive && styles.dayNameActive]}>{d.dayName}</Text>
-              <Text style={[styles.dayNum, isActive && styles.dayNumActive]}>{d.dayNum}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>
-          Занятия на {new Date(selectedDate + 'T12:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}
-        </Text>
-        <Text style={{ fontSize: 13, color: colors.textTertiary }}>{sessionCount(workouts.length)}</Text>
-      </View>
-
-      <FlatList
-        data={workouts}
-        renderItem={renderWorkoutItem}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.listContent}
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <MaterialCommunityIcons name="calendar-blank-outline" size={56} color={colors.textTertiary} />
-            <Text style={styles.emptyTitle}>Нет занятий</Text>
-            <Text style={styles.emptyDesc}>На этот день тренировки не запланированы</Text>
-          </View>
-        }
-      />
-
-      {/* Add Workout Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent={true} onRequestClose={() => setModalVisible(false)}>
-        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setModalVisible(false)}>
-          <TouchableOpacity activeOpacity={1} style={styles.modalContainer}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Новое занятие</Text>
-              <Button variant="ghost" size="sm" title="Отмена" onPress={() => setModalVisible(false)} />
-            </View>
-            <ScrollView contentContainerStyle={styles.modalContent}>
-              <View>
-                <Text style={styles.clientSelectLabel}>Подопечный *</Text>
-                <View style={styles.clientChips}>
-                  {clients.map(c => {
-                    const isSelected = selectedClientId === c.id;
-                    return (
-                      <TouchableOpacity
-                        key={c.id}
-                        style={[styles.clientChip, isSelected && styles.clientChipActive]}
-                        onPress={() => setSelectedClientId(c.id)}
-                      >
-                        <Text style={[styles.clientChipText, isSelected && styles.clientChipTextActive]}>
-                          {c.name}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                {errors.client ? <Text style={{ color: colors.error, fontSize: 12, marginTop: 4 }}>{errors.client}</Text> : null}
-              </View>
-
-              <Input
-                label="Время (например, 10:00) *"
-                value={time}
-                onChangeText={setTime}
-                placeholder="10:00"
-                error={errors.time}
-              />
-
-              <Input
-                label="Длительность (минут) *"
-                value={duration}
-                onChangeText={setDuration}
-                placeholder="60"
-                keyboardType="numeric"
-                error={errors.duration}
-              />
-
-              <Input
-                label="Тип тренировки"
-                value={workoutType}
-                onChangeText={setWorkoutType}
-                placeholder="Силовая, Кардио, Йога..."
-              />
-
-              <Input
-                label="Заметки"
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="Программа, акцент упражнений..."
-              />
-            </ScrollView>
-            <View style={styles.modalFooter}>
-              <Button variant="secondary" title="Отмена" onPress={() => setModalVisible(false)} />
-              <Button variant="primary" title="Создать" onPress={handleCreateWorkout} />
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
-    </SafeAreaView>
-  );
-};
-
-export default CalendarScreen;
+function shift(date:string,days:number){const d=new Date(date+'T12:00:00');d.setDate(d.getDate()+days);return localDateKey(d);}
+function monday(date:string){return shift(date,-((new Date(date+'T12:00:00').getDay()+6)%7));}
+function pretty(date:string){return new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{day:'numeric',month:'long'});}
+function blank(date:string):EventDraft{return {title:'',kind:'personal',date,time:'10:00',duration:60,notes:'',status:'scheduled',clientIds:[]};}
+function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing?:ScheduleEvent;onClose:()=>void;onSaved:()=>Promise<void>}){
+ const {colors,spacing}=useTheme();
+ const {clients,loading,error}=useClients();
+ const [draft,setDraft]=useState(initial),[duration,setDuration]=useState(String(initial.duration));
+ const [saving,setSaving]=useState(false),[problem,setProblem]=useState('');
+ const people=[...clients,...(editing?.participants??[]).filter(p=>!clients.some(c=>c.id===p.id))];
+ const chooseKind=(kind:EventKind)=>setDraft(old=>({...old,kind,clientIds:kind==='personal_task'?[]:kind==='personal'||kind==='intro'?old.clientIds.slice(0,1):kind==='split'?old.clientIds.slice(0,2):old.clientIds}));
+ const toggle=(id:string)=>setDraft(old=>({...old,clientIds:old.clientIds.includes(id)?old.clientIds.filter(x=>x!==id):old.kind==='personal'||old.kind==='intro'?[id]:old.kind==='split'?[...old.clientIds,id].slice(-2):[...old.clientIds,id]}));
+ const save=async()=>{
+  if(saving)return;
+  const next={...draft,title:draft.title.trim()||EVENT_KINDS[draft.kind],duration:Number(duration)};
+  const issue=validateEvent(next);if(issue){setProblem(issue);return;}
+  setSaving(true);setProblem('');
+  try{await saveSchedule(next,editing?.id);await onSaved();onClose();}
+  catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');}finally{setSaving(false);}
+ };
+ const chip=(label:string,selected:boolean,press:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected}} onPress={press} style={{paddingHorizontal:12,paddingVertical:9,borderRadius:12,backgroundColor:selected?colors.accent:colors.surface,borderWidth:1,borderColor:selected?colors.accent:colors.border}}><Text color={selected?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
+ return <Modal visible animationType="slide" onRequestClose={()=>{if(!saving)onClose();}}>
+  <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
+   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
+    <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}>
+     <Text variant="h2" style={{flex:1,minWidth:0}}>{editing?'Редактировать':'Новое событие'}</Text>
+     <Button title="Закрыть" size="sm" variant="ghost" disabled={saving} onPress={onClose}/>
+    </View>
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
+     <Text variant="label">Тип события</Text>
+     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_KINDS) as EventKind[]).map(k=>chip(EVENT_KINDS[k],draft.kind===k,()=>chooseKind(k),k))}</View>
+     <Input label="Название (необязательно)" value={draft.title} onChangeText={title=>setDraft(d=>({...d,title}))} placeholder={EVENT_KINDS[draft.kind]}/>
+     {draft.kind!=='personal_task'&&<View style={{gap:8}}><Text variant="label">Участники</Text>
+      {loading?<Text color="secondary">Загрузка…</Text>:error?<Text color="error">Не удалось загрузить подопечных</Text>:people.length===0?<Text color="secondary">Подопечных пока нет. События без участников доступны.</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(p=>chip(p.name,draft.clientIds.includes(p.id),()=>toggle(p.id),p.id))}</View>}
+     </View>}
+     <Input label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>setDraft(d=>({...d,date}))} autoCapitalize="none"/>
+     <Input label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>setDraft(d=>({...d,time}))}/>
+     <Input label="Длительность, минут" value={duration} onChangeText={setDuration} keyboardType="number-pad"/>
+     <Input label="Заметки" value={draft.notes} onChangeText={notes=>setDraft(d=>({...d,notes}))}/>
+     {editing&&<><Text variant="label">Статус</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).map(s=>chip(EVENT_STATUSES[s],draft.status===s,()=>setDraft(d=>({...d,status:s})),s))}</View></>}
+     {problem?<Text color="error">{problem}</Text>:null}
+     <Text variant="caption" color="secondary">Пересечения разрешены. Статусы пока меняются вручную.</Text>
+    </ScrollView>
+    <View style={{padding:spacing.md}}><Button fullWidth title="Сохранить" loading={saving} onPress={()=>void save()}/></View>
+   </KeyboardAvoidingView>
+  </SafeAreaView>
+ </Modal>;
+}
+export default function CalendarScreen(){
+ const {colors,spacing}=useTheme(),today=localDateKey(new Date());
+ const [date,setDate]=useState(today),[mode,setMode]=useState<'day'|'week'>('day');
+ const [form,setForm]=useState<{initial:EventDraft;editing?:ScheduleEvent}|null>(null);
+ const start=monday(date),end=shift(start,6),{events,loading,error,refresh}=useSchedule(start,end);
+ const days=Array.from({length:7},(_,i)=>shift(start,i));
+ const active=events.filter(e=>e.status!=='cancelled'&&e.status!=='no_show');
+ const renderEvent=(e:ScheduleEvent)=>{
+  const collision=active.some(a=>a.id===e.id)&&active.some(o=>o.id!==e.id&&overlaps(e,o));
+  return <TouchableOpacity key={e.id} accessibilityRole="button" onPress={()=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})} style={{backgroundColor:colors.surface,borderRadius:14,padding:12,gap:4,borderLeftWidth:3,borderLeftColor:e.status==='cancelled'?colors.error:e.status==='completed'?colors.success:e.status==='no_show'?colors.warning:colors.accent}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1,minWidth:0}}>{e.time} – {endTime(e.time,e.duration)}</Text><Text variant="caption" color="secondary">{EVENT_STATUSES[e.status]}</Text></View>
+   <Text weight="semibold">{e.title}</Text><Text variant="caption" color="secondary">{EVENT_KINDS[e.kind]}{e.participants.length?' · '+e.participants.map(p=>p.name).join(', '):''}</Text>
+   {collision&&<Text variant="caption" color="warning">Пересечение с другим событием</Text>}
+  </TouchableOpacity>;
+ };
+ const renderDay=(d:string)=>{const list=events.filter(e=>e.date===d);return <View key={d} style={{gap:8}}>
+  <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h4" style={{flex:1,minWidth:0}}>{pretty(d)}</Text><Text variant="caption" color="secondary">{sessionCount(list.length)}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={'Добавить событие '+pretty(d)} onPress={()=>setForm({initial:blank(d)})}><MaterialCommunityIcons name="plus-circle-outline" size={25} color={colors.accent}/></TouchableOpacity></View>
+  {list.length?list.map(renderEvent):<Text color="secondary" variant="bodySmall">Нет событий</Text>}
+ </View>};
+ return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','left','right']}>
+  <View style={{padding:spacing.md,gap:12}}>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Календарь</Text><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></View>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="День" size="sm" variant={mode==='day'?'primary':'secondary'} onPress={()=>setMode('day')}/><Button title="Неделя" size="sm" variant={mode==='week'?'primary':'secondary'} onPress={()=>setMode('week')}/><Button title="Сегодня" size="sm" variant="ghost" onPress={()=>setDate(today)}/></View>
+   <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Предыдущая неделя" onPress={()=>setDate(shift(date,-7))}><MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/></TouchableOpacity>
+    <Text variant="labelLarge" align="center" style={{flex:1,minWidth:0}}>{pretty(start)} – {pretty(end)}</Text>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Следующая неделя" onPress={()=>setDate(shift(date,7))}><MaterialCommunityIcons name="chevron-right" size={28} color={colors.textPrimary}/></TouchableOpacity>
+   </View>
+   <View style={{flexDirection:'row',gap:4}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);setMode('day');}} style={{flex:1,minWidth:0,alignItems:'center',paddingVertical:8,borderRadius:10,backgroundColor:selected?colors.accent:colors.surface}}><Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text><Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{events.some(e=>e.date===d)?'•':' '}</Text></TouchableOpacity>;})}</View>
+  </View>
+  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.lg}}>{loading?<Text color="secondary">Загрузка…</Text>:error?<><Text color="error">Не удалось загрузить расписание</Text><Button title="Повторить" onPress={()=>void refresh()}/></>:mode==='day'?renderDay(date):days.map(renderDay)}</ScrollView>
+  {form&&<EventForm initial={form.initial} editing={form.editing} onClose={()=>setForm(null)} onSaved={refresh}/>}
+ </SafeAreaView>;
+}
