@@ -20,3 +20,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/verify.cjs --full
+
+  web-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      # Temporary install for the experimental browser branch. Lockfile must be
+      # generated and committed before declaring web a supported release target.
+      - run: npx expo install react-native-web @expo/metro-runtime
+      - run: npx expo export --platform web --output-dir dist/verify-web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-generated-manifest
+          path: |
+            package.json
+            package-lock.json
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Browser runtime smoke test
+        run: |
+          CI=1 npx expo start --web --localhost --port 8081 > /tmp/trainote-metro.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8081/ >/dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/browser-smoke.mjs || { cat /tmp/trainote-metro.log; exit 1; }

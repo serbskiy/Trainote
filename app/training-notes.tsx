@@ -1,5 +1,6 @@
 import React,{useState,useCallback} from 'react';
-import {View,ScrollView,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform,Alert} from 'react-native';
+import {View,ScrollView,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform} from 'react-native';
+import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter,useFocusEffect} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';

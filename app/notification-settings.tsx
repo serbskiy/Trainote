@@ -1,5 +1,6 @@
 import React,{useState,useEffect} from 'react';
-import {View,ScrollView,Switch,Linking,Platform,Alert} from 'react-native';
+import {View,ScrollView,Switch,Linking,Platform} from 'react-native';
+import {Alert} from '@/utils/platformAlert';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';

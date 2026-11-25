@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
-import {View,ScrollView,TextInput,TouchableOpacity,Alert,KeyboardAvoidingView,Platform,Keyboard} from 'react-native';
+import {View,ScrollView,TextInput,TouchableOpacity,KeyboardAvoidingView,Platform,Keyboard} from 'react-native';
+import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';

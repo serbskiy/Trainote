@@ -4,6 +4,8 @@
  */
 
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
+import { webConnection } from './webConnection';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
 import { normalizePhone, normalizeTelegram } from '@/utils/contacts';
 import { CLIENT_DELETE_SQL } from './clientDeletion';
@@ -20,7 +22,8 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) return db;
   if (!opening) {
     opening = (async () => {
-      const connection = await SQLite.openDatabaseAsync('trainote.db');
+      const raw = await SQLite.openDatabaseAsync('trainote.db');
+      const connection = Platform.OS === 'web' ? webConnection(raw) : raw;
       try {
         await connection.execAsync('PRAGMA foreign_keys = ON;');
         await connection.execAsync(SCHEMA);

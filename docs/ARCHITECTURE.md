@@ -55,3 +55,6 @@ Trainote/
 ## Состояние
 На первом этапе — мок-данные в `src/utils/mockData.ts`.
 В будущем: SQLite + локальный state management (Zustand/Context).
+
+## Интеграционная актуализация
+Старые описания выше исторические. Текущие данные: clients, schedule_events + participants, journal_sessions + exercises, subscriptions (блоки ещё без UI), notifications. Главная и календарь читают schedule_events. SQLite web WASM требует COOP/COEP; webConnection сериализует операции и использует withTransactionAsync. Одно окно/вкладка для экспериментального desktop. Не обещать синхронизацию, Mac/Windows установщик, доставку уведомлений на часы или Share Extension без отдельной реализации. Актуальные требования — SPECIFICATION.md.

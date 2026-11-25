@@ -15,21 +15,22 @@ const STEPS=[
  {id:'journal',path:'/progress',route:'/(tabs)/progress',title:'История тренировок',body:'В дневнике можно импортировать заметки и просматривать историю упражнений. Аналитика ещё разрабатывается.'},
 ] as const;
 type Rect={x:number;y:number;width:number;height:number};
-type Context={register:(id:string,node:View|null)=>void;start:()=>void};
+type AnchorNode=React.ComponentRef<typeof View>;
+type Context={register:(id:string,node:AnchorNode|null)=>void;start:()=>void};
 const TourContext=createContext<Context|null>(null);
 export function useTour(){const value=useContext(TourContext);if(!value)throw new Error('TourProvider missing');return value;}
 export function TourAnchor({id,children,style}:{id:string;children:ReactNode;style?:StyleProp<ViewStyle>}){
  const {register}=useTour();
- const ref=useCallback((node:View|null)=>{register(id,node);},[id,register]);
+ const ref=useCallback((node:AnchorNode|null)=>{register(id,node);},[id,register]);
  return <View ref={ref} collapsable={false} style={style}>{children}</View>;
 }
 export function TourProvider({children}:{children:ReactNode}){
  const router=useRouter(),path=usePathname(),{colors}=useTheme(),insets=useSafeAreaInsets();
- const root=useRef<View>(null),anchors=useRef(new Map<string,View>()),offered=useRef(false);
+ const root=useRef<AnchorNode>(null),anchors=useRef(new Map<string,AnchorNode>()),offered=useRef(false);
  const [step,setStep]=useState(-1),[size,setSize]=useState({width:0,height:0});
  const [measured,setMeasured]=useState<{id:string;rect:Rect}|null>(null);
  const current=step>=0?STEPS[step]:undefined;
- const register=useCallback((id:string,node:View|null)=>{if(node)anchors.current.set(id,node);else anchors.current.delete(id);},[]);
+ const register=useCallback((id:string,node:AnchorNode|null)=>{if(node)anchors.current.set(id,node);else anchors.current.delete(id);},[]);
  const start=useCallback(()=>{offered.current=true;setStep(0);if(path!=='/home')router.navigate('/(tabs)/home');},[path,router]);
  useEffect(()=>{
   if(path!=='/home'||offered.current)return;
@@ -50,9 +51,9 @@ export function TourProvider({children}:{children:ReactNode}){
   const measure=()=>{
    const node=anchors.current.get(current.id);
    if(!node||!root.current)return;
-   root.current.measureInWindow((rx,ry)=>{
+   root.current.measureInWindow((rx:number,ry:number)=>{
     if(!active)return;
-    node.measureInWindow((x,y,width,height)=>{
+    node.measureInWindow((x:number,y:number,width:number,height:number)=>{
      if(!active||width<=0||height<=0)return;
      const left=x-rx,top=y-ry;
      if(left< -4||top< -4||left+width>size.width+4||top+height>size.height+4)return;
@@ -65,7 +66,7 @@ export function TourProvider({children}:{children:ReactNode}){
   measure();
   return()=>{active=false;clearInterval(timer);};
  },[current,path,size.width,size.height]);
- useEffect(()=>{if(current)AccessibilityInfo.announceForAccessibility(current.title+'. '+current.body);},[current]);
+ useEffect(()=>{if(current)AccessibilityInfo.announceForAccessibility?.(current.title+'. '+current.body);},[current]);
  const value=useMemo(()=>({register,start}),[register,start]);
  const rect=current&&current.path===path&&measured?.id===current.id?measured.rect:null;
  const shade='rgba(0,0,0,0.76)';

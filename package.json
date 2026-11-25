@@ -30,7 +30,9 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "setup:desktop": "expo install react-native-web @expo/metro-runtime",
+    "desktop": "expo start --web --localhost --clear"
   },
   "private": true
 }

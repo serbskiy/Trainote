@@ -4,7 +4,9 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {useSchedule} from '@/hooks/useSchedule';
-import {saveSchedule,type ScheduleEvent} from '@/db/schedule';
+import {Alert} from '@/utils/platformAlert';
+import {monthDays,moveMonth} from '@/utils/calendarViews';
+import {saveSchedule,saveWeeklySchedule,deleteSchedule,type ScheduleEvent} from '@/db/schedule';
 import {localDateKey,sessionCount} from '@/utils/calendarDate';
 import {EVENT_KINDS,EVENT_STATUSES,validateEvent,overlaps,endTime,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
 import {Text} from '@/components/Text';
@@ -22,7 +24,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
  const {colors,spacing}=useTheme();
  const {clients,loading,error}=useClients();
  const [draft,setDraft]=useState(initial),[duration,setDuration]=useState(String(initial.duration));
- const [saving,setSaving]=useState(false),[problem,setProblem]=useState('');
+ const [saving,setSaving]=useState(false),[problem,setProblem]=useState(''),[repeat,setRepeat]=useState('1');
  const people=[...clients,...(editing?.participants??[]).filter(p=>!clients.some(c=>c.id===p.id))];
  const chooseKind=(kind:EventKind)=>setDraft(old=>({...old,kind,clientIds:['personal_task','own_workout','study','routine','duty'].includes(kind)?[]:kind==='personal'||kind==='intro'?old.clientIds.slice(0,1):kind==='split'?old.clientIds.slice(0,2):old.clientIds}));
  const toggle=(id:string)=>setDraft(old=>({...old,clientIds:old.clientIds.includes(id)?old.clientIds.filter(x=>x!==id):old.kind==='personal'||old.kind==='intro'?[id]:old.kind==='split'?[...old.clientIds,id].slice(-2):[...old.clientIds,id]}));
@@ -31,9 +33,10 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
   const next={...draft,title:draft.title.trim()||EVENT_KINDS[draft.kind],duration:Number(duration)};
   const issue=validateEvent(next);if(issue){setProblem(issue);return;}
   setSaving(true);setProblem('');
-  try{await saveSchedule(next,editing?.id);await onSaved();onClose();}
+  try{if(editing||repeat==='1')await saveSchedule(next,editing?.id);else await saveWeeklySchedule(next,Number(repeat));await onSaved();onClose();}
   catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');}finally{setSaving(false);}
  };
+ const remove=()=>{if(!editing||saving)return;Alert.alert('Удалить событие?', 'Удаляется только выбранное событие календаря. История дневника не меняется.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setSaving(true);try{await deleteSchedule(editing.id);await onSaved();onClose();}catch(e){setProblem(e instanceof Error?e.message:'Не удалось удалить');}finally{setSaving(false);}}}]);};
  const chip=(label:string,selected:boolean,press:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected}} onPress={press} style={{paddingHorizontal:12,paddingVertical:9,borderRadius:12,backgroundColor:selected?colors.accent:colors.surface,borderWidth:1,borderColor:selected?colors.accent:colors.border}}><Text color={selected?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
  return <Modal visible animationType="slide" onRequestClose={()=>{if(!saving)onClose();}}>
   <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
@@ -53,7 +56,9 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      <Input label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>setDraft(d=>({...d,time}))}/>
      <Input label="Длительность, минут" value={duration} onChangeText={setDuration} keyboardType="number-pad"/>
      <Input label="Заметки" value={draft.notes} onChangeText={notes=>setDraft(d=>({...d,notes}))}/>
+     {!editing&&<><Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/><Text variant="caption" color="secondary">1 — только выбранный день. Повторы создаются отдельными событиями.</Text></>}
      {editing&&<><Text variant="label">Статус</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).map(s=>chip(EVENT_STATUSES[s],draft.status===s,()=>setDraft(d=>({...d,status:s})),s))}</View></>}
+     {editing&&<Button title="Удалить событие" variant="danger" disabled={saving} onPress={remove}/>}
      {problem?<Text color="error">{problem}</Text>:null}
      <Text variant="caption" color="secondary">Пересечения разрешены. Статусы пока меняются вручную.</Text>
     </ScrollView>
@@ -64,10 +69,13 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
 }
 export default function CalendarScreen(){
  const {colors,spacing}=useTheme(),today=localDateKey(new Date());
- const [date,setDate]=useState(today),[mode,setMode]=useState<'day'|'week'>('day');
+ const [date,setDate]=useState(today),[mode,setMode]=useState<'day'|'week'|'month'>('day');
  const [form,setForm]=useState<{initial:EventDraft;editing?:ScheduleEvent}|null>(null);
- const start=monday(date),end=shift(start,6),{events,loading,error,refresh}=useSchedule(start,end);
- const days=Array.from({length:7},(_,i)=>shift(start,i));
+ const weekStart=monday(date),monthGrid=monthDays(date);
+ const start=mode==='month'?monthGrid[0]:weekStart,end=mode==='month'?monthGrid[41]:shift(weekStart,6);
+ const {events,loading,error,refresh}=useSchedule(start,end);
+ const days=mode==='month'?monthGrid:Array.from({length:7},(_,i)=>shift(weekStart,i));
+ const navigate=(direction:number)=>setDate(old=>mode==='month'?moveMonth(old,direction):shift(old,7*direction));
  const active=events.filter(e=>e.status!=='cancelled'&&e.status!=='no_show');
  const renderEvent=(e:ScheduleEvent)=>{
   const collision=active.some(a=>a.id===e.id)&&active.some(o=>o.id!==e.id&&overlaps(e,o));
@@ -84,15 +92,16 @@ export default function CalendarScreen(){
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','left','right']}>
   <View style={{padding:spacing.md,gap:12}}>
    <TourAnchor id="calendar" style={{flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>Календарь</Text><HelpButton topic="calendar"/><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></TourAnchor>
-   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="День" size="sm" variant={mode==='day'?'primary':'secondary'} onPress={()=>setMode('day')}/><Button title="Неделя" size="sm" variant={mode==='week'?'primary':'secondary'} onPress={()=>setMode('week')}/><Button title="Сегодня" size="sm" variant="ghost" onPress={()=>setDate(today)}/></View>
+   <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="День" size="sm" variant={mode==='day'?'primary':'secondary'} onPress={()=>setMode('day')}/><Button title="Неделя" size="sm" variant={mode==='week'?'primary':'secondary'} onPress={()=>setMode('week')}/><Button title="Месяц" size="sm" variant={mode==='month'?'primary':'secondary'} onPress={()=>setMode('month')}/><Button title="Сегодня" size="sm" variant="ghost" onPress={()=>setDate(today)}/></View>
    <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Предыдущая неделя" onPress={()=>setDate(shift(date,-7))}><MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/></TouchableOpacity>
-    <Text variant="labelLarge" align="center" style={{flex:1,minWidth:0}}>{pretty(start)} – {pretty(end)}</Text>
-    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Следующая неделя" onPress={()=>setDate(shift(date,7))}><MaterialCommunityIcons name="chevron-right" size={28} color={colors.textPrimary}/></TouchableOpacity>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Предыдущий период" onPress={()=>navigate(-1)}><MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/></TouchableOpacity>
+    <Text variant="labelLarge" align="center" style={{flex:1,minWidth:0}}>{mode==='month'?new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'}):pretty(start)+' – '+pretty(end)}</Text>
+    <TouchableOpacity accessibilityRole="button" accessibilityLabel="Следующий период" onPress={()=>navigate(1)}><MaterialCommunityIcons name="chevron-right" size={28} color={colors.textPrimary}/></TouchableOpacity>
    </View>
-   <View style={{flexDirection:'row',gap:4}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);setMode('day');}} style={{flex:1,minWidth:0,alignItems:'center',paddingVertical:8,borderRadius:10,backgroundColor:selected?colors.accent:colors.surface}}><Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text><Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{events.some(e=>e.date===d)?'•':' '}</Text></TouchableOpacity>;})}</View>
+   {mode==='month'&&<View style={{flexDirection:'row'}}>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(day=><Text key={day} align="center" variant="caption" color="secondary" style={{flex:1}}>{day}</Text>)}</View>}
+   <View style={{flexDirection:'row',flexWrap:mode==='month'?'wrap':'nowrap',gap:0}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);if(mode!=='month')setMode('day');}} style={{...(mode==='month'?{width:'14.2857%' as const}:{flex:1}),minWidth:0,alignItems:'center',paddingVertical:mode==='month'?5:8,borderRadius:10,opacity:mode==='month'&&d.slice(0,7)!==date.slice(0,7)?0.55:1,backgroundColor:selected?colors.accent:colors.surface}}>{mode!=='month'&&<Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text>}<Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{events.some(e=>e.date===d)?String(events.filter(e=>e.date===d).length):' '}</Text></TouchableOpacity>;})}</View>
   </View>
-  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.lg}}>{loading?<Text color="secondary">Загрузка…</Text>:error?<><Text color="error">Не удалось загрузить расписание</Text><Button title="Повторить" onPress={()=>void refresh()}/></>:mode==='day'?renderDay(date):days.map(renderDay)}</ScrollView>
+  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.lg}}>{loading?<Text color="secondary">Загрузка…</Text>:error?<><Text color="error">Не удалось загрузить расписание</Text><Button title="Повторить" onPress={()=>void refresh()}/></>:mode==='week'?days.map(renderDay):renderDay(date)}</ScrollView>
   {form&&<EventForm initial={form.initial} editing={form.editing} onClose={()=>setForm(null)} onSaved={refresh}/>}
  </SafeAreaView>;
 }

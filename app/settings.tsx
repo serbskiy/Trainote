@@ -107,7 +107,7 @@ const SettingsScreen: React.FC = () => {
   const themeOptions: { value: 'light' | 'dark' | 'system'; label: string; desc: string }[] = [
     { value: 'light', label: 'Светлая', desc: 'Всегда светлая тема' },
     { value: 'dark', label: 'Тёмная', desc: 'Всегда тёмная тема (по умолчанию)' },
-    { value: 'system', label: 'Системная', desc: 'Следует за настройками iOS' },
+    { value: 'system', label: 'Системная', desc: 'Следует за настройками устройства' },
   ];
 
   const renderThemeOption = (option: typeof themeOptions[0]) => {
@@ -181,7 +181,7 @@ const SettingsScreen: React.FC = () => {
             <Text style={styles.themeOptionText}>Платформа</Text>
           </View>
           <Text style={{ ...typography.styles.caption, color: colors.textTertiary }}>
-            {Platform.OS === 'ios' ? 'iOS' : 'Android'} / Expo
+            {Platform.OS === 'ios' ? 'iOS' : Platform.OS === 'web' ? 'Web' : 'Android'} / Expo
           </Text>
         </View>
       </Card>
