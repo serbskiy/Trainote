@@ -18,16 +18,6 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      # Temporary lock generation while consolidating dependencies; remove after the generated lock is committed.
-      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-      - name: Report generated lock delta
-        run: node scripts/report-lock-delta.cjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: integrated-generated-manifest
-          path: |
-            package.json
-            package-lock.json
       - run: npm ci
       - run: node scripts/verify.cjs --full
 
@@ -40,14 +30,13 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - run: npm ci
       - run: npx expo export --platform web --output-dir dist/verify-web
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - name: Browser runtime smoke test
         run: |
-          CI=1 npx expo start --web --localhost --port 8081 > /tmp/trainote-metro.log 2>&1 &
+          node scripts/serve-desktop.cjs dist/verify-web > /tmp/trainote-metro.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 90); do

@@ -111,3 +111,7 @@ PR 8 объединён после CI. Добавлены вопроситель
 
 ## Готовые OSS-компоненты в том же интеграционном PR
 Подключены Wix Calendar/Timeline и Papa Parse, русская локаль/цвета, редактирование события из сетки. Версии закреплены в package.json, web-зависимости соответствуют манифесту ранее выполненного Expo install. Временный npm lock generation в CI, до объединения требуется зафиксировать сгенерированный lockfile и проверить типы, web/ios сборку и браузерный runtime. Аудит кандидатов Ischys, Free Exercise DB, SheetJS, Chart Kit, Expo Notifications/Sharing в OSS_COMPONENTS.md; остальные ещё не установлены. Не считать полностью реализованными блоки, автоматизацию, уведомления, полный дневник, аналитику и резервные копии.
+
+
+## Desktop runtime и lockfile
+CI 45614555721: verify success; web export success; runtime failure crossOriginIsolated=false. Вместо предположения о middleware Metro используется локальный сервер статического Expo export с COOP/COEP, одинаковый для CI и npm run desktop. Зафиксирован lockfile из полной дельты npm CI, временная генерация в workflow удалена. Повторный CI требуется; запуск браузера ещё не подтверждён. Никаких ручных тестов до завершения общего пакета.

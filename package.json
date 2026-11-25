@@ -36,7 +36,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "desktop": "expo start --web --localhost --clear"
+    "desktop": "expo export --platform web --output-dir dist/desktop && node scripts/serve-desktop.cjs dist/desktop"
   },
   "private": true
 }
