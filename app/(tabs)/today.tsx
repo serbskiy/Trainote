@@ -4,8 +4,8 @@
  */
 
 import React from 'react';
-import { View, FlatList, StyleSheet, RefreshControl, SafeAreaView } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, FlatList, StyleSheet, RefreshControl } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { MOCK_WORKOUTS } from '@/utils';
 import { Card } from '@/components/Card';
@@ -15,7 +15,6 @@ import { Text } from '@/components/Text';
 
 const TodayScreen: React.FC = () => {
   const { colors, spacing, typography } = useTheme();
-  const insets = useSafeAreaInsets();
   const [refreshing, setRefreshing] = React.useState(false);
 
   // Filter workouts for the current date (demo uses static date strings)
@@ -46,13 +45,11 @@ const TodayScreen: React.FC = () => {
     container: {
       flex: 1,
       backgroundColor: colors.background,
-      paddingTop: insets.top,
-      paddingBottom: insets.bottom,
       paddingHorizontal: spacing.md,
     },
     header: {
       marginBottom: spacing.lg,
-      paddingTop: Math.max(insets.top - spacing.md, 0), // Ensure header is below status bar
+      paddingTop: spacing.md,
     },
     title: {
       ...typography.styles.h1,
@@ -82,29 +79,31 @@ const TodayScreen: React.FC = () => {
       ...typography.styles.caption,
       color: colors.textSecondary,
     },
+    listContent: {
+      paddingBottom: spacing.xl,
+    },
   });
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+      <View style={styles.header}>
+        <Text variant="h1" style={styles.title}>Сегодня</Text>
+        <Text variant="caption" style={styles.date}>
+          {new Date().toLocaleDateString('ru-RU', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
+        </Text>
+      </View>
       <FlatList
         data={todayWorkouts}
         renderItem={({ item }) => renderWorkout(item)}
         keyExtractor={(i) => i.id}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[colors.accent]} />}
-        contentContainerStyle={{ paddingBottom: spacing.xl }}
-      >
-        <View style={styles.header}>
-          <Text variant="h1" style={styles.title}>Сегодня</Text>
-          <Text variant="caption" style={styles.date}>
-            {new Date().toLocaleDateString('ru-RU', {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-              year: 'numeric',
-            })}
-          </Text>
-        </View>
-      </FlatList>
+        contentContainerStyle={styles.listContent}
+      />
     </SafeAreaView>
   );
 };

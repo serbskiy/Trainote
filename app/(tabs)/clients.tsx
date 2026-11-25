@@ -1,6 +1,6 @@
 import React from 'react';
-import { View, FlatList, StyleSheet, SafeAreaView } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { View, FlatList, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { MOCK_CLIENTS } from '@/utils';
 import { Card } from '@/components/Card';
@@ -10,7 +10,7 @@ import { Button } from '@/components/Button';
 import { useClients } from '@/hooks/useClients';
 
 const EmptyState: React.FC = () => {
-  const { spacing, colors } = useTheme();
+  const { spacing } = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingTop: spacing['3xl'] }}>
       <Text variant="body" color="tertiary">Подопечных пока нет</Text>
@@ -23,20 +23,17 @@ const EmptyState: React.FC = () => {
 
 const ClientsScreen: React.FC = () => {
   const { colors, spacing, typography } = useTheme();
-  const insets = useSafeAreaInsets();
   const { clients, loading } = useClients();
 
   const styles = StyleSheet.create({
     container: {
       flex: 1,
       backgroundColor: colors.background,
-      paddingTop: insets.top,
-      paddingBottom: insets.bottom,
+      paddingHorizontal: spacing.md,
     },
     header: {
-      paddingHorizontal: spacing.md,
-      paddingTop: Math.max(insets.top - spacing.md, 0),
       marginBottom: spacing.lg,
+      paddingTop: spacing.md,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -46,7 +43,6 @@ const ClientsScreen: React.FC = () => {
       color: colors.textPrimary,
     },
     list: {
-      padding: spacing.md,
       paddingBottom: spacing.xl,
     },
     card: {
@@ -74,7 +70,7 @@ const ClientsScreen: React.FC = () => {
   const displayClients = clients.length > 0 ? clients : MOCK_CLIENTS;
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <View style={styles.header}>
         <Text variant="h1" style={styles.title}>Подопечные</Text>
         <Button
