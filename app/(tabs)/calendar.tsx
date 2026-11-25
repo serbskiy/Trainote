@@ -106,6 +106,10 @@ const CalendarScreen: React.FC = () => {
     },
     title: {
       ...typography.styles.h1,
+      fontSize: 28,
+      lineHeight: 36,
+      flex: 1,
+      minWidth: 0,
       color: colors.textPrimary,
     },
     dateRow: {

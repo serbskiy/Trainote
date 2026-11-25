@@ -5,6 +5,7 @@
 
 import * as SQLite from 'expo-sqlite';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
+import { normalizePhone, normalizeTelegram } from '@/utils/contacts';
 import { generateId } from '@/utils/id';
 
 // Re-export types for consumers
@@ -21,6 +22,11 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
       try {
         await connection.execAsync('PRAGMA foreign_keys = ON;');
         await connection.execAsync(SCHEMA);
+        // Additive migration for databases created before Telegram support.
+        const columns = await connection.getAllAsync<{ name: string }>('PRAGMA table_info(clients)');
+        if (!columns.some(column => column.name === 'telegram')) {
+          await connection.execAsync('ALTER TABLE clients ADD COLUMN telegram TEXT');
+        }
         db = connection;
         return connection;
       } catch (e) {
@@ -65,19 +71,31 @@ const _toSnakeCase = toSnakeCase;
 
 // ========== Clients ==========
 
+async function assertPhoneAvailable(database: SQLite.SQLiteDatabase, phone: string | null | undefined, ownId?: string) {
+  const normalized = normalizePhone(phone);
+  if (!normalized) return;
+  const rows = await database.getAllAsync<{ id: string; name: string; phone: string | null }>('SELECT id, name, phone FROM clients WHERE phone IS NOT NULL');
+  const duplicate = rows.find(row => row.id !== ownId && normalizePhone(row.phone) === normalized);
+  if (duplicate) throw new Error(`Этот номер уже указан у подопечного «${duplicate.name}».`);
+}
+
+
 export const createClient = async (client: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>): Promise<Client> => {
   const database = await getDatabase();
   const id = generateId();
   const now = new Date().toISOString();
 
-  await database.runAsync(
-    `INSERT INTO clients (id, name, phone, email, goal, notes, avatar_color, archived, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, client.name, client.phone ?? null, client.email ?? null, client.goal ?? null,
-     client.notes ?? null, client.avatarColor ?? null, client.archived ?? 0, now, now]
-  );
-
-  return { ...client, id, createdAt: now, updatedAt: now };
+  const telegram = normalizeTelegram(client.telegram);
+  await database.withExclusiveTransactionAsync(async tx => {
+    await assertPhoneAvailable(tx, client.phone);
+    await tx.runAsync(
+      `INSERT INTO clients (id, name, phone, telegram, email, goal, notes, avatar_color, archived, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, client.name, client.phone ?? null, telegram || null, client.email ?? null, client.goal ?? null,
+       client.notes ?? null, client.avatarColor ?? null, client.archived ?? 0, now, now]
+    );
+  });
+  return { ...client, telegram: telegram || null, id, createdAt: now, updatedAt: now };
 };
 
 export const getClients = async (includeArchived = false): Promise<Client[]> => {
@@ -104,10 +122,10 @@ export const updateClient = async (id: string, updates: Partial<Omit<Client, 'id
   const values: any[] = [];
 
   for (const [key, value] of Object.entries(updates)) {
-    if (['name','phone','email','goal','notes','avatarColor','archived'].includes(key)) {
+    if (['name','phone','telegram','email','goal','notes','avatarColor','archived'].includes(key)) {
       const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
       fields.push(`${snakeKey} = ?`);
-      values.push(value ?? null);
+      values.push(key === 'telegram' ? normalizeTelegram(typeof value === 'string' ? value : null) || null : value ?? null);
     }
   }
 
@@ -117,10 +135,15 @@ export const updateClient = async (id: string, updates: Partial<Omit<Client, 'id
   values.push(now);
   values.push(id);
 
-  await database.runAsync(
-    `UPDATE clients SET ${fields.join(', ')} WHERE id = ?`,
-    values
-  );
+  await database.withExclusiveTransactionAsync(async tx => {
+    if (updates.phone !== undefined) {
+      const original = await tx.getFirstAsync<{ phone: string | null }>('SELECT phone FROM clients WHERE id = ?', [id]);
+      if (normalizePhone(original?.phone) !== normalizePhone(updates.phone)) {
+        await assertPhoneAvailable(tx, updates.phone, id);
+      }
+    }
+    await tx.runAsync(`UPDATE clients SET ${fields.join(', ')} WHERE id = ?`, values);
+  });
 
   return getClientById(id);
 };

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { isTelegramUsername, normalizeTelegram } from '@/utils/contacts';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
@@ -23,7 +24,7 @@ const EmptyState: React.FC = () => {
 
 const AVATAR_COLORS = ['#5A8A8A', '#C4A35A', '#B86A6A', '#6A9C6A', '#A8C8C8', '#7AB8B8', '#D4B87A', '#D08A8A', '#8AC08A', '#9AD0D0'];
 
-type ClientForm = Pick<Client, 'name' | 'phone' | 'email' | 'goal' | 'notes' | 'avatarColor'>;
+type ClientForm = Pick<Client, 'name' | 'phone' | 'telegram' | 'email' | 'goal' | 'notes' | 'avatarColor'>;
 
 const ClientModal: React.FC<{
   visible: boolean;
@@ -37,6 +38,7 @@ const ClientModal: React.FC<{
   const [saving, setSaving] = useState(false);
   const [name, setName] = useState(initialData?.name || '');
   const [phone, setPhone] = useState(initialData?.phone || '');
+  const [telegram, setTelegram] = useState(initialData?.telegram || '');
   const [email, setEmail] = useState(initialData?.email || '');
   const [goal, setGoal] = useState(initialData?.goal || '');
   const [notes, setNotes] = useState(initialData?.notes || '');
@@ -46,6 +48,7 @@ const ClientModal: React.FC<{
   const validate = () => {
     const newErrors: Record<string, string> = {};
     if (!name.trim()) newErrors.name = 'Имя обязательно';
+    if (telegram.trim() && !isTelegramUsername(normalizeTelegram(telegram))) newErrors.telegram = 'Введите имя пользователя Telegram, например @trainer';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -57,6 +60,7 @@ const ClientModal: React.FC<{
       await onSubmit({
         name: name.trim(),
         phone: phone.trim(),
+        telegram: normalizeTelegram(telegram),
         email: email.trim(),
         goal: goal.trim(),
         notes: notes.trim(),
@@ -118,6 +122,20 @@ const ClientModal: React.FC<{
               error={errors.phone}
             />
             <Input
+              label="Telegram"
+              value={telegram}
+              onChangeText={setTelegram}
+              placeholder="@username"
+              autoCapitalize="none"
+              autoCorrect={false}
+              error={errors.telegram}
+            />
+            {initialData?.telegram && isTelegramUsername(initialData.telegram) ? (
+              <Button variant="outline" size="sm" title="Открыть Telegram" onPress={() => {
+                void Linking.openURL('https://t.me/' + initialData.telegram).catch(() => Alert.alert('Не удалось открыть Telegram'));
+              }} />
+            ) : null}
+            <Input
               label="Email"
               value={email}
               onChangeText={setEmail}
@@ -148,7 +166,7 @@ const ClientModal: React.FC<{
           </ScrollView>
           <View style={styles.modalFooter}>
             <Button variant="secondary" title="Отмена" onPress={onClose} />
-            <Button variant="primary" title={isEditing ? 'Сохранить' : 'Создать'} onPress={handleSubmit} />
+            <Button variant="primary" loading={saving} title={isEditing ? 'Сохранить' : 'Создать'} onPress={handleSubmit} />
           </View>
         </KeyboardAvoidingView>
       </TouchableOpacity>
@@ -170,9 +188,11 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     justifyContent: 'space-between',
   },
   title: {
-    fontSize: 34,
+    flex: 1,
+    minWidth: 0,
+    fontSize: 26,
     fontWeight: '700',
-    lineHeight: 41,
+    lineHeight: 34,
     letterSpacing: -0.3,
     color: colors.textPrimary,
   },
@@ -231,8 +251,11 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     borderBottomColor: colors.border,
   },
   modalTitle: {
+    flex: 1,
+    minWidth: 0,
     color: colors.textPrimary,
     fontSize: 20,
+    lineHeight: 26,
     fontWeight: '600',
   },
   modalContent: {
@@ -315,6 +338,7 @@ const ClientsScreen: React.FC = () => {
         <View style={styles.info}>
           <Text style={styles.name}>{item.name}</Text>
           <Text style={styles.goal} numberOfLines={1}>{item.goal || 'Цель не указана'}</Text>
+          {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
         <TouchableOpacity
           onPress={() => handleArchive(item.id)}

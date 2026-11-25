@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS clients (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   phone TEXT,
+  telegram TEXT,
   email TEXT,
   goal TEXT,
   notes TEXT,
@@ -71,6 +72,7 @@ export type Client = {
   id: string;
   name: string;
   phone: string;
+  telegram?: string | null;
   email?: string;
   goal: string;
   notes: string;
