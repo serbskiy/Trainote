@@ -1,0 +1,25 @@
+// Local checks without new dependencies. Run from any working directory.
+const { spawnSync } = require('node:child_process');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const full = process.argv.includes('--full');
+const checks = [
+  ['TypeScript', 'npx --no-install tsc --noEmit'],
+  ['ESLint', 'npm run lint'],
+  ['Expo dependencies', 'npx --no-install expo install --check'],
+];
+if (full) {
+  checks.push(['Expo Doctor', 'npx --yes expo-doctor']);
+  checks.push(['iOS JS bundle', 'npx --no-install expo export --platform ios --output-dir dist/verify-ios']);
+}
+let failures = 0;
+for (const [label, command] of checks) {
+  console.log('\n=== ' + label + ' ===');
+  const result = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit', env: { ...process.env, CI: '1' } });
+  if (result.error || result.status !== 0) {
+    failures++;
+    console.error('FAILED: ' + label + (result.error ? ': ' + result.error.message : ' (exit ' + result.status + ')'));
+  }
+}
+console.log('\n' + (checks.length - failures) + '/' + checks.length + ' checks passed.');
+process.exitCode = failures ? 1 : 0;

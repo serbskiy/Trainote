@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, TouchableOpacity, Modal, ScrollView, Platform } from 'react-native';
+import { View, FlatList, StyleSheet, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import { useWorkouts } from '@/hooks/useWorkouts';
@@ -34,7 +34,7 @@ const CalendarScreen: React.FC = () => {
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const { workouts, loading, addWorkout, refresh } = useWorkouts(selectedDate);
+  const { workouts, addWorkout, refresh } = useWorkouts(selectedDate);
 
   // Generate next 7 days for quick selection
   const days = Array.from({ length: 7 }, (_, i) => {
