@@ -1,5 +1,6 @@
 import {validDate} from './schedule.ts';
-export type NoteExercise={raw:string;name:string;load:number|null;sets:number|null;reps:number|null;ambiguous:boolean};
+export type NoteSet={load:number;reps:number};
+export type NoteExercise={raw:string;name:string;load:number|null;sets:number|null;reps:number|null;ambiguous:boolean;setDetails?:NoteSet[]};
 export type NoteSession={date:string;title:string;exercises:NoteExercise[]};
 export type ParsedNote={clientHint:string;sessions:NoteSession[];errors:string[]};
 export function parseExercise(raw:string,confirmedOrder:boolean):NoteExercise{
@@ -36,5 +37,5 @@ export function parseTrainingNote(source:string,confirmedOrder=true):ParsedNote{
  return result;
 }
 export function sessionFingerprint(s:NoteSession){
- return JSON.stringify([s.date,s.title.trim().toLowerCase(),s.exercises.map(e=>e.raw.trim().replace(/\s+/g,' ').toLowerCase())]);
+ return JSON.stringify([s.date,s.title.trim().toLowerCase(),s.exercises.map(e=>{const raw=e.raw.trim().replace(/\s+/g,' ').toLowerCase();return e.setDetails?.length?[raw,e.name.trim().toLowerCase(),e.setDetails.map(x=>[x.load,x.reps])]:raw;})]);
 }

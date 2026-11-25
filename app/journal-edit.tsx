@@ -13,7 +13,7 @@ import {searchExercises} from '@/utils/exerciseSearch';
 import {ExercisePicker} from '@/components/ExercisePicker';
 import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
-import {exerciseInput,makeSession,type ExerciseInput} from '@/utils/journalEntry';
+import {exerciseInput,makeSession,expandSets,MAX_INDIVIDUAL_SETS,type ExerciseInput,type SetInput} from '@/utils/journalEntry';
 import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
 export default function JournalEdit(){
  const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string}>(),{clients,archivedClients}=useClients();
@@ -32,7 +32,10 @@ export default function JournalEdit(){
   return()=>{active=false;};
  },[id]);
  const people=[...clients,...archivedClients.filter(c=>id&&c.id===clientId)];
- const change=(i:number,k:keyof ExerciseInput,v:string)=>setRows(old=>old.map((e,j)=>j===i?{...e,[k]:v}:e));
+ const change=(i:number,k:keyof Omit<ExerciseInput,'setDetails'>,v:string)=>setRows(old=>old.map((e,j)=>j===i?{...e,[k]:v}:e));
+ const changeSet=(i:number,j:number,k:keyof SetInput,v:string)=>setRows(old=>old.map((e,n)=>n===i?{...e,setDetails:e.setDetails?.map((set,m)=>m===j?{...set,[k]:v}:set)}:e));
+ const startSets=(i:number)=>{try{const details=expandSets(rows[i]);setRows(old=>old.map((e,j)=>j===i?{...e,setDetails:details}:e));setError('');}catch(e){setError('Упражнение '+(i+1)+': '+(e instanceof Error?e.message:'Проверьте количество подходов'));reveal('row'+i);}};
+ const grouped=(i:number)=>setRows(old=>old.map((e,j)=>{if(j!==i||!e.setDetails?.length)return e;const first=e.setDetails[0];if(!e.setDetails.every(x=>x.load===first.load&&x.reps===first.reps))return e;return {...e,load:first.load,reps:first.reps,sets:String(e.setDetails.length),setDetails:undefined};}));
  const save=async()=>{
   if(busy||loading)return;setError('');
   try{
@@ -60,11 +63,24 @@ export default function JournalEdit(){
      {suggest===i&&r.name.trim().length>=2?<View style={{gap:4}}>{searchExercises(r.name).filter(e=>e.name!==r.name).slice(0,6).map(e=><TouchableOpacity key={e.id} accessibilityRole="button" onPress={()=>{change(i,'name',e.name);setSuggest(null);}} style={{padding:10,borderBottomWidth:1,borderColor:colors.border}}><Text>{e.name}</Text></TouchableOpacity>)}<Button title="Оставить своё название" variant="ghost" size="sm" onPress={()=>setSuggest(null)}/></View>:null}
      <Button title="Выбрать из каталога упражнений" variant="secondary" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
      {picker===i&&<ExercisePicker onChoose={name=>{change(i,'name',name);setPicker(null);}} onClose={()=>setPicker(null)}/>}
+     {r.setDetails!==undefined?<View style={{gap:8}}>
+      <Text variant="label">Подходы отдельно</Text>
+      {r.setDetails.map((set,j)=><View key={j} style={{flexDirection:'row',gap:8,alignItems:'center'}}>
+       <Text variant="label" style={{minWidth:22}}>{j+1}</Text>
+       <View style={{flex:1,minWidth:0}}><Input label={'Нагрузка '+(j+1)} keyboardType="decimal-pad" value={set.load} onChangeText={v=>changeSet(i,j,'load',v)} disabled={busy}/></View>
+       <View style={{flex:1,minWidth:0}}><Input label={'Повторы '+(j+1)} keyboardType="number-pad" value={set.reps} onChangeText={v=>changeSet(i,j,'reps',v)} disabled={busy}/></View>
+       <Button title="−" size="sm" variant="ghost" disabled={busy||r.setDetails!.length<=1} onPress={()=>setRows(old=>old.map((e,n)=>n===i?{...e,setDetails:e.setDetails?.filter((_,m)=>m!==j)}:e))}/>
+      </View>)}
+      <Button title="+ Подход" size="sm" variant="secondary" disabled={busy||r.setDetails.length>=MAX_INDIVIDUAL_SETS} onPress={()=>setRows(old=>old.map((e,n)=>n===i&&e.setDetails?{...e,setDetails:[...e.setDetails,{...(e.setDetails[e.setDetails.length-1]??{load:'',reps:''})}]}:e))}/>
+      {r.setDetails.length>0&&r.setDetails.every(x=>x.load===r.setDetails![0].load&&x.reps===r.setDetails![0].reps)?<Button title="Объединить одинаковые подходы" size="sm" variant="ghost" disabled={busy} onPress={()=>grouped(i)}/>:null}
+     </View>:<>
      <View style={{flexDirection:'row',gap:8}}>
       <View style={{flex:1,minWidth:0}}><Input label="Нагрузка" keyboardType="decimal-pad" value={r.load} onChangeText={v=>change(i,'load',v)}/></View>
       <View style={{flex:1,minWidth:0}}><Input label="Подходы" keyboardType="number-pad" value={r.sets} onChangeText={v=>change(i,'sets',v)}/></View>
       <View style={{flex:1,minWidth:0}}><Input label="Повторы" keyboardType="number-pad" value={r.reps} onChangeText={v=>change(i,'reps',v)}/></View>
      </View>
+     <Button title="Разный вес / повторы по подходам" size="sm" variant="secondary" disabled={busy} onPress={()=>startSets(i)}/>
+     </>}
      <Input label="Исходная запись / комментарий" value={r.raw} onChangeText={v=>change(i,'raw',v)}/>
     </View>)}
     <Button title="+ Упражнение" variant="secondary" disabled={busy||rows.length>=100} onPress={()=>setRows(old=>[...old,exerciseInput()])}/>
