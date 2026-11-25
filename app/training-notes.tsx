@@ -77,7 +77,7 @@ export default function TrainingNotes(){
      </>}
     </>:<>
      {!person?<JournalClientList clients={[...clients,...archivedClients]} sessions={history} onChoose={id=>{setScope(id);setSelected(id);}}/>:<>
-     {!person.archived?<><Button title="+ Записать тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id}})}/><Button title="Вставить заметку" variant="secondary" onPress={()=>setMode('import')}/></>:null}
+     {!person.archived?<><Button testID="journal-record-workout" title="+ Записать тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id}})}/><Button title="Вставить заметку" variant="secondary" onPress={()=>setMode('import')}/></>:null}
      {historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/></View>)}
      </>}
     </>}
