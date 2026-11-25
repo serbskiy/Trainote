@@ -7,6 +7,7 @@ import React from 'react';
 import { View, FlatList, StyleSheet, RefreshControl, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
+import { useWorkouts } from '@/hooks/useWorkouts';
 import { MOCK_WORKOUTS } from '@/utils';
 import { Card } from '@/components/Card';
 import { Avatar } from '@/components/Avatar';
@@ -18,21 +19,25 @@ const HomeScreen: React.FC = () => {
   const { colors, spacing, typography } = useTheme();
   const [refreshing, setRefreshing] = React.useState(false);
 
-  // Filter workouts for the current date (demo uses static date strings)
   const today = new Date().toISOString().split('T')[0];
-  const todayWorkouts = MOCK_WORKOUTS.filter((w) => w.date === today);
+  const { workouts: dbWorkouts, loading, refresh } = useWorkouts(today);
 
-  const onRefresh = () => {
+  // Combine db workouts with potential mock fallbacks if needed,
+  // but for MVP transition we'll use dbWorkouts directly.
+  const todayWorkouts = dbWorkouts;
+
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
+    if (refresh) await refresh();
+    setRefreshing(false);
   };
 
-  const renderWorkout = (workout: typeof MOCK_WORKOUTS[0]) => (
+  const renderWorkout = (workout: any) => (
     <Card style={styles.card} key={workout.id} testID={`workout-${workout.id}`}>
       <View style={styles.row}>
-        <Avatar name={workout.clientName} size="sm" />
+        <Avatar name={workout.clientName || 'Client'} size="sm" />
         <View style={styles.info}>
-          <Text style={styles.client}>{workout.clientName}</Text>
+          <Text style={styles.client}>{workout.clientName || 'Unknown'}</Text>
           <Text style={styles.time}>{workout.time}</Text>
         </View>
         <Badge variant="accent" size="sm">

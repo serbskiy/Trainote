@@ -39,3 +39,16 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+credentials.json
+*.sqlite
+*.sqlite3
+*.db
+*.db-wal
+*.db-shm
+backups/
