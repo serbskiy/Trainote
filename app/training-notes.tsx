@@ -27,16 +27,16 @@ export default function TrainingNotes(){
  const [mode,setMode]=useState<'import'|'history'>(params.mode==='import'?'import':'history'),[source,setSource]=useState(''),[selected,setSelected]=useState(params.clientId??'');
  const [scope,setScope]=useState(params.clientId??'');
  const [confirmed,setConfirmed]=useState(true),[preview,setPreview]=useState<ParsedNote|null>(null);
- const [createNew,setCreateNew]=useState(false),[newName,setNewName]=useState('');
+ const [createNew,setCreateNew]=useState(false),[newName,setNewName]=useState(''),[newFormat,setNewFormat]=useState<'online'|'offline'|''>('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
  const refresh=useCallback(async()=>{try{setHistory(await getJournal());setHistoryError('');}catch{setHistoryError('Не удалось загрузить историю');}},[]);
  useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
- const inspect=()=>{Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
+ const inspect=()=>{Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
  const save=async()=>{
   if(!preview||preview.errors.length||(!selected&&!createNew)||busy)return;
   setBusy(true);setError('');
-  try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(selected||scope);setSelected(selected||scope);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');await refresh();setMode('history');}
+  try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined,createNew&&newFormat?newFormat:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(r.clientId);setSelected(r.clientId);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');await refresh();setMode('history');}
   catch(e){setError(e instanceof Error?e.message:'Ошибка сохранения');}finally{setBusy(false);}
  };
  const choose=(id:string)=>{setSelected(id);setCreateNew(false);};
@@ -46,7 +46,7 @@ export default function TrainingNotes(){
  const nameConflict=matchClientName(newName,[...clients,...archivedClients]).length>0;
  const person=[...clients,...archivedClients].find(c=>c.id===scope);
  const scopedHistory=history.filter(s=>s.clientId===scope);
- const canSave=!clientsLoading&&(createNew?!!newName.trim()&&!nameConflict:!!client);
+ const canSave=!clientsLoading&&(createNew?!!newName.trim()&&!nameConflict&&!!newFormat:!!client);
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
    <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><HelpButton topic="notes"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
@@ -68,7 +68,7 @@ export default function TrainingNotes(){
        {preview.clientHint&&!matches.length?<Text color="accent">Найдено новое имя: {preview.clientHint}. Это новый подопечный?</Text>:matches.length>1?<Text color="warning">Есть несколько совпадений. Выберите нужную карточку.</Text>:matches.some(c=>c.archived)?<Text color="warning">Найдена архивная карточка. При необходимости восстановите её в разделе «Подопечные».</Text>:null}
        {!person?<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{clients.map(c=>chip(c.name,selected===c.id,()=>choose(c.id),c.id))}</View>
        <Button title={createNew?'Отменить создание':'Добавить нового подопечного'} size="sm" variant="secondary" disabled={busy} onPress={()=>{setCreateNew(v=>!v);setSelected('');}}/>
-       {createNew&&<><Input label="Имя нового подопечного" value={newName} onChangeText={setNewName} disabled={busy}/>{nameConflict&&<Text color="warning">Такое имя уже есть. Выберите существующую карточку или уточните имя.</Text>}</>}
+       {createNew&&<><Input label="Имя нового подопечного" value={newName} onChangeText={setNewName} disabled={busy}/><Text variant="label">Формат занятий</Text><View style={{flexDirection:'row',gap:8}}>{chip('Онлайн',newFormat==='online',()=>setNewFormat('online'))}{chip('Офлайн',newFormat==='offline',()=>setNewFormat('offline'))}</View>{nameConflict&&<Text color="warning">Такое имя уже есть. Выберите существующую карточку или уточните имя.</Text>}</>}
       </>:null}
       </>}
       {preview.errors.map((e,i)=><Text key={i} color="error">{e}</Text>)}

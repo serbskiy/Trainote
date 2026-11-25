@@ -34,7 +34,7 @@ export default function TrainingBlocks(){
    <Text variant="caption" color="secondary">Выберите подопечного или просмотрите все блоки.</Text>
    <View onLayout={anchor('client')} style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('','Все')}{[...clients,...archivedClients].map(c=>chip(c.id,c.name))}</View>
    <Button title={adding?'Отмена':'+ Создать блок'} variant={adding?'secondary':'primary'} disabled={busy} onPress={()=>{setAdding(v=>!v);setError('');}}/>
-   {adding&&<View onLayout={anchor('form')} style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:10}}>
+   {adding&&<View onLayout={anchor('form')} style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:10}}>{error?<Text color="error">{error}</Text>:null}
     {!clients.some(c=>c.id===selected)&&<Text color="warning">Выберите активного подопечного выше.</Text>}
     <Input label="Название" value={name} onChangeText={setName}/>
     <Input label="Всего занятий" value={total} onChangeText={setTotal} keyboardType="number-pad"/>

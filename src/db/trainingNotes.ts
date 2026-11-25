@@ -3,7 +3,7 @@ import {generateId} from '@/utils/id';
 import {matchClientName} from '@/utils/clientMatch';
 import {sessionFingerprint,type NoteSession,type NoteExercise} from '@/utils/trainingNotes';
 export type JournalSession=NoteSession&{id:string;clientId:string;clientName:string};
-export async function importTrainingNotes(clientId:string,sessions:NoteSession[],newClientName?:string){
+export async function importTrainingNotes(clientId:string,sessions:NoteSession[],newClientName?:string,newFormat?:'online'|'offline'){
  const db=await getDatabase(),now=new Date().toISOString();
  let inserted=0,duplicates=0;
  await db.withExclusiveTransactionAsync(async tx=>{
@@ -13,8 +13,9 @@ export async function importTrainingNotes(clientId:string,sessions:NoteSession[]
    if(!sessions.length||sessions.some(s=>!s.exercises.length))throw Error('Нет тренировок для импорта');
    const existing=await tx.getAllAsync<{id:string;name:string;archived:number}>('SELECT id,name,archived FROM clients');
    if(matchClientName(name,existing).length)throw Error('Карточка с таким именем уже есть. Выберите её или уточните имя.');
+   if(newFormat!=='online'&&newFormat!=='offline')throw Error('Выберите формат занятий');
    clientId=generateId();
-   await tx.runAsync('INSERT INTO clients(id,name,archived,created_at,updated_at) VALUES(?,?,0,?,?)',[clientId,name,now,now]);
+   await tx.runAsync('INSERT INTO clients(id,name,archived,training_format,created_at,updated_at) VALUES(?,?,0,?,?,?)',[clientId,name,newFormat,now,now]);
   }
   const client=await tx.getFirstAsync<{id:string}>('SELECT id FROM clients WHERE id=? AND archived=0',[clientId]);
   if(!client)throw new Error('Выберите активного подопечного');
@@ -27,7 +28,7 @@ export async function importTrainingNotes(clientId:string,sessions:NoteSession[]
    inserted++;
   }
  });
- return {inserted,duplicates};
+ return {inserted,duplicates,clientId};
 }
 export async function getJournal():Promise<JournalSession[]>{
  const db=await getDatabase();

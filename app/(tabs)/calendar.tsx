@@ -37,10 +37,10 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
  const save=async()=>{
   if(saving)return;
   const next={...draft,title:draft.title.trim()||EVENT_KINDS[draft.kind],duration:Number(duration)};
-  const issue=validateEvent(next);if(issue){setProblem(issue);reveal('problem');return;}
+  const issue=validateEvent(next);if(issue){setProblem(issue);reveal(issue.includes('подопечного')||issue.includes('подопечных')||issue.includes('Участники')?'participants':issue.includes('дату')?'date':issue.includes('время')?'time':issue.includes('Длительность')||issue.includes('полночь')?'duration':'problem');return;}
   setSaving(true);setProblem('');
   try{if(editing||repeat==='1')await saveSchedule(next,editing?.id);else await saveWeeklySchedule(next,Number(repeat));await onSaved();onClose();}
-  catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');}finally{setSaving(false);}
+  catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');reveal('problem');}finally{setSaving(false);}
  };
  const remove=()=>{if(!editing||saving)return;Alert.alert('Удалить событие?', 'Удаляется только выбранное событие календаря. История дневника не меняется.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setSaving(true);try{await deleteSchedule(editing.id);await onSaved();onClose();}catch(e){setProblem(e instanceof Error?e.message:'Не удалось удалить');}finally{setSaving(false);}}}]);};
  const chip=(label:string,selected:boolean,press:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected}} onPress={press} style={{paddingHorizontal:12,paddingVertical:9,borderRadius:12,backgroundColor:selected?colors.accent:colors.surface,borderWidth:1,borderColor:selected?colors.accent:colors.border}}><Text color={selected?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
@@ -55,12 +55,12 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="label" style={{flex:1}}>Тип события</Text><HelpButton topic="event"/></View>
      <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_KINDS) as EventKind[]).filter(k=>k!=='routine'||draft.kind==='routine').map(k=>chip(EVENT_KINDS[k],draft.kind===k,()=>chooseKind(k),k))}</View>
      <Input label="Название (необязательно)" value={draft.title} onChangeText={title=>setDraft(d=>({...d,title}))} placeholder={EVENT_KINDS[draft.kind]}/>
-     {!['personal_task','own_workout','study','routine','duty'].includes(draft.kind)&&<View style={{gap:8}}><Text variant="label">Участники</Text>
+     {!['personal_task','own_workout','study','routine','duty'].includes(draft.kind)&&<View onLayout={anchor('participants')} style={{gap:8}}><Text variant="label">Участники</Text>{/подопечн|Участники/.test(problem)?<Text color="error">{problem}</Text>:null}
       {loading?<Text color="secondary">Загрузка…</Text>:error?<Text color="error">Не удалось загрузить подопечных</Text>:people.length===0?<Text color="secondary">Подопечных пока нет. События без участников доступны.</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(p=>chip(p.name,draft.clientIds.includes(p.id),()=>toggle(p.id),p.id))}</View>}
      </View>}
-     <Input label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>reschedule({date})} autoCapitalize="none"/>
-     <Input label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>reschedule({time})}/>
-     <Input label="Длительность, минут" value={duration} onChangeText={v=>{setDuration(v);if(v!==duration)reschedule({});}} keyboardType="number-pad"/>
+     <View onLayout={anchor('date')}><Input error={problem.includes('дату')?problem:undefined} label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>reschedule({date})} autoCapitalize="none"/></View>
+     <View onLayout={anchor('time')}><Input error={problem.includes('время')?problem:undefined} label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>reschedule({time})}/></View>
+     <View onLayout={anchor('duration')}><Input error={/Длительность|полночь/.test(problem)?problem:undefined} label="Длительность, минут" value={duration} onChangeText={v=>{setDuration(v);if(v!==duration)reschedule({});}} keyboardType="number-pad"/></View>
      <Input label="Заметки" value={draft.notes} onChangeText={notes=>setDraft(d=>({...d,notes}))}/>
      {eligibleBlockKind(draft.kind)&&<TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:!!draft.countBlock}} onPress={()=>setDraft(d=>({...d,countBlock:!d.countBlock}))} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{draft.countBlock?'☑':'☐'} Учитывать в блоке тренировок</Text><Text color="secondary" variant="caption">После окончания по одному занятию на участника, если есть подходящий блок.</Text></TouchableOpacity>}
      {!editing&&<><Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/><Text variant="caption" color="secondary">1 — только выбранный день. Повторы создаются отдельными событиями.</Text></>}

@@ -321,7 +321,7 @@ const ClientsScreen: React.FC = () => {
   const { spacing, colors } = useTheme();
   const router=useRouter();
   const styles = makeStyles(colors);
-  const { clients, archivedClients, loading, error, addClient, editClient, archiveClient, deleteClient } = useClients();
+  const { clients, archivedClients, loading, error, refresh, addClient, editClient, archiveClient, deleteClient } = useClients();
   const [showArchive, setShowArchive] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
@@ -415,7 +415,7 @@ const ClientsScreen: React.FC = () => {
         renderItem={renderClientItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={error ? <Text color="error">Не удалось загрузить подопечных</Text> : loading ? <Text>Загрузка…</Text> : showArchive ? <Text color="secondary" align="center">Архив пуст</Text> : <EmptyState />}
+        ListEmptyComponent={error ? <View style={{gap:8}}><Text color="error">Не удалось загрузить подопечных</Text><Text variant="caption" color="secondary">{error}</Text><Button title="Повторить загрузку" variant="secondary" onPress={()=>void refresh()}/></View> : loading ? <Text>Загрузка…</Text> : showArchive ? <Text color="secondary" align="center">Архив пуст</Text> : <EmptyState />}
       />
       {modalVisible && <ClientModal
         key={editingClient?.id ?? 'new'}

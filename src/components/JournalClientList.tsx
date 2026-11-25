@@ -18,7 +18,7 @@ export function JournalClientList({clients,sessions,onChoose}:{clients:Client[];
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','Все'],['online','Онлайн'],['offline','Офлайн'],['unspecified','Не указан']].map(([key,label])=><Button key={key} title={label} size="sm" variant={format===key?'primary':'secondary'} onPress={()=>setFormat(key)}/>)}</View>
   {filtered.map(c=>{
    const history=sessions.filter(s=>s.clientId===c.id);
-   return <TouchableOpacity key={c.id} accessibilityRole="button" onPress={()=>onChoose(c.id)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:14,backgroundColor:colors.surface,borderRadius:14}}>
+   return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={c.name} onPress={()=>onChoose(c.id)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:14,backgroundColor:colors.surface,borderRadius:14}}>
     <View style={{flex:1,gap:4}}><Text weight="semibold">{c.name}{c.archived?' · Архив':''}</Text><ClientFormat client={c}/><Text color="secondary" variant="caption">Тренировок: {history.length}{history[0]?' · Последняя: '+history[0].date:''}</Text></View>
     <MaterialCommunityIcons name="chevron-right" size={24} color={colors.accent}/>
    </TouchableOpacity>;
