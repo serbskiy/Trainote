@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Alert, Linking } from 'react-native';
+import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Linking } from 'react-native';
+import { Alert } from '@/utils/platformAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isTelegramUsername, normalizeTelegram } from '@/utils/contacts';
 import { useTheme } from '@/hooks/useTheme';

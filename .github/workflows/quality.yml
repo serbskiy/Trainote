@@ -20,3 +20,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/verify.cjs --full
+
+  web-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      # Temporary install for the experimental browser branch. Lockfile must be
+      # generated and committed before declaring web a supported release target.
+      - run: npx expo install react-native-web @expo/metro-runtime
+      - run: npx expo export --platform web --output-dir dist/verify-web
