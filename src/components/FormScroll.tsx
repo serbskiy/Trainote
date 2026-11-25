@@ -1,9 +1,10 @@
 import React,{createContext,forwardRef,useCallback,useContext,useEffect,useImperativeHandle,useRef} from 'react';
 import {Keyboard,Platform,ScrollView,TextInput,findNodeHandle,type ScrollViewProps,type LayoutChangeEvent} from 'react-native';
+type ScrollViewRef=React.ComponentRef<typeof ScrollView>;
 const FocusContext=createContext<()=>void>(()=>{});
 export const useFormFocus=()=>useContext(FocusContext);
-export const FormScroll=forwardRef<ScrollView,ScrollViewProps>(function FormScroll(props,ref){
- const inner=useRef<ScrollView>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
+export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormScroll(props,ref){
+ const inner=useRef<ScrollViewRef>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  useImperativeHandle(ref,()=>inner.current!,[]);
  const reveal=useCallback(()=>{
   if(Platform.OS==='web')return;
@@ -21,7 +22,7 @@ export const FormScroll=forwardRef<ScrollView,ScrollViewProps>(function FormScro
  return <FocusContext.Provider value={reveal}><ScrollView ref={inner} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} {...props}/></FocusContext.Provider>;
 });
 export function useErrorScroll(){
- const scroll=useRef<ScrollView>(null),positions=useRef<Record<string,number>>({});
+ const scroll=useRef<ScrollViewRef>(null),positions=useRef<Record<string,number>>({});
  const anchor=(key:string)=>(event:LayoutChangeEvent)=>{positions.current[key]=event.nativeEvent.layout.y;};
  const reveal=(key:string)=>{Keyboard.dismiss();const y=positions.current[key];if(y!==undefined)scroll.current?.scrollTo({y:Math.max(0,y-16),animated:true});};
  return {scroll,anchor,reveal};
