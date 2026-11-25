@@ -1,7 +1,28 @@
-import {Share} from 'react-native';
+import {Share,Platform} from 'react-native';
+import {File,Paths} from 'expo-file-system';
+import * as Legacy from 'expo-file-system/legacy';
+import {MAX_BACKUP_LENGTH} from './backup';
 export async function saveBackupFile(raw:string){
- await Share.share({message:raw,title:'Резервная копия Trainote'});
+ const name='trainote-backup-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+ if(Platform.OS==='android'){
+  const permission=await Legacy.StorageAccessFramework.requestDirectoryPermissionsAsync();
+  if(!permission.granted)return false;
+  const uri=await Legacy.StorageAccessFramework.createFileAsync(permission.directoryUri,name,'application/json');
+  await Legacy.writeAsStringAsync(uri,raw);return true;
+ }
+ const file=new File(Paths.cache,name);
+ file.create();await file.write(raw);
+ const result=await Share.share({url:file.uri,title:'Резервная копия Trainote'});
+ return result.action===Share.sharedAction;
 }
-export function openBackupFile(_receive:(raw:string)=>void,_error:(message:string)=>void){
- throw Error('На телефоне вставьте текст копии вручную.');
+export async function openBackupFile(receive:(raw:string)=>void,error:(message:string)=>void){
+ try{
+  const picked=await File.pickFileAsync();
+  if(picked.canceled)return;
+  const file=picked.result;
+  if(file.size>MAX_BACKUP_LENGTH*4){error('Файл слишком большой');return;}
+  const raw=await file.text();
+  if(raw.length>MAX_BACKUP_LENGTH){error('Файл слишком большой');return;}
+  receive(raw);
+ }catch(e){error(e instanceof Error?e.message:'Не удалось открыть файл');}
 }

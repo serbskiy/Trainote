@@ -3,7 +3,7 @@ export async function saveBackupFile(raw:string){
  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
  const link=document.createElement('a');link.href=url;
  link.download='trainote-backup-'+new Date().toISOString().slice(0,10)+'.json';
- document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);return true;
 }
 export function openBackupFile(receive:(raw:string)=>void,error:(message:string)=>void){
  const input=document.createElement('input');

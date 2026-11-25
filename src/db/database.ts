@@ -32,6 +32,9 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
         if (!columns.some(column => column.name === 'telegram')) {
           await connection.execAsync('ALTER TABLE clients ADD COLUMN telegram TEXT');
         }
+        if (!columns.some(column => column.name === 'pinned')) {
+          await connection.execAsync('ALTER TABLE clients ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1))');
+        }
         await connection.withExclusiveTransactionAsync(async tx => {
           await tx.execAsync(SCHEDULE_MIGRATION);
         });
@@ -130,7 +133,7 @@ export const updateClient = async (id: string, updates: Partial<Omit<Client, 'id
   const values: any[] = [];
 
   for (const [key, value] of Object.entries(updates)) {
-    if (['name','phone','telegram','email','goal','notes','avatarColor','archived'].includes(key)) {
+    if (['name','phone','telegram','email','goal','notes','avatarColor','archived','pinned'].includes(key)) {
       const snakeKey = key.replace(/[A-Z]/g, letter => `_${letter.toLowerCase()}`);
       fields.push(`${snakeKey} = ?`);
       values.push(key === 'telegram' ? normalizeTelegram(typeof value === 'string' ? value : null) || null : value ?? null);
