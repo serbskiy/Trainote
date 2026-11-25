@@ -9,3 +9,8 @@ test('localized catalogue finds aliases, case and e/ё',()=>{
  assert.ok(searchExercises('','Спина').every(e=>e.group==='Спина'));
  assert.equal(searchExercises('不存在').length,0);
 });
+
+test('catalog includes commonly used gym equipment and Russian aliases',()=>{
+ for(const [query,id] of [['гакк','trainote_hack_squat'],['маятник','trainote_pendulum_squat'],['гравитрон','trainote_assisted_pullup'],['скамья скотта','trainote_preacher_curl'],['палоф','trainote_pallof_press'],['болг','trainote_bulgarian_split_squat']])assert.ok(searchExercises(query).some(e=>e.id===id),query);
+ const all=searchExercises('');assert.ok(all.length>=80);assert.equal(new Set(all.map(e=>e.id)).size,all.length);
+});
