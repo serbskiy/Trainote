@@ -34,9 +34,12 @@ try{
  await page.getByText('Тренировок в истории',{exact:true}).waitFor();
  await page.getByText('Нет подтверждённых числовых записей для этого подопечного.',{exact:true}).waitFor();
  await page.getByText('Тренировочный дневник',{exact:true}).click();
- await page.getByText('+ Записать тренировку',{exact:true}).waitFor();
- await page.getByText('+ Записать тренировку',{exact:true}).click();
- await page.getByText('CI тестовый клиент',{exact:true}).waitFor();
+ await page.waitForURL(url=>url.pathname.endsWith('/training-notes')&&url.searchParams.has('clientId'));
+ const selectedClientId=new URL(page.url()).searchParams.get('clientId');
+ await page.getByTestId('journal-record-workout').click();
+ await page.waitForURL(url=>url.pathname.endsWith('/journal-edit')&&url.searchParams.get('clientId')===selectedClientId);
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ await page.getByText('CI тестовый клиент',{exact:true}).filter({visible:true}).waitFor();
  await page.getByLabel('Название упражнения',{exact:true}).fill('болг');
  await page.getByText('Болгарские выпады',{exact:true}).click();
  assert.deepEqual(errors,[],'uncaught browser errors');
