@@ -84,6 +84,14 @@ CREATE TABLE IF NOT EXISTS journal_exercises (
  reps INTEGER,
  ambiguous INTEGER NOT NULL DEFAULT 1
 );
+-- Optional detailed sets; legacy grouped exercises remain unchanged.
+CREATE TABLE IF NOT EXISTS journal_sets (
+ exercise_id TEXT NOT NULL REFERENCES journal_exercises(id) ON DELETE CASCADE,
+ position INTEGER NOT NULL CHECK(typeof(position)='integer' AND position>=0 AND position<100),
+ load REAL NOT NULL CHECK(load>=0),
+ reps INTEGER NOT NULL CHECK(typeof(reps)='integer' AND reps>0),
+ PRIMARY KEY(exercise_id,position)
+);
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
 
 -- Non-financial training blocks; legacy subscriptions are preserved separately.
