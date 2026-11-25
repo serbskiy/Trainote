@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity } from 'react-native';
+import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
-import { MOCK_CLIENTS } from '@/utils';
 import { Text } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
+import type { Client } from '@/db/database';
 import { useClients } from '@/hooks/useClients';
 
 const EmptyState: React.FC = () => {
@@ -23,14 +23,18 @@ const EmptyState: React.FC = () => {
 
 const AVATAR_COLORS = ['#5A8A8A', '#C4A35A', '#B86A6A', '#6A9C6A', '#A8C8C8', '#7AB8B8', '#D4B87A', '#D08A8A', '#8AC08A', '#9AD0D0'];
 
+type ClientForm = Pick<Client, 'name' | 'phone' | 'email' | 'goal' | 'notes' | 'avatarColor'>;
+
 const ClientModal: React.FC<{
   visible: boolean;
   onClose: () => void;
-  onSubmit: (data: any) => void;
-  initialData?: any;
+  onSubmit: (data: ClientForm) => Promise<void>;
+  initialData?: Client | null;
   isEditing: boolean;
 }> = ({ visible, onClose, onSubmit, initialData, isEditing }) => {
   const { colors, spacing } = useTheme();
+  const styles = makeStyles(colors);
+  const [saving, setSaving] = useState(false);
   const [name, setName] = useState(initialData?.name || '');
   const [phone, setPhone] = useState(initialData?.phone || '');
   const [email, setEmail] = useState(initialData?.email || '');
@@ -42,25 +46,26 @@ const ClientModal: React.FC<{
   const validate = () => {
     const newErrors: Record<string, string> = {};
     if (!name.trim()) newErrors.name = 'Имя обязательно';
-    if (!phone.trim()) newErrors.phone = 'Телефон обязателен';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = () => {
-    if (validate()) {
-      onSubmit({
+  const handleSubmit = async () => {
+    if (saving || !validate()) return;
+    setSaving(true);
+    try {
+      await onSubmit({
         name: name.trim(),
         phone: phone.trim(),
-        email: email.trim() || undefined,
-        goal: goal.trim() || undefined,
-        notes: notes.trim() || undefined,
+        email: email.trim(),
+        goal: goal.trim(),
+        notes: notes.trim(),
         avatarColor,
-        archived: 0,
-        status: 'active',
       });
       onClose();
-    }
+    } catch (e) {
+      Alert.alert('Ошибка сохранения', e instanceof Error ? e.message : 'Неизвестная ошибка');
+    } finally { setSaving(false); }
   };
 
   const renderColorOption = (color: string) => (
@@ -95,7 +100,7 @@ const ClientModal: React.FC<{
             </Text>
             <Button variant="ghost" size="sm" title="Отмена" onPress={onClose} />
           </View>
-          <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <Input
               label="Имя *"
               value={name}
@@ -105,7 +110,7 @@ const ClientModal: React.FC<{
               autoCapitalize="words"
             />
             <Input
-              label="Телефон *"
+              label="Телефон"
               value={phone}
               onChangeText={setPhone}
               placeholder="+7 (999) 123-45-67"
@@ -151,10 +156,10 @@ const ClientModal: React.FC<{
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FBF9F5',
+    backgroundColor: colors.background,
     paddingHorizontal: 16,
   },
   header: {
@@ -169,7 +174,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 41,
     letterSpacing: -0.3,
-    color: '#1A1A1A',
+    color: colors.textPrimary,
   },
   list: {
     paddingBottom: 48,
@@ -177,10 +182,10 @@ const styles = StyleSheet.create({
   card: {
     marginBottom: 16,
     padding: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surface,
     borderRadius: 20,
     borderWidth: 0.5,
-    borderColor: '#E0DCD3',
+    borderColor: colors.border,
   },
   row: {
     flexDirection: 'row',
@@ -194,14 +199,14 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '400',
     lineHeight: 22,
-    color: '#1A1A1A',
+    color: colors.textPrimary,
   },
   goal: {
     fontSize: 12,
     fontWeight: '400',
     lineHeight: 16,
     letterSpacing: 0.2,
-    color: '#4A4A4A',
+    color: colors.textSecondary,
   },
   modalOverlay: {
     flex: 1,
@@ -209,7 +214,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContainer: {
-    backgroundColor: '#FBF9F5',
+    backgroundColor: colors.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     maxHeight: '90%',
@@ -223,10 +228,10 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 8,
     borderBottomWidth: 0.5,
-    borderBottomColor: '#E0DCD3',
+    borderBottomColor: colors.border,
   },
   modalTitle: {
-    color: '#1A1A1A',
+    color: colors.textPrimary,
     fontSize: 20,
     fontWeight: '600',
   },
@@ -239,7 +244,7 @@ const styles = StyleSheet.create({
   },
   colorLabel: {
     marginBottom: 12,
-    color: '#4A4A4A',
+    color: colors.textSecondary,
     fontSize: 13,
     fontWeight: '500',
     lineHeight: 18,
@@ -257,54 +262,47 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingBottom: 30,
     borderTopWidth: 0.5,
-    borderTopColor: '#E0DCD3',
+    borderTopColor: colors.border,
   },
 });
 
 const ClientsScreen: React.FC = () => {
-  const { spacing } = useTheme();
-  const { clients, loading, addClient, editClient, archiveClient } = useClients();
+  const { spacing, colors } = useTheme();
+  const styles = makeStyles(colors);
+  const { clients, loading, error, addClient, editClient, archiveClient } = useClients();
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingClient, setEditingClient] = useState<any | null>(null);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
 
-  // Use database clients if available, otherwise fallback to mock data
-  const displayClients = clients.length > 0 ? clients : MOCK_CLIENTS;
 
   const handleAddClient = () => {
     setEditingClient(null);
     setModalVisible(true);
   };
 
-  const handleEditClient = (client: any) => {
+  const handleEditClient = (client: Client) => {
     setEditingClient(client);
     setModalVisible(true);
   };
 
-  const handleSubmit = async (data: any) => {
-    try {
-      if (editingClient) {
-        await editClient(editingClient.id, data);
-      } else {
-        await addClient(data);
-      }
-    } catch (e) {
-      console.error('Failed to save client:', e);
-      alert('Ошибка сохранения: ' + (e instanceof Error ? e.message : 'Неизвестная ошибка'));
+  const handleSubmit = async (data: ClientForm) => {
+    if (editingClient) {
+      if (!(await editClient(editingClient.id, data))) throw new Error('Подопечный не найден');
+    } else {
+      await addClient({ ...data, archived: 0, status: 'active' });
     }
   };
 
-  const handleArchive = async (id: string) => {
-    if (confirm('Архивировать клиента? Он исчезнет из списка, но данные сохранятся.')) {
-      try {
-        await archiveClient(id, true);
-      } catch (e) {
-        console.error('Failed to archive client:', e);
-        alert('Ошибка архивирования');
-      }
-    }
+  const handleArchive = (id: string) => {
+    Alert.alert('Архивировать подопечного?', 'История сохранится.', [
+      { text: 'Отмена', style: 'cancel' },
+      { text: 'Архивировать', onPress: async () => {
+        try { await archiveClient(id, true); }
+        catch { Alert.alert('Ошибка архивирования'); }
+      }},
+    ]);
   };
 
-  const renderClientItem = ({ item }: { item: any }) => (
+  const renderClientItem = ({ item }: { item: Client }) => (
     <TouchableOpacity
       style={styles.card}
       onPress={() => handleEditClient(item)}
@@ -341,19 +339,20 @@ const ClientsScreen: React.FC = () => {
         />
       </View>
       <FlatList
-        data={displayClients}
+        data={clients}
         renderItem={renderClientItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={!loading && clients.length === 0 && MOCK_CLIENTS.length === 0 ? <EmptyState /> : undefined}
+        ListEmptyComponent={error ? <Text color="error">Не удалось загрузить подопечных</Text> : loading ? <Text>Загрузка…</Text> : <EmptyState />}
       />
-      <ClientModal
+      {modalVisible && <ClientModal
+        key={editingClient?.id ?? 'new'}
         visible={modalVisible}
         onClose={() => { setModalVisible(false); setEditingClient(null); }}
         onSubmit={handleSubmit}
         initialData={editingClient}
         isEditing={!!editingClient}
-      />
+      />}
     </SafeAreaView>
   );
 };
