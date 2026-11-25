@@ -156,6 +156,10 @@ const SettingsScreen: React.FC = () => {
           <View style={{flex:1,minWidth:0,gap:4}}><Text>Импорт данных</Text><Text variant="caption" color="secondary">Текстовые заметки и таблицы</Text></View>
           <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
         </TouchableOpacity>
+        <View style={styles.divider}/>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/backup')} style={styles.themeOption}>
+          <View style={{flex:1,minWidth:0,gap:4}}><Text>Резервные копии</Text><Text variant="caption" color="secondary">Экспорт, восстановление и перенос</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
+        </TouchableOpacity>
       </Card>
 
       <Card style={styles.card}>
