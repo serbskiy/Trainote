@@ -150,6 +150,14 @@ const SettingsScreen: React.FC = () => {
       </Card>
 
       <Card style={styles.card}>
+        <Text variant="labelLarge" style={styles.sectionTitle}>Данные</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/import-data')} style={styles.themeOption}>
+          <View style={{flex:1,minWidth:0,gap:4}}><Text>Импорт данных</Text><Text variant="caption" color="secondary">Подопечные и расписание из таблиц</Text></View>
+          <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
+        </TouchableOpacity>
+      </Card>
+
+      <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>О приложении</Text>
         <View style={styles.themeOption}>
           <View style={styles.themeOptionContent}>

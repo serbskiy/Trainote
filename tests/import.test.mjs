@@ -1,0 +1,24 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {parseDelimited,parseRecords,parseWeek,prepareImport} from '../src/utils/importData.ts';
+test('CSV quoted delimiters, escaped quotes, newlines, TSV',()=>{
+ assert.deepEqual(parseDelimited('name;notes\r\n"Тест; А";"строка 1\nстрока ""2"""'),[['name','notes'],['Тест; А','строка 1\nстрока "2"']]);
+ assert.deepEqual(parseDelimited('Имя\tТелефон\nТест\t+79990000000'),[['Имя','Телефон'],['Тест','+79990000000']]);
+});
+test('client duplicate phone variants and blank phones',()=>{
+ const rows=parseRecords('name;phone\nОдин;8 (999) 000-00-00\nДва;\nТри;\nДва;','clients');
+ const p=prepareImport(rows,'clients',[{id:'a',name:'Старый',phone:'+79990000000',archived:0}],[]);
+ assert.deepEqual(p.map(r=>r.state),['duplicate','ready','ready','duplicate']);
+});
+test('event matching and duplicate detection',()=>{
+ const rows=parseRecords('title;date;time;duration;kind;participants\nТренировка;25.11.2026;9:00;60;personal;Тест\nТренировка;25.11.2026;9:00;60;personal;Тест\nВводная;2026-11-25;10:00;60;intro;','events');
+ const p=prepareImport(rows,'events',[{id:'a',name:'Тест',phone:null,archived:0}],[]);
+ assert.deepEqual(p.map(r=>r.state),['ready','duplicate','ready']);
+ assert.equal(p[0].event.time,'09:00');
+});
+test('weekly grid respects explicit time and marks missing durations',()=>{
+ const grid='ЕЖЕНЕДЕЛЬНИК\t\nДЕНЬ / ВРЕМЯ\t07:00–07:30\t07:30–08:00\t08:00–08:30\t00:00–00:30\nПонедельник\t"Завтрак\n07:00–08:00"\tSMART\t"Учёба"\t"Сон\n00:00–подъём"';
+ const rows=parseWeek(grid,'2026-11-23');
+ assert.equal(rows.length,4);assert.equal(rows[0].data.duration,'60');assert.equal(rows[1].data.duration,'30');assert.equal(rows[2].data.duration,'');assert.equal(rows[3].data.date,'2026-11-24');
+ assert.deepEqual(prepareImport(rows,'week',[],[]).map(r=>r.state),['ready','ready','error','error']);
+});
