@@ -1,35 +1,61 @@
 import {validDate} from './schedule.ts';
-import type {NoteExercise,NoteSession} from './trainingNotes.ts';
-export type ExerciseInput={name:string;load:string;sets:string;reps:string;raw:string};
+import type {NoteExercise,NoteSession,NoteSet} from './trainingNotes.ts';
+export const MAX_INDIVIDUAL_SETS=100;
+export type SetInput={load:string;reps:string};
+export type ExerciseInput={name:string;load:string;sets:string;reps:string;raw:string;setDetails?:SetInput[]};
 export function exerciseInput(e?:NoteExercise):ExerciseInput{
- return e?{name:e.name,load:e.load===null?'':String(e.load),sets:e.sets===null?'':String(e.sets),reps:e.reps===null?'':String(e.reps),raw:e.raw}:{name:'',load:'',sets:'',reps:'',raw:''};
+ return e?{name:e.name,load:e.load===null?'':String(e.load),sets:e.sets===null?'':String(e.sets),reps:e.reps===null?'':String(e.reps),raw:e.raw,...(e.setDetails?.length?{setDetails:e.setDetails.map(x=>({load:String(x.load),reps:String(x.reps)}))}:{})}:{name:'',load:'',sets:'',reps:'',raw:''};
+}
+export function expandSets(e:ExerciseInput):SetInput[]{
+ const count=e.sets.trim()?Number(e.sets):1;
+ if(!Number.isSafeInteger(count)||count<1||count>MAX_INDIVIDUAL_SETS)throw Error('Для отдельных подходов укажите количество от 1 до '+MAX_INDIVIDUAL_SETS);
+ return Array.from({length:count},()=>({load:e.load,reps:e.reps}));
 }
 export function makeSession(date:string,title:string,rows:ExerciseInput[]):NoteSession{
  if(!validDate(date))throw Error('Введите дату ГГГГ-ММ-ДД');
  if(!title.trim())throw Error('Введите название тренировки');
  if(!rows.length||rows.length>100)throw Error('Добавьте от 1 до 100 упражнений');
- const exercises=rows.map((e,i)=>{
-  const name=e.name.trim(),raw=e.raw.trim();
-  if(!name)throw Error('Упражнение '+(i+1)+': введите название');
+ const exercises=rows.map((e,i):NoteExercise=>{
+  const name=e.name.trim(),raw=e.raw.trim(),prefix='Упражнение '+(i+1)+': ';
+  if(!name)throw Error(prefix+'введите название');
+  if(e.setDetails!==undefined){
+   if(!e.setDetails.length||e.setDetails.length>MAX_INDIVIDUAL_SETS)throw Error(prefix+'добавьте от 1 до '+MAX_INDIVIDUAL_SETS+' подходов');
+   const setDetails:NoteSet[]=e.setDetails.map((x,j)=>{
+    const weight=x.load.trim(),repetitions=x.reps.trim(),load=Number(weight.replace(',','.')),reps=Number(repetitions);
+    if(!weight||!repetitions||!Number.isFinite(load)||load<0||!Number.isSafeInteger(reps)||reps<1)throw Error(prefix+'проверьте нагрузку и повторы в подходе '+(j+1));
+    return {load,reps};
+   });
+   return {name,raw:raw||name,load:null,sets:setDetails.length,reps:null,ambiguous:false,setDetails};
+  }
   const fields=[e.load,e.sets,e.reps].map(x=>x.trim());
   if(fields.every(x=>!x)){
-   if(!raw)throw Error('Упражнение '+(i+1)+': укажите нагрузку, подходы и повторы либо исходную запись');
+   if(!raw)throw Error(prefix+'укажите нагрузку, подходы и повторы либо исходную запись');
    return {name,raw,load:null,sets:null,reps:null,ambiguous:true};
   }
   const load=Number(fields[0].replace(',','.')),sets=Number(fields[1]),reps=Number(fields[2]);
-  if(fields.some(x=>!x)||!Number.isFinite(load)||load<0||!Number.isSafeInteger(sets)||sets<1||!Number.isSafeInteger(reps)||reps<1)throw Error('Упражнение '+(i+1)+': проверьте нагрузку, подходы и повторы');
+  if(fields.some(x=>!x)||!Number.isFinite(load)||load<0||!Number.isSafeInteger(sets)||sets<1||!Number.isSafeInteger(reps)||reps<1)throw Error(prefix+'проверьте нагрузку, подходы и повторы');
   return {name,raw:raw||name+' '+load+' × '+sets+' × '+reps,load,sets,reps,ambiguous:false};
  });
  return {date,title:title.trim(),exercises};
 }
 export type ProgressPoint={date:string;load:number;sets:number;reps:number};
+export function bestRecordedSet(e:NoteExercise):Omit<ProgressPoint,'date'>|null{
+ if(e.ambiguous)return null;
+ if(e.setDetails?.length){
+  const best=e.setDetails.reduce((a,b)=>b.load>a.load||(b.load===a.load&&b.reps>a.reps)?b:a);
+  return {load:best.load,reps:best.reps,sets:e.setDetails.filter(s=>s.load===best.load&&s.reps===best.reps).length};
+ }
+ return e.load===null||e.sets===null||e.reps===null?null:{load:e.load,sets:e.sets,reps:e.reps};
+}
 export function exerciseSeries(sessions:NoteSession[],name:string):ProgressPoint[]{
  const key=name.trim().toLocaleLowerCase('ru-RU');
  const map=new Map<string,ProgressPoint>();
  for(const s of sessions)for(const e of s.exercises){
-  if(e.ambiguous||e.name.trim().toLocaleLowerCase('ru-RU')!==key||e.load===null||e.sets===null||e.reps===null)continue;
+  if(e.name.trim().toLocaleLowerCase('ru-RU')!==key)continue;
+  const best=bestRecordedSet(e);
+  if(!best)continue;
   const prior=map.get(s.date);
-  if(!prior||prior.load<e.load)map.set(s.date,{date:s.date,load:e.load,sets:e.sets,reps:e.reps});
+  if(!prior||prior.load<best.load||(prior.load===best.load&&prior.reps<best.reps))map.set(s.date,{date:s.date,...best});
  }
  return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
