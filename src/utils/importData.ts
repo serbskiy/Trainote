@@ -1,12 +1,12 @@
 import Papa from 'papaparse';
-import {EVENT_KINDS,EVENT_STATUSES,minutes,validDate,validateEvent,type EventKind,type EventStatus,type EventDraft} from './schedule.ts';
+import {EVENT_KINDS,EVENT_STATUSES,minutes,validDate,validateEvent,activeEvent,overlaps,scheduleEventKey,type EventKind,type EventStatus,type EventDraft} from './schedule.ts';
 export type ImportMode='clients'|'events'|'week';
 export type ClientInput={name:string;phone:string;telegram:string;email:string;goal:string;notes:string};
 export type EventInput={title:string;date:string;time:string;duration:string;kind:string;status:string;participants:string;notes:string};
 export type ImportRow={id:string;source:string;data:ClientInput|EventInput};
 export type KnownClient={id:string;name:string;phone:string|null;archived:number};
 export type KnownEvent=EventDraft;
-export type Prepared={row:ImportRow;state:'ready'|'duplicate'|'error';message:string;client?:ClientInput;event?:EventDraft};
+export type Prepared={row:ImportRow;state:'ready'|'duplicate'|'error';message:string;client?:ClientInput;event?:EventDraft;conflict?:boolean};
 const textKey=(s:string)=>s.trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU');
 const pad=(n:number)=>String(n).padStart(2,'0');
 export function phoneKey(value:string|null|undefined){
@@ -97,13 +97,12 @@ export function parseWeek(input:string,monday:string):ImportRow[]{
  if(!out.length)throw new Error('В недельной сетке нет событий');
  return out;
 }
-function eventKey(e:EventDraft){return JSON.stringify([e.date,e.time,e.duration,textKey(e.title),e.kind,[...e.clientIds].sort()]);}
 function kindValue(value:string):EventKind|undefined{return (Object.keys(EVENT_KINDS) as EventKind[]).find(k=>textKey(k)===textKey(value)||textKey(EVENT_KINDS[k])===textKey(value));}
 function statusValue(value:string):EventStatus|undefined{return (Object.keys(EVENT_STATUSES) as EventStatus[]).find(k=>textKey(k)===textKey(value)||textKey(EVENT_STATUSES[k])===textKey(value));}
 export function prepareImport(rows:ImportRow[],mode:ImportMode,clients:KnownClient[],events:KnownEvent[]):Prepared[]{
  const phones=new Set(clients.map(c=>phoneKey(c.phone)).filter(Boolean));
  const names=new Set(clients.map(c=>textKey(c.name)));
- const eventKeys=new Set(events.map(eventKey));
+ const eventKeys=new Set(events.map(scheduleEventKey)),accepted:KnownEvent[]=[];
  return rows.map(row=>{
   const fail=(message:string,state:'error'|'duplicate'='error'):Prepared=>({row,state,message});
   if(mode==='clients'){
@@ -125,7 +124,9 @@ export function prepareImport(rows:ImportRow[],mode:ImportMode,clients:KnownClie
   }
   const event:EventDraft={title:e.title.trim(),kind,status,date:dateValue(e.date),time:timeValue(e.time),duration:Number(e.duration),notes:e.notes,clientIds};
   const issue=validateEvent(event);if(issue)return fail(issue);
-  const key=eventKey(event);if(eventKeys.has(key))return fail('Событие уже существует','duplicate');eventKeys.add(key);
-  return {row,state:'ready',message:'Готово',event};
+  const key=scheduleEventKey(event);if(eventKeys.has(key))return fail('Событие уже существует','duplicate');eventKeys.add(key);
+  const conflict=activeEvent(event)&&[...events,...accepted].some(other=>activeEvent(other)&&overlaps(event,other));
+  accepted.push(event);
+  return {row,state:'ready',message:conflict?'Пересечение с расписанием':'Готово',event,conflict};
  });
 }
