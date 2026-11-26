@@ -50,3 +50,20 @@ test('version 2 preserves individual sets, accepts v1 and rejects broken set seq
   const v2=await snapshot(c);v2.version=2;delete v2.tables.workout_templates;assert.deepEqual(parseBackup(JSON.stringify(v2)).tables.workout_templates,[]);
  }finally{db.close();}
 });
+
+test('backup v3 preserves templates and rejects invalid template payloads',async()=>{
+ const db=new DatabaseSync(':memory:');
+ const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+ try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  const payload=JSON.stringify([{name:'Жим',sets:'3',reps:'10'}]);
+  db.prepare('INSERT INTO workout_templates VALUES(?,?,?,?)').run('t','Верх',payload,'2026-11-26T10:00:00Z');
+  const b=parseBackup(JSON.stringify(await snapshot(c)));
+  assert.equal(b.version,3);assert.equal(b.tables.workout_templates[0].payload,payload);
+  db.exec('DELETE FROM workout_templates');
+  db.exec('BEGIN');await replaceFromBackup(c,b);db.exec('COMMIT');
+  assert.deepEqual((await snapshot(c)).tables,b.tables);
+  const invalid=structuredClone(b);invalid.tables.workout_templates[0].payload='[{"name":"Жим","sets":"0","reps":"10"}]';
+  assert.throws(()=>parseBackup(JSON.stringify(invalid)));
+ }finally{db.close();}
+});
