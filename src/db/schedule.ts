@@ -13,7 +13,9 @@ export async function getSchedule(from:string,to:string):Promise<ScheduleEvent[]
  const db=await getDatabase();
  const events=await db.getAllAsync<EventRow>("SELECT e.id,e.title,e.kind,e.date,e.time,e.duration,e.notes,e.status,COALESCE(r.counted,CASE WHEN e.kind IN ('personal','split') THEN 1 ELSE 0 END) AS count_block FROM schedule_events e LEFT JOIN schedule_block_rules r ON r.event_id=e.id WHERE e.date BETWEEN ? AND ? ORDER BY e.date,e.time,e.id",[from,to]);
  const people=await db.getAllAsync<{event_id:string;id:string;name:string}>('SELECT p.event_id,c.id,c.name FROM schedule_participants p JOIN clients c ON c.id=p.client_id JOIN schedule_events e ON e.id=p.event_id WHERE e.date BETWEEN ? AND ? ORDER BY c.name',[from,to]);
- return events.map(e=>{const participants=people.filter(p=>p.event_id===e.id).map(p=>({id:p.id,name:p.name}));return {...e,countBlock:!!e.count_block,notes:e.notes??'',clientIds:participants.map(p=>p.id),participants};});
+ const byEvent=new Map<string,{id:string;name:string}[]>();
+ for(const p of people){const list=byEvent.get(p.event_id)??[];list.push({id:p.id,name:p.name});byEvent.set(p.event_id,list);}
+ return events.map(e=>{const participants=byEvent.get(e.id)??[];return {...e,countBlock:!!e.count_block,notes:e.notes??'',clientIds:participants.map(p=>p.id),participants};});
 }
 export async function saveSchedule(draft:EventDraft,id?:string){
  const error=validateEvent(draft);if(error)throw new Error(error);
@@ -51,7 +53,8 @@ async function insertScheduleSeries(draft:EventDraft,dates:string[],allowConflic
   const ordered=dates.slice().sort(),args=[ordered[0],ordered.at(-1)!];
   const rows=await tx.getAllAsync<Omit<EventDraft,'clientIds'|'notes'>&{id:string;notes:string|null}>('SELECT id,title,kind,date,time,duration,notes,status FROM schedule_events WHERE date BETWEEN ? AND ?',args);
   const participants=await tx.getAllAsync<{event_id:string;client_id:string}>('SELECT p.event_id,p.client_id FROM schedule_participants p JOIN schedule_events e ON e.id=p.event_id WHERE e.date BETWEEN ? AND ?',args);
-  const existing=rows.map(e=>({...e,notes:e.notes??'',clientIds:participants.filter(p=>p.event_id===e.id).map(p=>p.client_id)}));
+  const byEvent=new Map<string,string[]>();for(const p of participants){const list=byEvent.get(p.event_id)??[];list.push(p.client_id);byEvent.set(p.event_id,list);}
+  const existing=rows.map(e=>({...e,notes:e.notes??'',clientIds:byEvent.get(e.id)??[]}));
   const report=scheduleConflicts(drafts,existing);
   if(report.duplicates)throw Error('Найдено повторяющихся событий: '+report.duplicates+'. Измените даты серии.');
   if(report.conflicts&&!allowConflicts)throw Error('Найдено пересечений: '+report.conflicts+'. Проверьте расписание и подтвердите повторно.');
