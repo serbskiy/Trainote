@@ -25,3 +25,11 @@ export async function replaceFromBackup(db:BackupConnection,input:Backup){
  const bad=await db.all<unknown>('PRAGMA foreign_key_check');
  if(bad.length)throw Error('Связи между данными повреждены. Восстановление отменено.');
 }
+
+// Explicit transfer is allowed only into an entirely empty workspace, checked
+// inside the same transaction as the import. Never combine independent owners.
+export async function transferIntoEmptyWorkspace(db:BackupConnection,input:Backup){
+ const backup=parseBackup(JSON.stringify(input));
+ for(const table of TABLE_ORDER){const rows=await db.all<{present:number}>('SELECT 1 AS present FROM '+table+' LIMIT 1');if(rows.length)throw Error('Рабочее пространство не пустое. Перенос отменён, данные не изменены.');}
+ await replaceFromBackup(db,backup);
+}
