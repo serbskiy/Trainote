@@ -1,5 +1,6 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
 import {clearCommittedDraft,type DraftKey} from './draftCommit';
+import {journalScope,JOURNAL_PAGE_SIZE,type JournalFilter} from './journalScope';
 import {getDatabase} from './database';
 import {validCatalogId} from '@/utils/exerciseIdentity';
 import {loadUnit,type LoadUnit} from '@/utils/loadUnits';
@@ -47,15 +48,14 @@ export async function getJournalSummaries():Promise<JournalSummary[]>{
  const db=await getDatabase();
  return db.getAllAsync<JournalSummary>('SELECT client_id AS clientId,COUNT(*) AS count,MAX(date) AS lastDate FROM journal_sessions GROUP BY client_id');
 }
-export async function getJournal(filter:{clientId?:string;sessionId?:string}={}):Promise<JournalSession[]>{
+export async function getJournal(filter:JournalFilter={}):Promise<JournalSession[]>{
  const db=await getDatabase();
  let result:JournalSession[]=[];
  await db.withExclusiveTransactionAsync(async tx=>{
- const where=filter.sessionId?' WHERE s.id=?':filter.clientId?' WHERE s.client_id=?':'';
- const args=filter.sessionId?[filter.sessionId]:filter.clientId?[filter.clientId]:[];
- const sessions=await tx.getAllAsync<{id:string;client_id:string;client_name:string;date:string;title:string}>('SELECT s.id,s.client_id,c.name AS client_name,s.date,s.title FROM journal_sessions s JOIN clients c ON c.id=s.client_id'+where+' ORDER BY s.date DESC,s.created_at DESC,s.id',args);
- const entries=await tx.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number;load_unit:LoadUnit;catalog_id:string|null}>('SELECT e.id,e.session_id,e.raw,e.name,e.load,e.sets,e.reps,e.ambiguous,e.load_unit,e.catalog_id FROM journal_exercises e JOIN journal_sessions s ON s.id=e.session_id'+where+' ORDER BY e.position',args);
- const sets=await tx.getAllAsync<NoteSet&{exercise_id:string}>('SELECT j.exercise_id,j.load,j.reps FROM journal_sets j JOIN journal_exercises e ON e.id=j.exercise_id JOIN journal_sessions s ON s.id=e.session_id'+where+' ORDER BY j.position',args);
+ const {prefix,where,args}=journalScope(filter);
+ const sessions=await tx.getAllAsync<{id:string;client_id:string;client_name:string;date:string;title:string}>(prefix+'SELECT s.id,s.client_id,c.name AS client_name,s.date,s.title FROM journal_sessions s JOIN clients c ON c.id=s.client_id'+where+' ORDER BY s.date DESC,s.created_at DESC,s.id',args);
+ const entries=await tx.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number;load_unit:LoadUnit;catalog_id:string|null}>(prefix+'SELECT e.id,e.session_id,e.raw,e.name,e.load,e.sets,e.reps,e.ambiguous,e.load_unit,e.catalog_id FROM journal_exercises e JOIN journal_sessions s ON s.id=e.session_id'+where+' ORDER BY e.position',args);
+ const sets=await tx.getAllAsync<NoteSet&{exercise_id:string}>(prefix+'SELECT j.exercise_id,j.load,j.reps FROM journal_sets j JOIN journal_exercises e ON e.id=j.exercise_id JOIN journal_sessions s ON s.id=e.session_id'+where+' ORDER BY j.position',args);
  const byExercise=new Map<string,NoteSet[]>();
  for(const set of sets){const list=byExercise.get(set.exercise_id)??[];list.push({load:set.load,reps:set.reps});byExercise.set(set.exercise_id,list);}
  const bySession=new Map<string,NoteExercise[]>();
@@ -69,6 +69,10 @@ export async function getJournal(filter:{clientId?:string;sessionId?:string}={})
  return result;
 }
 
+export async function getJournalPage(clientId:string,page=0){
+ const rows=await getJournal({clientId,page});
+ return {sessions:rows.slice(0,JOURNAL_PAGE_SIZE),hasMore:rows.length>JOURNAL_PAGE_SIZE};
+}
 // Journal editing is independent from timed schedule events.
 export async function updateJournal(id:string,clientId:string,s:NoteSession,draftKey?:DraftKey){
  const db=await getDatabase();
