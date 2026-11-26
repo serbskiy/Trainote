@@ -22,3 +22,9 @@ test('weekly grid respects explicit time and marks missing durations',()=>{
  assert.equal(rows.length,4);assert.equal(rows[0].data.duration,'60');assert.equal(rows[1].data.duration,'30');assert.equal(rows[2].data.duration,'');assert.equal(rows[3].data.date,'2026-11-24');
  assert.deepEqual(prepareImport(rows,'week',[],[]).map(r=>r.state),['ready','ready','error','error']);
 });
+
+test('calendar import flags active overlaps without flagging cancelled events or exact duplicates as ready',()=>{
+ const rows=parseRecords('title;date;time;duration;kind;status\nПервое;2026-11-25;09:00;60;task;scheduled\nВторое;2026-11-25;09:30;60;task;scheduled\nПервое;2026-11-25;09:00;60;task;scheduled\nОтмена;2026-11-25;09:15;60;task;cancelled\nПосле;2026-11-25;10:30;30;task;scheduled','events');
+ const p=prepareImport(rows,'events',[],[]);
+ assert.deepEqual(p.map(r=>[r.state,!!r.conflict]),[['ready',false],['ready',true],['duplicate',false],['ready',false],['ready',false]]);
+});
