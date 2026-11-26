@@ -83,6 +83,15 @@ export default function TabLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="analytics"
+        options={{
+          title: 'Аналитика',
+          tabBarIcon: ({ color }) => (
+            <MaterialCommunityIcons name="chart-bar" size={26} color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }
