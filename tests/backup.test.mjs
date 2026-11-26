@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {SCHEMA} from '../src/db/schema.ts';
 import {SCHEDULE_MIGRATION} from '../src/db/scheduleSchema.ts';
-import {snapshot,replaceFromBackup} from '../src/db/backupEngine.ts';
+import {snapshot,replaceFromBackup,transferIntoEmptyWorkspace} from '../src/db/backupEngine.ts';
 import {parseBackup,backupSummary} from '../src/utils/backup.ts';
 test('backup round trip preserves records and rejects inconsistent data before replacement',async()=>{
  const db=new DatabaseSync(':memory:');
@@ -109,5 +109,20 @@ test('backup v5 preserves drafts and units; v4 restores unspecified units',async
   const legacy=parseBackup(JSON.stringify(v4));assert.equal(legacy.tables.journal_exercises[0].load_unit,'unspecified');assert.deepEqual(legacy.tables.journal_drafts,[]);
   const invalid=structuredClone(b);invalid.tables.journal_exercises[0].load_unit='unknown';assert.throws(()=>parseBackup(JSON.stringify(invalid)));
   const invalidDraft=structuredClone(b);invalidDraft.tables.journal_drafts[0].client_id='other';assert.throws(()=>parseBackup(JSON.stringify(invalidDraft)));
+ }finally{db.close();}
+});
+
+test('transfer into empty workspace never overwrites existing records',async()=>{
+ const db=new DatabaseSync(':memory:');
+ const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+ try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  const input=await snapshot(c);
+  input.tables.clients.push({id:'source',name:'Источник',phone:null,telegram:null,email:null,goal:null,notes:null,avatar_color:null,archived:0,pinned:0,training_format:'offline',created_at:'x',updated_at:'x'});
+  db.exec('BEGIN');await transferIntoEmptyWorkspace(c,input);db.exec('COMMIT');
+  assert.equal(db.prepare('SELECT name FROM clients').get().name,'Источник');
+  const next=structuredClone(input);next.tables.clients[0].name='Новая копия';
+  db.exec('BEGIN');await assert.rejects(transferIntoEmptyWorkspace(c,next),/не пустое/);db.exec('ROLLBACK');
+  assert.equal(db.prepare('SELECT name FROM clients').get().name,'Источник');
  }finally{db.close();}
 });
