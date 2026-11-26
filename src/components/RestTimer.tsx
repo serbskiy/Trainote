@@ -7,7 +7,7 @@ import {scheduleRestNotification,cancelRestNotification} from '@/utils/localRemi
 import {adjustRest,formatRest,restDeadline,restRemaining} from '@/utils/restTimer';
 export function RestTimer({disabled=false}:{disabled?:boolean}){
  const {colors}=useTheme();
- const [preset,setPreset]=useState(120),[deadline,setDeadline]=useState<number|null>(null),[now,setNow]=useState(Date.now()),[done,setDone]=useState(false);
+ const [preset,setPreset]=useState(120),[deadline,setDeadline]=useState<number|null>(null),[now,setNow]=useState(0),[done,setDone]=useState(false);
  const finished=useRef<number|null>(null),scheduled=useRef(false),sequence=useRef(0);
  const [backgroundAlert,setBackgroundAlert]=useState(false);
  useEffect(()=>()=>{sequence.current++;void cancelRestNotification().catch(()=>{});},[]);
