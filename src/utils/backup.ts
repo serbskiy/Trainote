@@ -1,4 +1,6 @@
 import {validateEvent, type EventDraft} from './schedule.ts';
+import {parseCustomAliases,validateCustomExercise} from './customExercises.ts';
+import type {CatalogExercise} from '../data/exerciseCatalog.ts';
 import {parseTemplate,templateName} from './workoutTemplates.ts';
 import {validateBlock} from './trainingBlocks.ts';
 type Cell=string|number|null;
@@ -14,6 +16,7 @@ export const BACKUP_TABLES={
  journal_exercises:'id:s session_id:s position:n raw:s name:s load:n? sets:n? reps:n? ambiguous:n',
  journal_sets:'exercise_id:s position:n load:n reps:n',
  workout_templates:'id:s name:s payload:s created_at:s',
+ custom_exercises:'id:s name:s muscle_group:s aliases:s',
  training_blocks:'id:s client_id:s name:s total:n initial_used:n start_date:s end_date:s? created_local:s closed:n',
  schedule_block_rules:'event_id:s counted:n',
  block_debits:'event_id:s client_id:s block_id:s',
@@ -23,15 +26,15 @@ export type BackupTable=keyof typeof BACKUP_TABLES;
 export const TABLE_ORDER=Object.keys(BACKUP_TABLES) as BackupTable[];
 export const MAX_BACKUP_LENGTH=20_000_000;
 export function columns(table:BackupTable){return BACKUP_TABLES[table].split(' ').map(x=>x.split(':')[0]);}
-export type Backup={format:'trainote-backup';version:3;createdAt:string;tables:Record<BackupTable,BackupRow[]>};
+export type Backup={format:'trainote-backup';version:4;createdAt:string;tables:Record<BackupTable,BackupRow[]>};
 function record(v:unknown):v is Record<string,unknown>{return !!v&&typeof v==='object'&&!Array.isArray(v);}
 function invalid(message:string):never{throw Error('Некорректная резервная копия: '+message);}
 export function parseBackup(raw:string):Backup{
  if(raw.length>MAX_BACKUP_LENGTH)throw Error('Копия превышает допустимый размер (20 млн символов)');
  let v:unknown;
  try{v=JSON.parse(raw);}catch{throw Error('Не удалось прочитать JSON');}
- if(!record(v)||v.format!=='trainote-backup'||(v.version!==1&&v.version!==2&&v.version!==3)||typeof v.createdAt!=='string'||!Number.isFinite(Date.parse(v.createdAt))||!record(v.tables))return invalid('неизвестный формат или версия');
- const expected=TABLE_ORDER.filter(t=>!(v.version===1&&t==='journal_sets')&&!(v.version!==3&&t==='workout_templates'));
+ if(!record(v)||v.format!=='trainote-backup'||(v.version!==1&&v.version!==2&&v.version!==3&&v.version!==4)||typeof v.createdAt!=='string'||!Number.isFinite(Date.parse(v.createdAt))||!record(v.tables))return invalid('неизвестный формат или версия');
+ const expected=TABLE_ORDER.filter(t=>!(v.version===1&&t==='journal_sets')&&!(Number(v.version)<3&&t==='workout_templates')&&!(v.version!==4&&t==='custom_exercises'));
  if(Object.keys(v.tables).length!==expected.length||expected.some(t=>!Object.prototype.hasOwnProperty.call(v.tables,t)))return invalid('неполный набор таблиц');
  const tables={} as Backup['tables'];let count=0;
  for(const t of TABLE_ORDER){
@@ -58,6 +61,13 @@ export function parseBackup(raw:string):Backup{
   });
  }
  for(const row of tables.workout_templates){try{templateName(String(row.name));parseTemplate(String(row.payload));}catch{return invalid('неверный шаблон тренировки');}}
+ const custom:CatalogExercise[]=[];
+ for(const row of tables.custom_exercises){try{
+  const aliases=parseCustomAliases(String(row.aliases));
+  const e=validateCustomExercise(String(row.name),String(row.muscle_group),aliases.join(','),custom);
+  if(!String(row.id).startsWith('custom-')||custom.some(x=>x.id===row.id))return invalid('идентификатор своего упражнения');
+  custom.push({id:String(row.id),...e});
+ }catch{return invalid('неверное собственное упражнение');}}
  const clients=new Set(tables.clients.map(r=>r.id));
  const events=new Map(tables.schedule_events.map(r=>[r.id,r]));
  const sessions=new Set(tables.journal_sessions.map(r=>r.id));
@@ -99,6 +109,6 @@ export function parseBackup(raw:string):Backup{
   debits.add(pair);totals.set(r.block_id,(totals.get(r.block_id)??0)+1);
  }
  for(const b of tables.training_blocks)if(Number(b.initial_used)+(totals.get(b.id)??0)>Number(b.total))return invalid('превышен остаток блока');
- return {format:'trainote-backup',version:3,createdAt:v.createdAt,tables};
+ return {format:'trainote-backup',version:4,createdAt:v.createdAt,tables};
 }
 export function backupSummary(b:Backup){return {clients:b.tables.clients.length,events:b.tables.schedule_events.length,journal:b.tables.journal_sessions.length,blocks:b.tables.training_blocks.length};}
