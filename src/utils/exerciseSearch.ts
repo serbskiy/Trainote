@@ -10,10 +10,11 @@ const withSource=(e:CatalogExercise):CatalogExercise=>{
  return {...e,name,aliases:[...new Set([...e.aliases,...source.aliases,...(source.name!==name?[source.name]:[])])]};
 };
 export const FULL_CATALOG=[...EXERCISES,...SOURCE_EXERCISES.filter(e=>!localizedIds.has(e.id))].map(withSource);
+export const originalExerciseName=(id:string)=>sourceById.get(id)?.name;
 export const EXERCISE_GROUPS=['Все',...new Set(FULL_CATALOG.map(e=>e.group))];
-export const EQUIPMENT_FILTERS=['Любое','Штанга','Гантели','Тренажёр','Блок / кроссовер','Гири','Резинка','Свой вес','Фитбол','Медбол','EZ-гриф','Ролик','Другое'] as const;
+export const EQUIPMENT_FILTERS=['Любое','Штанга','Гантели','Тренажёр','Блок / кроссовер','Гири','Резинка','Свой вес','Фитбол','Медбол','EZ-гриф','Ролик','Другое / не указано'] as const;
 export type EquipmentFilter=typeof EQUIPMENT_FILTERS[number];
-const equipmentTerms:Record<Exclude<EquipmentFilter,'Любое'|'Другое'>,string[]>={
+const equipmentTerms:Record<Exclude<EquipmentFilter,'Любое'|'Другое / не указано'>,string[]>={
  'Штанга':['barbell','штанга'],'Гантели':['dumbbell','гантели'],'Тренажёр':['machine','тренажёр'],'Блок / кроссовер':['cable','блок кроссовер'],
  'Гири':['kettlebells','гиря'],'Резинка':['bands','резинка'],'Свой вес':['body only','свой вес'],'Фитбол':['exercise ball','фитбол'],
  'Медбол':['medicine ball','медбол'],'EZ-гриф':['e-z curl bar','EZ гриф'],'Ролик':['foam roll','ролик']
@@ -33,7 +34,7 @@ export function searchExercises(query:string,group='Все',custom:CatalogExerci
   return 3;
  };
  return [...custom.map(index),...builtinIndex]
-  .filter(x=>(group==='Все'||x.e.group===group)&&(equipment==='Любое'||(equipment==='Другое'?!x.equipment.length:x.equipment.includes(equipment)))&&words.every(word=>x.haystack.includes(word)))
+  .filter(x=>(group==='Все'||x.e.group===group)&&(equipment==='Любое'||(equipment==='Другое / не указано'?!x.equipment.length:x.equipment.includes(equipment)))&&words.every(word=>x.haystack.includes(word)))
   .sort((a,b)=>rank(a)-rank(b)||a.localized-b.localized||a.primary-b.primary||a.e.name.localeCompare(b.e.name,'ru'))
   .map(x=>x.e);
 }
