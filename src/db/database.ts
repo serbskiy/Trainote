@@ -1,3 +1,4 @@
+import {remindersChanged} from '@/utils/reminderChanges';
 /**
  * Trainote Database Service
  * Wrapper around expo-sqlite with type-safe methods
@@ -199,6 +200,7 @@ export const deleteClient = async (id: string): Promise<boolean> => {
     await tx.runAsync('DELETE FROM block_debits WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id=block_debits.event_id)');
     await tx.runAsync('DELETE FROM schedule_block_rules WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id=schedule_block_rules.event_id)');
   });
+  if(deleted)remindersChanged();
   return deleted;
 };
 
