@@ -30,3 +30,21 @@ test('custom exercises use the same search and reject duplicate names',()=>{
  assert.throws(()=>validateCustomExercise('Жим штанги лежа','Грудь',''));
  assert.throws(()=>validateCustomExercise('Новое','Все',''));
 });
+
+test('expanded Russian labels retain stable IDs and English aliases',()=>{
+ const expected=[['жим арнольда','Arnold_Dumbbell_Press'],['из ямы','Deficit_Deadlift'],['трэп грифом','Trap_Bar_Deadlift'],['рычажная тяга','Leverage_High_Row'],['гакк приседания','Hack_Squat']];
+ for(const [q,id] of expected)assert.ok(searchExercises(q).some(e=>e.id===id),q);
+ for(const id of ['Arnold_Dumbbell_Press','Deficit_Deadlift','Barbell_Bench_Press_-_Medium_Grip']){
+  const source=SOURCE_EXERCISES.find(e=>e.id===id);
+  const entry=FULL_CATALOG.find(e=>e.id===id);
+  assert.match(entry.name,/[а-яё]/i);
+  assert.ok(searchExercises(source.name).some(e=>e.id===id),source.name);
+ }
+ assert.ok(FULL_CATALOG.filter(e=>/[а-яё]/i.test(e.name)).length>=450);
+});
+test('equipment filters respect source metadata and group intersection',()=>{
+ assert.ok(searchExercises('жим','Грудь',[],'Штанга').some(e=>e.id==='Barbell_Bench_Press_-_Medium_Grip'));
+ assert.ok(!searchExercises('жим','Грудь',[],'Штанга').some(e=>e.id==='Dumbbell_Bench_Press'));
+ assert.ok(searchExercises('','Спина',[],'Гантели').every(e=>e.group==='Спина'));
+ assert.ok(searchExercises('','Все',[],'Другое / не указано').length>0);
+});
