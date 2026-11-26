@@ -37,7 +37,6 @@ export async function saveSchedule(draft:EventDraft,id?:string){
 // Finite series: every occurrence is independent; duplicate/overlap checks run inside the transaction.
 export async function inspectScheduleSeries(draft:EventDraft,dates:string[]){
  if(!dates.length||dates.length>120||new Set(dates).size!==dates.length)throw Error('Некорректная серия');
- const db=await getDatabase();
  const existing=await getSchedule(dates.slice().sort()[0],dates.slice().sort().at(-1)!);
  return scheduleConflicts(dates.map(date=>({...draft,date,status:'scheduled' as const})),existing);
 }
