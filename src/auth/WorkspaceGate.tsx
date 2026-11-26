@@ -2,7 +2,7 @@ import React,{useEffect,useRef,useState,type ReactNode} from 'react';
 import {AppState,Platform,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import type {Session} from '@supabase/supabase-js';
-import {supabase} from './client';
+import {supabase,authMisconfigured} from './client';
 import {recoveryPending} from './recoveryState';
 import {clearLocalReminders} from '@/utils/localReminders';
 import {workspaceLock} from '@/db/workspace';
@@ -12,10 +12,10 @@ import AccountScreen from '../../app/account';
 
 type Gate={kind:'loading'|'signedOut'|'recovery'|'restart'|'error'}|{kind:'active';owner:string|null};
 // Unconfigured installations retain the old standalone database, including browser CI.
-if(!supabase)workspaceLock.select(null);
+if(!supabase&&!authMisconfigured)workspaceLock.select(null);
 export function WorkspaceGate({children}:{children:ReactNode}){
  const {colors}=useTheme();
- const [gate,setGate]=useState<Gate>(()=>supabase?{kind:'loading'}:{kind:'active',owner:null});
+ const [gate,setGate]=useState<Gate>(()=>authMisconfigured?{kind:'error'}:supabase?{kind:'loading'}:{kind:'active',owner:null});
  const ownerRef=useRef<string|null>(null);
  useEffect(()=>{
   const client=supabase;if(!client)return;
