@@ -12,7 +12,8 @@ export function writeJournalDraft(clientId:string,draft:JournalDraft){return ser
  const db=await getDatabase();
  const clean=parseJournalDraft(JSON.stringify(draft));
  if(!hasDraftContent(clean)){await db.runAsync('DELETE FROM journal_drafts WHERE client_id=?',[clientId]);return;}
- await db.runAsync('INSERT INTO journal_drafts(client_id,payload,updated_at) SELECT id,?,? FROM clients WHERE id=? AND archived=0 ON CONFLICT(client_id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at',[JSON.stringify(clean),new Date().toISOString(),clientId]);
+ const result=await db.runAsync('INSERT INTO journal_drafts(client_id,payload,updated_at) SELECT id,?,? FROM clients WHERE id=? AND archived=0 ON CONFLICT(client_id) DO UPDATE SET payload=excluded.payload,updated_at=excluded.updated_at',[JSON.stringify(clean),new Date().toISOString(),clientId]);
+ if(!result.changes)throw Error('Подопечный не найден или в архиве');
 });}
 export function removeJournalDraft(clientId:string){return serial(async()=>{
  const db=await getDatabase();await db.runAsync('DELETE FROM journal_drafts WHERE client_id=?',[clientId]);
@@ -26,7 +27,8 @@ export function readSessionDraft(sessionId:string,mode:SessionDraftMode){return 
 });}
 export function writeSessionDraft(sessionId:string,mode:SessionDraftMode,clientId:string,draft:JournalDraft){return serial(async()=>{
  const db=await getDatabase(),clean=parseJournalDraft(JSON.stringify(draft));
- await db.runAsync("INSERT INTO journal_session_drafts(session_id,mode,client_id,payload,updated_at) SELECT s.id,?,c.id,?,? FROM journal_sessions s JOIN clients c ON c.id=? WHERE s.id=? AND (?='edit' OR (s.client_id=c.id AND c.archived=0)) ON CONFLICT(session_id,mode) DO UPDATE SET client_id=excluded.client_id,payload=excluded.payload,updated_at=excluded.updated_at",[mode,JSON.stringify(clean),new Date().toISOString(),clientId,sessionId,mode]);
+ const result=await db.runAsync("INSERT INTO journal_session_drafts(session_id,mode,client_id,payload,updated_at) SELECT s.id,?,c.id,?,? FROM journal_sessions s JOIN clients c ON c.id=? WHERE s.id=? AND (?='edit' OR (s.client_id=c.id AND c.archived=0)) ON CONFLICT(session_id,mode) DO UPDATE SET client_id=excluded.client_id,payload=excluded.payload,updated_at=excluded.updated_at",[mode,JSON.stringify(clean),new Date().toISOString(),clientId,sessionId,mode]);
+ if(!result.changes)throw Error('Не удалось сохранить черновик: исходная тренировка или подопечный недоступны');
 });}
 export function removeSessionDraft(sessionId:string,mode:SessionDraftMode){return serial(async()=>{
  const db=await getDatabase();await db.runAsync('DELETE FROM journal_session_drafts WHERE session_id=? AND mode=?',[sessionId,mode]);
