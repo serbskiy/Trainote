@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {SCHEDULE_MIGRATION} from '../src/db/scheduleSchema.ts';
-import {validateEvent,overlaps,validDate,endTime} from '../src/utils/schedule.ts';
+import {validateEvent,overlaps,validDate,endTime,scheduleConflicts} from '../src/utils/schedule.ts';
 const e={title:'Тест',kind:'personal',date:'2026-11-25',time:'10:00',duration:60,notes:'',status:'scheduled',clientIds:['a']};
 test('participant and date rules',()=>{
  assert.equal(validateEvent(e),null);assert.ok(validateEvent({...e,clientIds:[]}));
@@ -25,4 +25,10 @@ test('migration preserves legacy events and does not overwrite edits',()=>{
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM schedule_events').get().n,1);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM workouts').get().n,1);
  }finally{db.close();}
+});
+
+test('batch report rejects exact duplicates and counts active overlaps',()=>{
+ const existing=[e,{...e,title:'Отмена',time:'12:00',status:'cancelled'}];
+ const drafts=[{...e,title:'  тест  '},{...e,title:'Пересечение',time:'10:30'},{...e,title:'После',time:'11:30'},{...e,title:'Позже',time:'12:30'}];
+ assert.deepEqual(scheduleConflicts(drafts,existing),{duplicates:1,conflicts:0+1});
 });
