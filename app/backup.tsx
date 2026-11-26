@@ -9,7 +9,7 @@ import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {HelpButton} from '@/components/HelpButton';
 import {Alert} from '@/utils/platformAlert';
-import {exportBackup,restoreBackup} from '@/db/backup';
+import {exportBackup,restoreBackup,transferBackup} from '@/db/backup';
 import {parseBackup,backupSummary,MAX_BACKUP_LENGTH,type Backup} from '@/utils/backup';
 import {saveBackupFile,openBackupFile} from '@/utils/backupFiles';
 export default function BackupScreen(){
@@ -26,6 +26,11 @@ export default function BackupScreen(){
  const inspect=(value=raw)=>{
   setPreview(null);setSaved(false);setError('');setMessage('');
   try{setPreview(parseBackup(value));}catch(e){setError(e instanceof Error?e.message:'Ошибка копии');}
+ };
+ const transfer=async()=>{
+  if(!preview||busy)return;setBusy(true);setError('');
+  try{await transferBackup(preview);await refresh();change('');setMessage('Данные перенесены в пустое рабочее пространство. Исходный файл сохранён.');}
+  catch(e){setError(e instanceof Error?e.message:'Перенос не выполнен');}finally{setBusy(false);}
  };
  const restore=async()=>{
   if(!preview||!saved||busy)return;setBusy(true);setError('');
@@ -53,6 +58,8 @@ export default function BackupScreen(){
      <Text color="success">Формат проверен</Text>
      <Text>Подопечные: {summary.clients} · События: {summary.events}</Text>
      <Text>Тренировки: {summary.journal} · Блоки: {summary.blocks}</Text>
+     <Button title="Перенести в пустое пространство" variant="secondary" disabled={busy} onPress={()=>Alert.alert('Перенести данные?','Используйте только свою копию. Перенос возможен исключительно в пустой аккаунт; исходный файл не изменится.',[{text:'Отмена',style:'cancel'},{text:'Перенести',onPress:()=>void transfer()}])}/>
+     <Text variant="caption" color="secondary">Если аккаунт уже содержит данные, безопасный перенос будет отменён. Восстановление с заменой — отдельное действие.</Text>
      <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:saved}} disabled={busy} onPress={()=>setSaved(v=>!v)}><Text>{saved?'☑':'☐'} Я сохранил текущие данные или осознанно заменяю их</Text></TouchableOpacity>
      <Button title="Заменить данные" variant="danger" disabled={!saved||busy} onPress={()=>Alert.alert('Заменить все рабочие данные?','Текущие данные будут заменены содержимым резервной копии. Отмена после сохранения невозможна без другой копии.',[{text:'Отмена',style:'cancel'},{text:'Заменить',style:'destructive',onPress:()=>void restore()}])}/>
     </>}
