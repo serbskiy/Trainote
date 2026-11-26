@@ -20,3 +20,9 @@ test('templates preserve units but not actual loads',()=>{
  const draft=rowsFromTemplate(parseTemplate(JSON.stringify(templateFromRows(rows))));
  assert.equal(draft[0].unit,'lb');assert.equal(draft[0].load,'');assert.equal(draft[1].unit,'assistance_kg');assert.equal(draft[1].setDetails[0].load,'');
 });
+
+test('template preserves explicit exercise identity without personal loads',()=>{
+ const t=templateFromRows([{name:'Жим',catalogId:'custom-a',load:'90',sets:'3',reps:'10',raw:'личное'}]);
+ assert.equal(rowsFromTemplate(parseTemplate(JSON.stringify(t)))[0].catalogId,'custom-a');
+ assert.equal(rowsFromTemplate(t)[0].load,'');
+});
