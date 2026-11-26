@@ -44,3 +44,31 @@ jobs:
             sleep 2
           done
           node scripts/browser-smoke.mjs || { cat /tmp/trainote-metro.log; exit 1; }
+
+  web-auth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npx expo export --platform web --output-dir dist/verify-auth
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_synthetic_ci_only
+          EXPO_PUBLIC_ALLOW_LOCAL_AUTH: 'true'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Authenticated workspace smoke (synthetic auth)
+        run: |
+          node scripts/serve-desktop.cjs dist/verify-auth > /tmp/trainote-auth.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://localhost:8081/ >/dev/null; then break; fi
+            sleep 2
+          done
+          node scripts/browser-auth-smoke.mjs || { cat /tmp/trainote-auth.log; exit 1; }
