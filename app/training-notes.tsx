@@ -16,7 +16,7 @@ import {Button} from '@/components/Button';
 import {pickImportFile} from '@/utils/importFiles';
 import {LOAD_LABELS,loadUnit} from '@/utils/loadUnits';
 import {parseTrainingNote,parseExercise,validateNotePreview,type ParsedNote,type NoteExercise,type NoteSession} from '@/utils/trainingNotes';
-import {getJournal,getJournalSummaries,importTrainingNotes,type JournalSummary,type JournalSession} from '@/db/trainingNotes';
+import {getJournalPage,getJournalSummaries,importTrainingNotes,type JournalSummary,type JournalSession} from '@/db/trainingNotes';
 function Exercise({exercise:e}:{exercise:NoteExercise}){
  return <View style={{gap:3}}>
   <Text variant="bodySmall">{e.raw}</Text>
@@ -35,14 +35,16 @@ export default function TrainingNotes(){
  const [createNew,setCreateNew]=useState(false),[newName,setNewName]=useState(''),[newFormat,setNewFormat]=useState<'online'|'offline'|''>('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const [summaries,setSummaries]=useState<JournalSummary[]>([]),[loadedScope,setLoadedScope]=useState<string|null>(null);
+ const [page,setPage]=useState(0),[hasMore,setHasMore]=useState(false),[pageBusy,setPageBusy]=useState(false);
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
- useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{if(scope){const h=await getJournal({clientId:scope});if(active)setHistory(h);}else{const h=await getJournalSummaries();if(active)setSummaries(h);}if(active){setHistoryError('');setLoadedScope(scope);}}catch{if(active){setHistoryError('Не удалось загрузить историю');setLoadedScope(scope);}}};void load();return()=>{active=false;};},[scope]));
+ useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{if(scope){const h=await getJournalPage(scope);if(active){setHistory(h.sessions);setHasMore(h.hasMore);setPage(0);}}else{const h=await getJournalSummaries();if(active)setSummaries(h);}if(active){setHistoryError('');setLoadedScope(scope);}}catch{if(active){setHistoryError('Не удалось загрузить историю');setLoadedScope(scope);}}};void load();return()=>{active=false;};},[scope]));
+ const loadPage=async(next:number)=>{if(!scope||next<0||pageBusy||busy)return;setPageBusy(true);setHistoryError('');try{const h=await getJournalPage(scope,next);if(!h.sessions.length&&next>0){setHasMore(false);return;}setHistory(h.sessions);setHasMore(h.hasMore);setPage(next);}catch{setHistoryError('Не удалось загрузить страницу');}finally{setPageBusy(false);}};
  const selectFile=async()=>{if(busy)return;Keyboard.dismiss();setBusy(true);try{const file=await pickImportFile('note');if(!file)return;setSource(file.text);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setError('');setResult('Загружен файл: '+file.name+'. Распознайте заметку перед сохранением.');}catch(e){setError(e instanceof Error?e.message:'Не удалось прочитать файл');}finally{setBusy(false);}};
  const inspect=()=>{if(clientsLoading||clientsError)return;setEditPreview(null);Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');setNewClientModal(!scope&&!clientsLoading&&!!parsed.clientHint&&!matches.length&&!parsed.errors.length);if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
  const save=async()=>{
   if(!preview||preview.errors.length||validateNotePreview(preview.sessions).length||(!selected&&!createNew)||busy)return;
   setBusy(true);setError('');
-  try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined,createNew&&newFormat?newFormat:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(r.clientId);setSelected(r.clientId);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');setHistory(await getJournal({clientId:r.clientId}));setLoadedScope(r.clientId);setHistoryError('');setMode('history');}
+  try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined,createNew&&newFormat?newFormat:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(r.clientId);setSelected(r.clientId);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');const first=await getJournalPage(r.clientId);setHistory(first.sessions);setHasMore(first.hasMore);setPage(0);setLoadedScope(r.clientId);setHistoryError('');setMode('history');}
   catch(e){setError(e instanceof Error?e.message:'Ошибка сохранения');}finally{setBusy(false);}
  };
  const changeSession=(index:number,fn:(s:NoteSession)=>NoteSession)=>setPreview(old=>old?{...old,sessions:old.sessions.map((s,i)=>i===index?fn(s):s)}:null);
@@ -59,7 +61,7 @@ export default function TrainingNotes(){
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
    <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><HelpButton topic="notes"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
    <FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
-    {person?<><Button title="← Все подопечные" variant="ghost" disabled={busy} onPress={()=>{setScope('');setSelected('');setPreview(null);setMode('history');}}/><Text variant="h3">{person.name}</Text><ClientFormat client={person}/></>:null}
+    {person?<><Button title="← Все подопечные" variant="ghost" disabled={busy||pageBusy} onPress={()=>{setScope('');setSelected('');setPreview(null);setMode('history');}}/><Text variant="h3">{person.name}</Text><ClientFormat client={person}/></>:null}
     <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('Импорт заметки',mode==='import',()=>{Keyboard.dismiss();setMode('import');})}{chip('История',mode==='history',()=>{Keyboard.dismiss();setMode('history');})}</View>
     {result?<Text color="success">{result}</Text>:null}
     {mode==='import'?<>
@@ -96,6 +98,8 @@ export default function TrainingNotes(){
      {!person?<JournalClientList clients={[...clients,...archivedClients]} summaries={summaries} onChoose={id=>{setScope(id);setSelected(id);}}/>:<>
      {!person.archived?<><Button testID="journal-record-workout" title="+ Записать тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id}})}/><Button title="Вставить заметку" variant="secondary" onPress={()=>setMode('import')}/></>:null}
      {loadedScope!==scope?<Text color="secondary">Загрузка истории…</Text>:historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/>{!person.archived?<Button size="sm" variant="ghost" title="Повторить тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id,copyFrom:s.id}})}/>:null}</View>)}
+     {loadedScope===scope&&!historyError&&scopedHistory.length>0?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><Button title="← Новее" size="sm" variant="secondary" disabled={page===0||pageBusy||busy} onPress={()=>void loadPage(page-1)}/><Text variant="caption">Страница {page+1}</Text><Button title="Старее →" size="sm" variant="secondary" disabled={!hasMore||pageBusy||busy} onPress={()=>void loadPage(page+1)}/></View>:null}
+     {historyError&&loadedScope===scope?<Button title="Повторить загрузку" variant="secondary" disabled={pageBusy} onPress={()=>void loadPage(page)}/>:null}
      </>}
     </>}
     {error?<Text color="error">{error}</Text>:null}
