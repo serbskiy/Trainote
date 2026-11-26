@@ -1,4 +1,5 @@
 import * as Notifications from 'expo-notifications';
+import {IosAuthorizationStatus,AndroidImportance} from 'expo-notifications';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {Platform} from 'react-native';
 import {getSchedule} from '@/db/schedule';
@@ -11,8 +12,8 @@ let queue:Promise<unknown>=Promise.resolve();
 function serial<T>(fn:()=>Promise<T>):Promise<T>{const next=queue.then(fn,fn);queue=next.catch(()=>{});return next;}
 let revision=0;
 async function prefs(){return readNotificationPreferences(await AsyncStorage.getItem(NOTIFICATION_PREFERENCES_KEY));}
-function allowed(p:Notifications.NotificationPermissionsStatus){return p.granted||p.ios?.status===Notifications.IosAuthorizationStatus.PROVISIONAL||p.ios?.status===Notifications.IosAuthorizationStatus.EPHEMERAL;}
-async function channel(){if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('trainote',{name:'Trainote',importance:Notifications.AndroidImportance.DEFAULT});}
+function allowed(p:Notifications.NotificationPermissionsStatus){return p.granted||p.ios?.status===IosAuthorizationStatus.PROVISIONAL||p.ios?.status===IosAuthorizationStatus.EPHEMERAL;}
+async function channel(){if(Platform.OS==='android')await Notifications.setNotificationChannelAsync('trainote',{name:'Trainote',importance:AndroidImportance.DEFAULT});}
 export function installNotificationHandler(){
  Notifications.setNotificationHandler({handleNotification:async()=>{
   try{const p=await prefs();return {shouldShowBanner:p.enabled&&p.banner,shouldShowList:p.enabled,shouldPlaySound:p.enabled&&p.sound,shouldSetBadge:false};}
