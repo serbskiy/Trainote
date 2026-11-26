@@ -1,4 +1,5 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
+import {clearCommittedDraft,type DraftKey} from './draftCommit';
 import {getDatabase} from './database';
 import {loadUnit,type LoadUnit} from '@/utils/loadUnits';
 import {generateId} from '@/utils/id';
@@ -12,7 +13,7 @@ async function insertExercises(tx:SQLiteDatabase,id:string,exercises:NoteExercis
   for(const [position,set] of (e.setDetails??[]).entries())await tx.runAsync('INSERT INTO journal_sets(exercise_id,position,load,reps) VALUES(?,?,?,?)',[exerciseId,position,set.load,set.reps]);
  }
 }
-export async function importTrainingNotes(clientId:string,sessions:NoteSession[],newClientName?:string,newFormat?:'online'|'offline'){
+export async function importTrainingNotes(clientId:string,sessions:NoteSession[],newClientName?:string,newFormat?:'online'|'offline',draftKey?:DraftKey){
  const db=await getDatabase(),now=new Date().toISOString();
  let inserted=0,duplicates=0;
  await db.withExclusiveTransactionAsync(async tx=>{
@@ -36,6 +37,7 @@ export async function importTrainingNotes(clientId:string,sessions:NoteSession[]
    await insertExercises(tx,id,s.exercises);
    inserted++;
   }
+  if(inserted&&draftKey)await clearCommittedDraft({run:(sql,params)=>tx.runAsync(sql,params)},draftKey);
  });
  return {inserted,duplicates,clientId};
 }
@@ -67,7 +69,7 @@ export async function getJournal(filter:{clientId?:string;sessionId?:string}={})
 }
 
 // Journal editing is independent from timed schedule events.
-export async function updateJournal(id:string,clientId:string,s:NoteSession){
+export async function updateJournal(id:string,clientId:string,s:NoteSession,draftKey?:DraftKey){
  const db=await getDatabase();
  await db.withExclusiveTransactionAsync(async tx=>{
   const client=await tx.getFirstAsync<{id:string}>('SELECT id FROM clients WHERE id=?',[clientId]);
@@ -80,6 +82,7 @@ export async function updateJournal(id:string,clientId:string,s:NoteSession){
   await tx.runAsync('DELETE FROM journal_sets WHERE exercise_id IN (SELECT id FROM journal_exercises WHERE session_id=?)',[id]);
   await tx.runAsync('DELETE FROM journal_exercises WHERE session_id=?',[id]);
   await insertExercises(tx,id,s.exercises);
+  if(draftKey)await clearCommittedDraft({run:(sql,params)=>tx.runAsync(sql,params)},draftKey);
  });
 }
 export async function deleteJournal(id:string){
