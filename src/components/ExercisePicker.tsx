@@ -8,7 +8,7 @@ import {Alert} from '@/utils/platformAlert';
 import {EXERCISE_GROUPS,searchExercises} from '@/utils/exerciseSearch';
 import {getCustomExercises,saveCustomExercise,deleteCustomExercise} from '@/db/customExercises';
 import type {CatalogExercise} from '@/data/exerciseCatalog';
-export function ExercisePicker({onChoose,onClose,custom=[],onCustomChange}:{onChoose:(exercise:CatalogExercise)=>void;onClose:()=>void;custom?:CatalogExercise[];onCustomChange?:(items:CatalogExercise[])=>void}){
+export function ExercisePicker({onChoose,onClose,custom=[],onCustomChange}:{onChoose?:(exercise:CatalogExercise)=>void;onClose:()=>void;custom?:CatalogExercise[];onCustomChange?:(items:CatalogExercise[])=>void}){
  const {colors}=useTheme(),[query,setQuery]=useState(''),[group,setGroup]=useState('Все'),[limit,setLimit]=useState(20);
  const [onlyCustom,setOnlyCustom]=useState(false),[editing,setEditing]=useState<string|null>(null),[name,setName]=useState(''),[muscle,setMuscle]=useState('Ноги и ягодицы'),[aliases,setAliases]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const customIds=new Set(custom.map(e=>e.id));
@@ -26,7 +26,7 @@ export function ExercisePicker({onChoose,onClose,custom=[],onCustomChange}:{onCh
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{EXERCISE_GROUPS.map(g=>chip(g,g===group,()=>{setGroup(g);setLimit(20);}))}</View>
   <Text color="secondary" variant="caption">Найдено: {rows.length}. Русские названия показываются первыми; часть исходного каталога на английском.</Text>
   {onCustomChange?<Button title="+ Своё упражнение" size="sm" variant="secondary" disabled={busy} onPress={()=>begin()}/>:null}
-  {rows.slice(0,limit).map(e=><View key={e.id} style={{padding:8,borderBottomWidth:1,borderColor:colors.border,gap:4}}><TouchableOpacity accessibilityRole="button" onPress={()=>onChoose(e)} disabled={busy}><Text>{e.name}</Text><Text color="secondary" variant="caption">{e.group}{customIds.has(e.id)?' · Своё':''}</Text></TouchableOpacity>{customIds.has(e.id)&&onCustomChange?<View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}><Button title="Изменить" size="sm" variant="ghost" disabled={busy} onPress={()=>begin(e)}/><Button title="Удалить" size="sm" variant="ghost" disabled={busy} onPress={()=>remove(e)}/></View>:null}</View>)}
+  {rows.slice(0,limit).map(e=><View key={e.id} style={{padding:8,borderBottomWidth:1,borderColor:colors.border,gap:4}}>{onChoose?<TouchableOpacity accessibilityRole="button" onPress={()=>onChoose(e)} disabled={busy}><Text>{e.name}</Text><Text color="secondary" variant="caption">{e.group}{customIds.has(e.id)?' · Своё':''}</Text></TouchableOpacity>:<View><Text>{e.name}</Text><Text color="secondary" variant="caption">{e.group}{customIds.has(e.id)?' · Своё':''}</Text></View>}{customIds.has(e.id)&&onCustomChange?<View style={{flexDirection:'row',gap:6,flexWrap:'wrap'}}><Button title="Изменить" size="sm" variant="ghost" disabled={busy} onPress={()=>begin(e)}/><Button title="Удалить" size="sm" variant="ghost" disabled={busy} onPress={()=>remove(e)}/></View>:null}</View>)}
   {!rows.length&&<Text color="secondary">Не найдено. Можно добавить своё упражнение или вписать название вручную.</Text>}
   {rows.length>limit&&<Button title={'Показать ещё ('+(rows.length-limit)+')'} variant="secondary" size="sm" onPress={()=>setLimit(n=>n+20)}/>}
   </>}
