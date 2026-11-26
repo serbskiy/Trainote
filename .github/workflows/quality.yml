@@ -20,6 +20,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node scripts/verify.cjs --full
+      - name: Production dependency advisory scan
+        run: npm audit --omit=dev --audit-level=high
 
   web-preview:
     runs-on: ubuntu-latest
