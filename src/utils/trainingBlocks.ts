@@ -12,3 +12,10 @@ export function localStamp(d=new Date()){
  const pad=(x:number)=>String(x).padStart(2,'0');
  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
 }
+
+// Existing confirmed debits are never silently removed by an edit.
+export function validateBlockEdit(draft:BlockDraft,existing:{startDate:string;debits:number;firstDebitDate:string|null;lastDebitDate:string|null}){
+ validateBlock(draft);
+ if(draft.initialUsed+existing.debits>draft.total)throw Error('Количество меньше уже использованных занятий');
+ if(existing.debits&&(draft.startDate>existing.firstDebitDate!||draft.endDate&&draft.endDate<existing.lastDebitDate!))throw Error('Новый срок исключает уже списанные занятия');
+}
