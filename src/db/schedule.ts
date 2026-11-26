@@ -3,8 +3,8 @@ import {getDatabase} from './database';
 import {reconcileOnConnection,syncTrainingBlocks} from './blocks';
 import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
 import {generateId} from '@/utils/id';
-import {weeklyDates} from '@/utils/calendarViews';
-import {validateEvent,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
+import {weeklyDates,recurringDates,type RepeatPattern} from '@/utils/calendarViews';
+import {validateEvent,scheduleConflicts,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
 export type ScheduleEvent=EventDraft&{id:string;participants:{id:string;name:string}[]};
 type EventRow={id:string;title:string;kind:EventKind;date:string;time:string;duration:number;notes:string|null;status:EventStatus;count_block:number};
 export async function getSchedule(from:string,to:string):Promise<ScheduleEvent[]>{
@@ -34,24 +34,41 @@ export async function saveSchedule(draft:EventDraft,id?:string){
  remindersChanged();
 }
 
-// Finite weekly series: every occurrence is independent and the insert is atomic.
-export async function saveWeeklySchedule(draft:EventDraft,count:number){
- const dates=weeklyDates(draft.date,count),db=await getDatabase(),now=new Date().toISOString();
+// Finite series: every occurrence is independent; duplicate/overlap checks run inside the transaction.
+export async function inspectScheduleSeries(draft:EventDraft,dates:string[]){
+ if(!dates.length||dates.length>120||new Set(dates).size!==dates.length)throw Error('Некорректная серия');
+ const db=await getDatabase();
+ const existing=await getSchedule(dates.slice().sort()[0],dates.slice().sort().at(-1)!);
+ return scheduleConflicts(dates.map(date=>({...draft,date,status:'scheduled' as const})),existing);
+}
+async function insertScheduleSeries(draft:EventDraft,dates:string[],allowConflicts=false){
+ const db=await getDatabase(),now=new Date().toISOString();
+ const drafts=dates.map(date=>({...draft,date,status:'scheduled' as const}));
+ if(!drafts.length||drafts.length>120||new Set(dates).size!==dates.length)throw Error('Некорректная серия');
+ for(const e of drafts){const error=validateEvent(e);if(error)throw Error(error);}
  await db.withExclusiveTransactionAsync(async tx=>{
-  for(const date of dates){
-   const e={...draft,date},error=validateEvent(e);if(error)throw new Error(error);
+  const ordered=dates.slice().sort(),args=[ordered[0],ordered.at(-1)!];
+  const rows=await tx.getAllAsync<Omit<EventDraft,'clientIds'|'notes'>&{id:string;notes:string|null}>('SELECT id,title,kind,date,time,duration,notes,status FROM schedule_events WHERE date BETWEEN ? AND ?',args);
+  const participants=await tx.getAllAsync<{event_id:string;client_id:string}>('SELECT p.event_id,p.client_id FROM schedule_participants p JOIN schedule_events e ON e.id=p.event_id WHERE e.date BETWEEN ? AND ?',args);
+  const existing=rows.map(e=>({...e,notes:e.notes??'',clientIds:participants.filter(p=>p.event_id===e.id).map(p=>p.client_id)}));
+  const report=scheduleConflicts(drafts,existing);
+  if(report.duplicates)throw Error('Найдено повторяющихся событий: '+report.duplicates+'. Измените даты серии.');
+  if(report.conflicts&&!allowConflicts)throw Error('Найдено пересечений: '+report.conflicts+'. Проверьте расписание и подтвердите повторно.');
+  for(const clientId of draft.clientIds){
+   if(!await tx.getFirstAsync('SELECT id FROM clients WHERE id=? AND archived=0',[clientId]))throw Error('Выберите активного подопечного');
+  }
+  for(const e of drafts){
    const id=generateId();
    await tx.runAsync('INSERT INTO schedule_events(id,title,kind,date,time,duration,notes,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',[id,e.title.trim(),e.kind,e.date,e.time,e.duration,e.notes.trim(),e.status,now,now]);
-   await tx.runAsync('INSERT INTO schedule_block_rules(event_id,counted) VALUES(?,?)',[id,eligibleBlockKind(e.kind)&&(e.countBlock??defaultBlockKind(e.kind))?1:0]);
-   for(const clientId of e.clientIds){
-    const client=await tx.getFirstAsync<{id:string}>('SELECT id FROM clients WHERE id=?',[clientId]);if(!client)throw new Error('Подопечный не найден');
-    await tx.runAsync('INSERT INTO schedule_participants(event_id,client_id) VALUES(?,?)',[id,clientId]);
-   }
+   await tx.runAsync('INSERT OR REPLACE INTO schedule_block_rules(event_id,counted) VALUES(?,?)',[id,eligibleBlockKind(e.kind)&&(e.countBlock??defaultBlockKind(e.kind))?1:0]);
+   for(const clientId of e.clientIds)await tx.runAsync('INSERT INTO schedule_participants(event_id,client_id) VALUES(?,?)',[id,clientId]);
   }
   await reconcileOnConnection(tx);
  });
  remindersChanged();
 }
+export function saveWeeklySchedule(draft:EventDraft,count:number,allowConflicts=false){return insertScheduleSeries(draft,weeklyDates(draft.date,count),allowConflicts);}
+export function saveRecurringSchedule(draft:EventDraft,pattern:RepeatPattern,allowConflicts=false){return insertScheduleSeries(draft,recurringDates(draft.date,pattern),allowConflicts);}
 export async function deleteSchedule(id:string){
  const db=await getDatabase();
  await db.withExclusiveTransactionAsync(async tx=>{
