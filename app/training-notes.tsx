@@ -16,7 +16,7 @@ import {Button} from '@/components/Button';
 import {pickImportFile} from '@/utils/importFiles';
 import {LOAD_LABELS,loadUnit} from '@/utils/loadUnits';
 import {parseTrainingNote,parseExercise,validateNotePreview,type ParsedNote,type NoteExercise,type NoteSession} from '@/utils/trainingNotes';
-import {getJournal,importTrainingNotes,type JournalSession} from '@/db/trainingNotes';
+import {getJournal,getJournalSummaries,importTrainingNotes,type JournalSummary,type JournalSession} from '@/db/trainingNotes';
 function Exercise({exercise:e}:{exercise:NoteExercise}){
  return <View style={{gap:3}}>
   <Text variant="bodySmall">{e.raw}</Text>
@@ -34,15 +34,15 @@ export default function TrainingNotes(){
  const [newClientModal,setNewClientModal]=useState(false);
  const [createNew,setCreateNew]=useState(false),[newName,setNewName]=useState(''),[newFormat,setNewFormat]=useState<'online'|'offline'|''>('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
+ const [summaries,setSummaries]=useState<JournalSummary[]>([]),[loadedScope,setLoadedScope]=useState<string|null>(null);
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
- const refresh=useCallback(async()=>{try{setHistory(await getJournal());setHistoryError('');}catch{setHistoryError('Не удалось загрузить историю');}},[]);
- useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
+ useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{if(scope){const h=await getJournal({clientId:scope});if(active)setHistory(h);}else{const h=await getJournalSummaries();if(active)setSummaries(h);}if(active){setHistoryError('');setLoadedScope(scope);}}catch{if(active){setHistoryError('Не удалось загрузить историю');setLoadedScope(scope);}}};void load();return()=>{active=false;};},[scope]));
  const selectFile=async()=>{if(busy)return;Keyboard.dismiss();setBusy(true);try{const file=await pickImportFile('note');if(!file)return;setSource(file.text);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setError('');setResult('Загружен файл: '+file.name+'. Распознайте заметку перед сохранением.');}catch(e){setError(e instanceof Error?e.message:'Не удалось прочитать файл');}finally{setBusy(false);}};
  const inspect=()=>{if(clientsLoading||clientsError)return;setEditPreview(null);Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');setNewClientModal(!scope&&!clientsLoading&&!!parsed.clientHint&&!matches.length&&!parsed.errors.length);if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
  const save=async()=>{
   if(!preview||preview.errors.length||validateNotePreview(preview.sessions).length||(!selected&&!createNew)||busy)return;
   setBusy(true);setError('');
-  try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined,createNew&&newFormat?newFormat:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(r.clientId);setSelected(r.clientId);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');await refresh();setMode('history');}
+  try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined,createNew&&newFormat?newFormat:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(r.clientId);setSelected(r.clientId);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');setHistory(await getJournal({clientId:r.clientId}));setLoadedScope(r.clientId);setHistoryError('');setMode('history');}
   catch(e){setError(e instanceof Error?e.message:'Ошибка сохранения');}finally{setBusy(false);}
  };
  const changeSession=(index:number,fn:(s:NoteSession)=>NoteSession)=>setPreview(old=>old?{...old,sessions:old.sessions.map((s,i)=>i===index?fn(s):s)}:null);
@@ -53,7 +53,7 @@ export default function TrainingNotes(){
  const matches=preview?matchClientName(preview.clientHint,[...clients,...archivedClients]):[];
  const nameConflict=matchClientName(newName,[...clients,...archivedClients]).length>0;
  const person=[...clients,...archivedClients].find(c=>c.id===scope);
- const scopedHistory=history.filter(s=>s.clientId===scope);
+ const scopedHistory=(loadedScope===scope?history:[]).filter(s=>s.clientId===scope);
  const canSave=!clientsLoading&&!clientsError&&(createNew?!!newName.trim()&&!nameConflict&&!!newFormat:!!client);
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
@@ -93,9 +93,9 @@ export default function TrainingNotes(){
       <Button title="Сохранить в историю" loading={busy} disabled={!canSave||!!preview.errors.length||!!previewIssues.length||editPreview!==null||!preview.sessions.length} onPress={()=>Alert.alert('Импортировать тренировки?',(createNew?'Создать карточку «'+newName.trim()+'» и добавить ': (client?.name??'')+' · ')+preview.sessions.length+' тренировок. Неоднозначные записи сохранятся как текст.',[{text:'Отмена',style:'cancel'},{text:'Импортировать',onPress:()=>void save()}])}/>
      </>}
     </>:<>
-     {!person?<JournalClientList clients={[...clients,...archivedClients]} sessions={history} onChoose={id=>{setScope(id);setSelected(id);}}/>:<>
+     {!person?<JournalClientList clients={[...clients,...archivedClients]} summaries={summaries} onChoose={id=>{setScope(id);setSelected(id);}}/>:<>
      {!person.archived?<><Button testID="journal-record-workout" title="+ Записать тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id}})}/><Button title="Вставить заметку" variant="secondary" onPress={()=>setMode('import')}/></>:null}
-     {historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/>{!person.archived?<Button size="sm" variant="ghost" title="Повторить тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id,copyFrom:s.id}})}/>:null}</View>)}
+     {loadedScope!==scope?<Text color="secondary">Загрузка истории…</Text>:historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/>{!person.archived?<Button size="sm" variant="ghost" title="Повторить тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id,copyFrom:s.id}})}/>:null}</View>)}
      </>}
     </>}
     {error?<Text color="error">{error}</Text>:null}
