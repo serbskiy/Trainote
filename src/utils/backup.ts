@@ -90,6 +90,8 @@ export function parseBackup(raw:string):Backup{
  const draftClients=new Set<Cell>();
  for(const r of tables.journal_drafts){if(!clients.has(r.client_id)||draftClients.has(r.client_id))return invalid('некорректный черновик подопечного');draftClients.add(r.client_id);try{parseJournalDraft(String(r.payload));}catch{return invalid('неверный черновик');}}
  const events=new Map(tables.schedule_events.map(r=>[r.id,r]));
+ const fingerprints=new Set<string>();
+ for(const r of tables.journal_sessions){const key=JSON.stringify([r.client_id,r.fingerprint]);if(fingerprints.has(key))return invalid('повтор отпечатка тренировки');fingerprints.add(key);}
  const sessions=new Set(tables.journal_sessions.map(r=>r.id));
  const sessionOwners=new Map(tables.journal_sessions.map(r=>[r.id,r.client_id]));
  const sessionDraftKeys=new Set<string>();
@@ -138,7 +140,8 @@ export function parseBackup(raw:string):Backup{
   try{validateBlock({name:String(r.name),total:Number(r.total),initialUsed:Number(r.initial_used),startDate:String(r.start_date),endDate:r.end_date===null?'':String(r.end_date)});}catch{return invalid('неверный блок');}
   if(r.closed!==0&&r.closed!==1)return invalid('статус блока');
  }
- for(const r of tables.schedule_block_rules)if(!events.has(r.event_id)||(r.counted!==0&&r.counted!==1))return invalid('правило списания');
+ const rules=new Set<Cell>();
+ for(const r of tables.schedule_block_rules){if(!events.has(r.event_id)||rules.has(r.event_id)||(r.counted!==0&&r.counted!==1))return invalid('правило списания');rules.add(r.event_id);}
  const totals=new Map<Cell,number>(),debits=new Set<string>();
  for(const r of tables.block_debits){
   const b=blocks.get(r.block_id),e=events.get(r.event_id),pair=JSON.stringify([r.event_id,r.client_id]);
