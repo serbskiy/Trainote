@@ -54,6 +54,9 @@ export default function JournalEdit(){
  const inbox=!sessionKey&&!draftClient;
  const [draftReady,setDraftReady]=useState(!draftClient&&!inbox),[draftError,setDraftError]=useState(''),[draftRestored,setDraftRestored]=useState(false);
  const savedDraft=useRef(false);
+ const [persistedDraft,setPersistedDraft]=useState('');
+ const draftSignature=JSON.stringify({clientId,date,title,rows});
+ const leave=()=>router.canGoBack()?router.back():router.replace(clientId?{pathname:'/training-notes',params:{clientId}}:'/home');
  useEffect(()=>{
   if(!draftClient&&!inbox)return;
   let active=true;
@@ -68,8 +71,8 @@ export default function JournalEdit(){
  useEffect(()=>{
   if((!draftClient&&!inbox)||!draftReady||busy||savedDraft.current)return;
   const draft={date,title,rows};
-  void (inbox?writeInboxDraft(clientId,draft):writeJournalDraft(draftClient!,draft)).then(()=>setDraftError(''),()=>setDraftError('Не удалось сохранить черновик. Не закрывайте редактор до сохранения тренировки.'));
- },[draftClient,inbox,draftReady,busy,clientId,date,title,rows]);
+  void (inbox?writeInboxDraft(clientId,draft):writeJournalDraft(draftClient!,draft)).then(()=>{setDraftError('');setPersistedDraft(draftSignature);},()=>setDraftError('Не удалось сохранить черновик. Не закрывайте редактор до сохранения тренировки.'));
+ },[draftClient,inbox,draftReady,busy,clientId,date,title,rows,draftSignature]);
  useEffect(()=>{
   if(!sessionKey||loading||loadFailed||busy||savedDraft.current||!original.current||!clientId)return;
   const draft={date,title,rows};
@@ -106,15 +109,15 @@ export default function JournalEdit(){
     if(id)await updateJournal(id,clientId,s,key);
     else {const result=await importTrainingNotes(clientId,[s],undefined,undefined,key);if(!result.inserted)throw Error('Такая тренировка уже есть в истории');}
    });
-   router.back();
+   leave();
   }catch(e){savedDraft.current=false;const message=e instanceof Error?e.message:'Не удалось сохранить';setError(message);const row=message.match(/^Упражнение (\d+):/);if(row)reveal('row'+(Number(row[1])-1));else if(message.includes('подопечного'))reveal('client');else if(message.includes('дату')||message.includes('название тренировки'))reveal('details');else reveal('error');}finally{setBusy(false);}
  };
  const remove=()=>{if(!id||busy||loading)return;Alert.alert('Удалить тренировку из дневника?','Расписание и блоки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setBusy(true);try{await deleteJournal(id);router.back();}catch(e){setError(e instanceof Error?e.message:'Не удалось удалить');}finally{setBusy(false);}}}]);};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
-  <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>{id?'Редактировать тренировку':'Новая тренировка'}</Text><HelpButton topic="journalEdit"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
+  <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>{id?'Редактировать тренировку':'Новая тренировка'}</Text><HelpButton topic="journalEdit"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={leave}/></View>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
    {!draftReady?<Text color={draftError?'error':'secondary'}>{draftError||'Загрузка черновика…'}</Text>:loading?<Text>Загрузка…</Text>:loadFailed?<Text color="error">Не удалось открыть тренировку. Вернитесь в дневник.</Text>:<>
-    {draftClient||inbox?<View style={{gap:4}}><Text variant="caption" color={draftError?'error':'secondary'}>{draftError||(draftRestored?'Восстановлен черновик.':inbox?'Черновик быстрой записи хранится отдельно от черновиков подопечных.':'Новая тренировка автоматически сохраняется в черновик на этом устройстве.')}</Text><Button title="Очистить черновик" size="sm" variant="ghost" disabled={busy} onPress={discardDraft}/></View>:null}
+    {draftClient||inbox?<View style={{gap:4}}><Text variant="caption" color={draftError?'error':'secondary'}>{draftError||(draftRestored?'Восстановлен черновик.':inbox?'Черновик быстрой записи хранится отдельно от черновиков подопечных.':'Новая тренировка автоматически сохраняется в черновик на этом устройстве.')}</Text>{!draftError&&persistedDraft===draftSignature&&hasDraftContent({date,title,rows})?<Text variant="caption" color="success">Черновик сохранён</Text>:null}<Button title="Очистить черновик" size="sm" variant="ghost" disabled={busy} onPress={discardDraft}/></View>:null}
     {sessionKey?<View style={{gap:4}}><Text variant="caption" color={draftError?'error':'secondary'}>{draftError||(sessionRestored?'Восстановлен черновик изменений.':'Изменения автоматически сохраняются отдельно от исходной тренировки.')}</Text><Button title="Сбросить черновик" size="sm" variant="ghost" disabled={busy} onPress={discardSession}/></View>:null}
     {copyFrom&&!id?<Text color="secondary">Копия предыдущей тренировки. Укажите актуальные нагрузки и повторы перед сохранением. Исходная запись не изменится.</Text>:null}
     <View onLayout={anchor('client')} style={{gap:8}}><Text variant="label">Подопечный</Text>
