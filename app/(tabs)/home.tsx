@@ -71,6 +71,7 @@ export default function HomeScreen() {
         ))}</TourAnchor>
         <View style={styles.actions}>
           <Button size="sm" variant="primary" title="+ Занятие" onPress={() => router.navigate('/(tabs)/calendar')} />
+          <Button size="sm" variant="secondary" title="Записать тренировку" onPress={() => router.push('/journal-edit')} />
           <Button size="sm" variant="secondary" title="Подопечные" onPress={() => router.navigate('/(tabs)/clients')} />
         </View>
         <View style={styles.section}>
