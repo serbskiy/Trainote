@@ -11,6 +11,8 @@ import {Input} from '@/components/Input';
 import {RestTimer} from '@/components/RestTimer';
 import {HelpButton} from '@/components/HelpButton';
 import {searchExercises} from '@/utils/exerciseSearch';
+import {getCustomExercises} from '@/db/customExercises';
+import type {CatalogExercise} from '@/data/exerciseCatalog';
 import {ExercisePicker} from '@/components/ExercisePicker';
 import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
@@ -22,6 +24,8 @@ export default function JournalEdit(){
  const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient,copyFrom}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string;copyFrom?:string}>(),{clients,archivedClients}=useClients();
  const [clientId,setClientId]=useState(initialClient??''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
  const {scroll,anchor,reveal}=useErrorScroll();
+ const [custom,setCustom]=useState<CatalogExercise[]>([]),[catalogError,setCatalogError]=useState('');
+ useEffect(()=>{let active=true;void getCustomExercises().then(v=>{if(active)setCustom(v);},()=>{if(active)setCatalogError('Не удалось загрузить собственные упражнения');});return()=>{active=false;};},[]);
  const [suggest,setSuggest]=useState<number|null>(null);
  const [picker,setPicker]=useState<number|null>(catalog==='1'?0:null);
  const [rows,setRows]=useState<ExerciseInput[]>([exerciseInput()]),[loading,setLoading]=useState(!!id||!!copyFrom),[loadFailed,setLoadFailed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -78,12 +82,13 @@ export default function JournalEdit(){
      <Button title="Сохранить текущие упражнения как шаблон" loading={templateBusy} disabled={busy} onPress={()=>void saveTemplate()}/>
      {templatesError?<Text color="error">{templatesError}</Text>:null}
     </View>:null}
+    {catalogError?<Text color="error">{catalogError}</Text>:null}
     {rows.map((r,i)=><View key={i} onLayout={anchor('row'+i)} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>{error.startsWith('Упражнение '+(i+1)+':')?<Text color="error">{error}</Text>:null}
      <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setSuggest(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
      <Input label="Название упражнения" value={r.name} onChangeText={v=>{change(i,'name',v);setSuggest(i);}} autoCorrect={false}/>
-     {suggest===i&&r.name.trim().length>=2?<View style={{gap:4}}>{searchExercises(r.name).filter(e=>e.name!==r.name).slice(0,6).map(e=><TouchableOpacity key={e.id} accessibilityRole="button" onPress={()=>{change(i,'name',e.name);setSuggest(null);}} style={{padding:10,borderBottomWidth:1,borderColor:colors.border}}><Text>{e.name}</Text></TouchableOpacity>)}<Button title="Оставить своё название" variant="ghost" size="sm" onPress={()=>setSuggest(null)}/></View>:null}
+     {suggest===i&&r.name.trim().length>=2?<View style={{gap:4}}>{searchExercises(r.name,'Все',custom).filter(e=>e.name!==r.name).slice(0,6).map(e=><TouchableOpacity key={e.id} accessibilityRole="button" onPress={()=>{change(i,'name',e.name);setSuggest(null);}} style={{padding:10,borderBottomWidth:1,borderColor:colors.border}}><Text>{e.name}</Text></TouchableOpacity>)}<Button title="Оставить своё название" variant="ghost" size="sm" onPress={()=>setSuggest(null)}/></View>:null}
      <Button title="Выбрать из каталога упражнений" variant="secondary" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
-     {picker===i&&<ExercisePicker onChoose={name=>{change(i,'name',name);setPicker(null);}} onClose={()=>setPicker(null)}/>}
+     {picker===i&&<ExercisePicker custom={custom} onCustomChange={setCustom} onChoose={name=>{change(i,'name',name);setPicker(null);}} onClose={()=>setPicker(null)}/>}
      {r.setDetails!==undefined?<View style={{gap:8}}>
       <Text variant="label">Подходы отдельно</Text>
       {r.setDetails.map((set,j)=><View key={j} style={{flexDirection:'row',gap:8,alignItems:'center'}}>
