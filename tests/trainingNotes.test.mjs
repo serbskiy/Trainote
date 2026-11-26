@@ -29,3 +29,9 @@ test('edited preview validates date, name and exercise content before import',()
  assert.notEqual(a[0].exercises[0].raw,parsed.sessions[0].exercises[0].raw);
  assert.ok(validateNotePreview([]).length);
 });
+
+test('explicit kilograms and pounds are recognized without inferring unknown units',()=>{
+ assert.equal(parseExercise('Жим 60 кг*3*10',true).unit,'kg');
+ assert.equal(parseExercise('Жим 135 lb*3*10',true).unit,'lb');
+ assert.equal(parseExercise('Жим 60*3*10',true).unit,undefined);
+});
