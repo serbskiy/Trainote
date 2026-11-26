@@ -39,6 +39,11 @@ export async function importTrainingNotes(clientId:string,sessions:NoteSession[]
  });
  return {inserted,duplicates,clientId};
 }
+export type JournalSummary={clientId:string;count:number;lastDate:string};
+export async function getJournalSummaries():Promise<JournalSummary[]>{
+ const db=await getDatabase();
+ return db.getAllAsync<JournalSummary>('SELECT client_id AS clientId,COUNT(*) AS count,MAX(date) AS lastDate FROM journal_sessions GROUP BY client_id');
+}
 export async function getJournal(filter:{clientId?:string;sessionId?:string}={}):Promise<JournalSession[]>{
  const db=await getDatabase();
  let result:JournalSession[]=[];
