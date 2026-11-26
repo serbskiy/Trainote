@@ -39,3 +39,19 @@ export function endTime(time:string,duration:number){
  if(!Number.isFinite(total))return '—';
  const n=total%1440;return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')+(total>=1440?' (+1 день)':'');
 }
+
+export const activeEvent=(e:Pick<EventDraft,'status'>)=>e.status!=='cancelled'&&e.status!=='no_show';
+export function scheduleEventKey(e:EventDraft){
+ return JSON.stringify([e.date,e.time,e.duration,e.title.trim().replace(/\s+/g,' ').toLocaleLowerCase('ru-RU'),e.kind,[...e.clientIds].sort()]);
+}
+export function scheduleConflicts(drafts:EventDraft[],existing:EventDraft[]){
+ const seen=new Set(existing.map(scheduleEventKey)),accepted:EventDraft[]=[];
+ let duplicates=0,conflicts=0;
+ for(const draft of drafts){
+  const key=scheduleEventKey(draft);
+  if(seen.has(key)){duplicates++;continue;}
+  if(activeEvent(draft)&&[...existing,...accepted].some(e=>activeEvent(e)&&overlaps(draft,e)))conflicts++;
+  seen.add(key);accepted.push(draft);
+ }
+ return {duplicates,conflicts};
+}
