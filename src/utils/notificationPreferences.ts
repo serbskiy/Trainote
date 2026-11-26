@@ -1,3 +1,4 @@
+export const NOTIFICATION_PREFERENCES_KEY='trainote.notifications.preferences.v1';
 export const DEFAULT_NOTIFICATION_PREFERENCES={
  enabled:true, upcoming:true, tomorrow:true, blocks:true, wellbeing:false,
  banner:true, sound:true, badge:true,
