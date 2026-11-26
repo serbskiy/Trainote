@@ -39,13 +39,15 @@ export async function importTrainingNotes(clientId:string,sessions:NoteSession[]
  });
  return {inserted,duplicates,clientId};
 }
-export async function getJournal():Promise<JournalSession[]>{
+export async function getJournal(filter:{clientId?:string;sessionId?:string}={}):Promise<JournalSession[]>{
  const db=await getDatabase();
  let result:JournalSession[]=[];
  await db.withExclusiveTransactionAsync(async tx=>{
- const sessions=await tx.getAllAsync<{id:string;client_id:string;client_name:string;date:string;title:string}>('SELECT s.id,s.client_id,c.name AS client_name,s.date,s.title FROM journal_sessions s JOIN clients c ON c.id=s.client_id ORDER BY s.date DESC,s.created_at DESC');
- const entries=await tx.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number;load_unit:LoadUnit}>('SELECT id,session_id,raw,name,load,sets,reps,ambiguous,load_unit FROM journal_exercises ORDER BY position');
- const sets=await tx.getAllAsync<NoteSet&{exercise_id:string}>('SELECT exercise_id,load,reps FROM journal_sets ORDER BY position');
+ const where=filter.sessionId?' WHERE s.id=?':filter.clientId?' WHERE s.client_id=?':'';
+ const args=filter.sessionId?[filter.sessionId]:filter.clientId?[filter.clientId]:[];
+ const sessions=await tx.getAllAsync<{id:string;client_id:string;client_name:string;date:string;title:string}>('SELECT s.id,s.client_id,c.name AS client_name,s.date,s.title FROM journal_sessions s JOIN clients c ON c.id=s.client_id'+where+' ORDER BY s.date DESC,s.created_at DESC,s.id',args);
+ const entries=await tx.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number;load_unit:LoadUnit}>('SELECT e.id,e.session_id,e.raw,e.name,e.load,e.sets,e.reps,e.ambiguous,e.load_unit FROM journal_exercises e JOIN journal_sessions s ON s.id=e.session_id'+where+' ORDER BY e.position',args);
+ const sets=await tx.getAllAsync<NoteSet&{exercise_id:string}>('SELECT j.exercise_id,j.load,j.reps FROM journal_sets j JOIN journal_exercises e ON e.id=j.exercise_id JOIN journal_sessions s ON s.id=e.session_id'+where+' ORDER BY j.position',args);
  const byExercise=new Map<string,NoteSet[]>();
  for(const set of sets){const list=byExercise.get(set.exercise_id)??[];list.push({load:set.load,reps:set.reps});byExercise.set(set.exercise_id,list);}
  const bySession=new Map<string,NoteExercise[]>();
