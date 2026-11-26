@@ -28,12 +28,12 @@ export function WorkspaceGate({children}:{children:ReactNode}){
    if(!id){
     if(event==='SIGNED_OUT'||event==='INITIAL_SESSION'){
      initialized=true;clearTimeout(timeout);
-     if(event==='PASSWORD_RECOVERY'&&workspaceLock.current()){blocked=true;setGate({kind:'restart'});return;}
-   if(workspaceLock.current()){blocked=true;setGate({kind:'restart'});}
+     if(workspaceLock.current()){blocked=true;setGate({kind:'restart'});}
      else setGate({kind:'signedOut'});
     }
     return;
    }
+   if(event==='PASSWORD_RECOVERY'&&workspaceLock.current()){blocked=true;setGate({kind:'restart'});return;}
    if(workspaceLock.current()){
     try{workspaceLock.select(id);}catch{blocked=true;setGate({kind:'restart'});}
     return;
