@@ -59,9 +59,16 @@ try{
  // Repeating a workout opens a new draft, rather than editing the original.
  await page.getByText('Повторить тренировку',{exact:true}).click();
  await page.waitForURL(url=>url.pathname.endsWith('/journal-edit')&&url.searchParams.has('copyFrom')&&!url.searchParams.has('id'));
+ await page.getByLabel('Нагрузка 1',{exact:true}).waitFor();
  assert.equal(await page.getByLabel('Нагрузка 1',{exact:true}).inputValue(),'60');
  assert.equal(await page.getByLabel('Нагрузка 2',{exact:true}).inputValue(),'80');
  await page.getByLabel('Нагрузка 2',{exact:true}).fill('90');
+ await page.getByText('Назад',{exact:true}).filter({visible:true}).click();
+ await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
+ // The unfinished repeat survives navigation; its source remains unchanged.
+ await page.getByText('Повторить тренировку',{exact:true}).click();
+ await page.getByText('Восстановлен черновик изменений.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Нагрузка 2',{exact:true}).inputValue(),'90');
  await page.getByText('Назад',{exact:true}).filter({visible:true}).click();
  await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
  // A competing tab must never open the same OPFS storage.
