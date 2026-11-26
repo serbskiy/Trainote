@@ -13,12 +13,13 @@ export function validateTemplateRows(value:unknown):TemplateExercise[]{
   if(r.catalogId!==undefined&&!validCatalogId(r.catalogId))throw Error('Некорректная связь упражнения');
   if(r.unit!==undefined&&!isLoadUnit(r.unit))throw Error('Упражнение '+(i+1)+': проверьте единицы нагрузки');
   const units=r.unit!==undefined?{unit:r.unit as LoadUnit}:{};
+  const identity=validCatalogId(r.catalogId)?{catalogId:r.catalogId}:{};
   if(r.individualReps!==undefined){
    if(r.sets!==''||r.reps!==''||!Array.isArray(r.individualReps)||!r.individualReps.length||r.individualReps.length>100||!r.individualReps.every((n:unknown)=>count(n,10000)))throw Error('Упражнение '+(i+1)+': проверьте повторы подходов');
-   return {name:r.name.trim(),...units,sets:'',reps:'',individualReps:[...r.individualReps]};
+   return {name:r.name.trim(),...identity,...units,sets:'',reps:'',individualReps:[...r.individualReps]};
   }
   if(!count(r.sets,100)||!count(r.reps,10000))throw Error('Упражнение '+(i+1)+': укажите подходы и повторы');
-  return {name:r.name.trim(),...units,sets:r.sets,reps:r.reps};
+  return {name:r.name.trim(),...identity,...units,sets:r.sets,reps:r.reps};
  });
 }
 export function parseTemplate(raw:string){if(raw.length>200000)throw Error('Слишком большой шаблон');return validateTemplateRows(JSON.parse(raw));}
