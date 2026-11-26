@@ -9,20 +9,20 @@ export function calendarRows(raw:string):CalendarImport{
  const events=calendar.getAllSubcomponents('vevent');
  if(events.length>1000)throw Error('Не более 1000 событий за импорт');
  const rows:ImportRow[]=[],warnings:string[]=[];
- const zoneMap=new Map<string,ICAL.Timezone>();
+ const zoneMap=new Map<string,InstanceType<typeof ICAL.Timezone>>();
  for(const tz of calendar.getAllSubcomponents('vtimezone')){
   const id=tz.getFirstPropertyValue('tzid');
   if(typeof id==='string')zoneMap.set(id,new ICAL.Timezone({component:tz,tzid:id}));
  }
- const date=(prop:ICAL.Property|null):Date|null=>{
+ const date=(prop:InstanceType<typeof ICAL.Property>|null):Date|null=>{
   if(!prop)return null;
   const value=prop.getFirstValue();
-  if(!(value instanceof ICAL.Time)||value.isDate)return null;
+  if(!(value instanceof ICAL.Time)||value.isDate||value.year<1900||value.year>2100)return null;
   const tzid=prop.getParameter('tzid');
   if(typeof tzid==='string'){
    const zone=zoneMap.get(tzid);
    if(!zone&&tzid!=='UTC')return null;
-   if(zone){const t=value.clone();t.zone=zone;return t.toJSDate();}
+   if(zone||tzid==='UTC'){const t=value.clone();t.zone=zone??ICAL.Timezone.utcTimezone;return t.toJSDate();}
   }
   return value.toJSDate();
  };
