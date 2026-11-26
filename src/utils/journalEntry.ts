@@ -1,11 +1,12 @@
 import {loadUnit,betterLoad,LOAD_LABELS,type LoadUnit} from './loadUnits.ts';
+import {matchesExercise,validCatalogId} from './exerciseIdentity.ts';
 import {validDate} from './schedule.ts';
 import type {NoteExercise,NoteSession,NoteSet} from './trainingNotes.ts';
 export const MAX_INDIVIDUAL_SETS=100;
 export type SetInput={load:string;reps:string};
-export type ExerciseInput={name:string;load:string;sets:string;reps:string;raw:string;unit?:LoadUnit;setDetails?:SetInput[]};
+export type ExerciseInput={name:string;load:string;sets:string;reps:string;raw:string;catalogId?:string;unit?:LoadUnit;setDetails?:SetInput[]};
 export function exerciseInput(e?:NoteExercise):ExerciseInput{
- return e?{name:e.name,load:e.load===null?'':String(e.load),sets:e.sets===null?'':String(e.sets),reps:e.reps===null?'':String(e.reps),raw:e.raw,unit:loadUnit(e.unit),...(e.setDetails?.length?{setDetails:e.setDetails.map(x=>({load:String(x.load),reps:String(x.reps)}))}:{})}:{name:'',load:'',sets:'',reps:'',raw:''};
+ return e?{name:e.name,load:e.load===null?'':String(e.load),sets:e.sets===null?'':String(e.sets),reps:e.reps===null?'':String(e.reps),raw:e.raw,...(validCatalogId(e.catalogId)?{catalogId:e.catalogId}:{}),unit:loadUnit(e.unit),...(e.setDetails?.length?{setDetails:e.setDetails.map(x=>({load:String(x.load),reps:String(x.reps)}))}:{})}:{name:'',load:'',sets:'',reps:'',raw:''};
 }
 export function expandSets(e:ExerciseInput):SetInput[]{
  const count=e.sets.trim()?Number(e.sets):1;
@@ -18,6 +19,7 @@ export function makeSession(date:string,title:string,rows:ExerciseInput[]):NoteS
  if(!rows.length||rows.length>100)throw Error('Добавьте от 1 до 100 упражнений');
  const exercises=rows.map((e,i):NoteExercise=>{
   const name=e.name.trim(),raw=e.raw.trim(),unit=loadUnit(e.unit),prefix='Упражнение '+(i+1)+': ';
+  const identity=validCatalogId(e.catalogId)?{catalogId:e.catalogId}:{};
   if(!name)throw Error(prefix+'введите название');
   if(e.setDetails!==undefined){
    if(!e.setDetails.length||e.setDetails.length>MAX_INDIVIDUAL_SETS)throw Error(prefix+'добавьте от 1 до '+MAX_INDIVIDUAL_SETS+' подходов');
@@ -26,16 +28,16 @@ export function makeSession(date:string,title:string,rows:ExerciseInput[]):NoteS
     if(!weight||!repetitions||!Number.isFinite(load)||load<0||!Number.isSafeInteger(reps)||reps<1)throw Error(prefix+'проверьте нагрузку и повторы в подходе '+(j+1));
     return {load,reps};
    });
-   return {name,raw:raw||name,load:null,sets:setDetails.length,reps:null,ambiguous:false,unit,setDetails};
+   return {name,...identity,raw:raw||name,load:null,sets:setDetails.length,reps:null,ambiguous:false,unit,setDetails};
   }
   const fields=[unit==='bodyweight'?'0':e.load,e.sets,e.reps].map(x=>x.trim());
   if(fields.every(x=>!x)){
    if(!raw)throw Error(prefix+'укажите нагрузку, подходы и повторы либо исходную запись');
-   return {name,raw,load:null,sets:null,reps:null,ambiguous:true,unit};
+   return {name,...identity,raw,load:null,sets:null,reps:null,ambiguous:true,unit};
   }
   const load=Number(fields[0].replace(',','.')),sets=Number(fields[1]),reps=Number(fields[2]);
   if(fields.some(x=>!x)||!Number.isFinite(load)||load<0||!Number.isSafeInteger(sets)||sets<1||!Number.isSafeInteger(reps)||reps<1)throw Error(prefix+'проверьте нагрузку, подходы и повторы');
-  return {name,raw:raw||name+' '+load+(unit==='kg'?' кг':unit==='lb'?' lb':unit==='unspecified'?'':' ('+LOAD_LABELS[unit]+')')+' × '+sets+' × '+reps,load,sets,reps,ambiguous:false,unit};
+  return {name,...identity,raw:raw||name+' '+load+(unit==='kg'?' кг':unit==='lb'?' lb':unit==='unspecified'?'':' ('+LOAD_LABELS[unit]+')')+' × '+sets+' × '+reps,load,sets,reps,ambiguous:false,unit};
  });
  return {date,title:title.trim(),exercises};
 }
@@ -49,11 +51,10 @@ export function bestRecordedSet(e:NoteExercise):Omit<ProgressPoint,'date'>|null{
  }
  return e.load===null||e.sets===null||e.reps===null?null:{load:e.load,sets:e.sets,reps:e.reps};
 }
-export function exerciseSeries(sessions:NoteSession[],name:string,unit:LoadUnit='unspecified'):ProgressPoint[]{
- const key=name.trim().toLocaleLowerCase('ru-RU');
+export function exerciseSeries(sessions:NoteSession[],name:string|{key:string},unit:LoadUnit='unspecified'):ProgressPoint[]{
  const map=new Map<string,ProgressPoint>();
  for(const s of sessions)for(const e of s.exercises){
-  if(e.name.trim().toLocaleLowerCase('ru-RU')!==key||loadUnit(e.unit)!==unit)continue;
+  if(!matchesExercise(e,name)||loadUnit(e.unit)!==unit)continue;
   const best=bestRecordedSet(e);
   if(!best)continue;
   const prior=map.get(s.date);
@@ -69,11 +70,10 @@ export function copySessionDraft(session:NoteSession){
  return {title:session.title,rows:session.exercises.map(e=>({...exerciseInput(e),raw:e.ambiguous?e.raw:''}))};
 }
 export type DailyVolume={date:string;sets:number;reps:number;volume:number};
-export function exerciseVolumeSeries(sessions:NoteSession[],name:string,unit:LoadUnit='unspecified'):DailyVolume[]{
- const key=name.trim().toLocaleLowerCase('ru-RU');
+export function exerciseVolumeSeries(sessions:NoteSession[],name:string|{key:string},unit:LoadUnit='unspecified'):DailyVolume[]{
  const map=new Map<string,DailyVolume>();
  for(const s of sessions)for(const e of s.exercises){
-  if(e.ambiguous||e.name.trim().toLocaleLowerCase('ru-RU')!==key||loadUnit(e.unit)!==unit)continue;
+  if(e.ambiguous||!matchesExercise(e,name)||loadUnit(e.unit)!==unit)continue;
   const value=e.setDetails?.length?e.setDetails.reduce((sum,x)=>({sets:sum.sets+1,reps:sum.reps+x.reps,volume:sum.volume+x.load*x.reps}),{sets:0,reps:0,volume:0}):e.load!==null&&e.sets!==null&&e.reps!==null?{sets:e.sets,reps:e.sets*e.reps,volume:e.load*e.sets*e.reps}:null;
   if(!value||!Number.isFinite(value.volume)||!Number.isSafeInteger(value.reps)||!Number.isSafeInteger(value.sets))continue;
   const prior=map.get(s.date)??{date:s.date,sets:0,reps:0,volume:0};
