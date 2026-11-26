@@ -45,9 +45,9 @@ test('version 2 preserves individual sets, accepts v1 and rejects broken set seq
   assert.deepEqual((await snapshot(c)).tables,b.tables);
   db.exec("DELETE FROM journal_exercises WHERE id='e'");
   assert.equal(db.prepare('SELECT count(*) AS n FROM journal_sets').get().n,0);
-  const legacy=await snapshot(c);legacy.version=1;delete legacy.tables.journal_sets;delete legacy.tables.workout_templates;delete legacy.tables.custom_exercises;for(const e of legacy.tables.journal_exercises)delete e.load_unit;
+  const legacy=await snapshot(c);legacy.version=1;delete legacy.tables.journal_sets;delete legacy.tables.workout_templates;delete legacy.tables.custom_exercises;delete legacy.tables.journal_drafts;for(const e of legacy.tables.journal_exercises)delete e.load_unit;
   assert.deepEqual(parseBackup(JSON.stringify(legacy)).tables.journal_sets,[]);
-  const v2=await snapshot(c);v2.version=2;delete v2.tables.workout_templates;delete v2.tables.custom_exercises;for(const e of v2.tables.journal_exercises)delete e.load_unit;assert.deepEqual(parseBackup(JSON.stringify(v2)).tables.workout_templates,[]);
+  const v2=await snapshot(c);v2.version=2;delete v2.tables.workout_templates;delete v2.tables.custom_exercises;delete v2.tables.journal_drafts;for(const e of v2.tables.journal_exercises)delete e.load_unit;assert.deepEqual(parseBackup(JSON.stringify(v2)).tables.workout_templates,[]);
  }finally{db.close();}
 });
 
@@ -78,7 +78,7 @@ test('backup v5 includes custom exercise catalogue and accepts v3 without it',as
   assert.equal(b.version,5);assert.equal(b.tables.custom_exercises.length,1);
   db.exec('BEGIN');await replaceFromBackup(c,b);db.exec('COMMIT');
   assert.deepEqual((await snapshot(c)).tables,b.tables);
-  const v3=structuredClone(b);v3.version=3;delete v3.tables.custom_exercises;for(const e of v3.tables.journal_exercises)delete e.load_unit;
+  const v3=structuredClone(b);v3.version=3;delete v3.tables.custom_exercises;delete v3.tables.journal_drafts;for(const e of v3.tables.journal_exercises)delete e.load_unit;
   assert.deepEqual(parseBackup(JSON.stringify(v3)).tables.custom_exercises,[]);
   const invalid=structuredClone(b);invalid.tables.custom_exercises[0].aliases='[42]';assert.throws(()=>parseBackup(JSON.stringify(invalid)));
  }finally{db.close();}
@@ -92,5 +92,22 @@ test('backup rejects duplicate primary keys and invalid load units before restor
   const b=await snapshot(c);
   b.tables.custom_exercises.push({id:'custom-a',name:'Спецтяга',muscle_group:'Спина',aliases:'[]'},{id:'custom-a',name:'Спецжим',muscle_group:'Грудь',aliases:'[]'});
   assert.throws(()=>parseBackup(JSON.stringify(b)));
+ }finally{db.close();}
+});
+
+test('backup v5 preserves drafts and units; v4 restores unspecified units',async()=>{
+ const db=new DatabaseSync(':memory:');
+ const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+ try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'); INSERT INTO journal_sessions VALUES('s','a','2026-11-25','Тест','fp','x'); INSERT INTO journal_exercises(id,session_id,position,raw,name,load,sets,reps,ambiguous,load_unit) VALUES('e','s',0,'Жим','Жим',135,3,10,0,'lb');");
+  const payload=JSON.stringify({date:'2026-11-26',title:'Тренировка',rows:[{name:'Тяга',raw:'',load:'',sets:'3',reps:'',unit:'kg'}]});
+  db.prepare('INSERT INTO journal_drafts VALUES(?,?,?)').run('a',payload,'2026-11-26T10:00:00Z');
+  const b=parseBackup(JSON.stringify(await snapshot(c)));assert.equal(b.tables.journal_exercises[0].load_unit,'lb');assert.equal(b.tables.journal_drafts[0].payload,payload);
+  db.exec('BEGIN');await replaceFromBackup(c,b);db.exec('COMMIT');assert.deepEqual((await snapshot(c)).tables,b.tables);
+  const v4=structuredClone(b);v4.version=4;delete v4.tables.journal_drafts;delete v4.tables.journal_exercises[0].load_unit;
+  const legacy=parseBackup(JSON.stringify(v4));assert.equal(legacy.tables.journal_exercises[0].load_unit,'unspecified');assert.deepEqual(legacy.tables.journal_drafts,[]);
+  const invalid=structuredClone(b);invalid.tables.journal_exercises[0].load_unit='unknown';assert.throws(()=>parseBackup(JSON.stringify(invalid)));
+  const invalidDraft=structuredClone(b);invalidDraft.tables.journal_drafts[0].client_id='other';assert.throws(()=>parseBackup(JSON.stringify(invalidDraft)));
  }finally{db.close();}
 });
