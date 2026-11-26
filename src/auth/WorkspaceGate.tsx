@@ -3,6 +3,7 @@ import {AppState,Platform,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import type {Session} from '@supabase/supabase-js';
 import {supabase} from './client';
+import {clearLocalReminders} from '@/utils/localReminders';
 import {workspaceLock} from '@/db/workspace';
 import {useTheme} from '@/hooks/useTheme';
 import {Text} from '@/components/Text';
@@ -44,6 +45,7 @@ export function WorkspaceGate({children}:{children:ReactNode}){
   const app=Platform.OS==='web'?null:AppState.addEventListener('change',state=>{if(state==='active')client.auth.startAutoRefresh();else client.auth.stopAutoRefresh();});
   return()=>{clearTimeout(timeout);subscription.unsubscribe();app?.remove();};
  },[]);
+ useEffect(()=>{if(gate.kind==='signedOut'||gate.kind==='restart'||gate.kind==='error')void clearLocalReminders().catch(()=>{});},[gate.kind]);
  function open(session:Session){
   if(ownerRef.current!==session.user.id){setGate({kind:'error'});return;}
   try{workspaceLock.select(session.user.id);setGate({kind:'active',owner:session.user.id});}catch{setGate({kind:'restart'});}
