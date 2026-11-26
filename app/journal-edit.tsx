@@ -34,7 +34,7 @@ export default function JournalEdit(){
  useEffect(()=>{
   if(!id&&!copyFrom)return;
   let active=true;
-  void getJournal().then(all=>{
+  void getJournal({sessionId:id??copyFrom}).then(all=>{
    if(!active)return;const s=all.find(x=>x.id===(id??copyFrom));if(!s)throw Error('Тренировка не найдена');
    if(copyFrom&&!id){if(!initialClient||s.clientId!==initialClient)throw Error('Нельзя копировать тренировку другого подопечного');const draft=copySessionDraft(s);setTitle(draft.title);setRows(draft.rows);}
    else{setClientId(s.clientId);setDate(s.date);setTitle(s.title);setRows(s.exercises.map(exerciseInput));}
