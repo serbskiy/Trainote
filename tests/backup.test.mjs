@@ -185,3 +185,18 @@ test('catalogue localization must not invalidate a previously valid custom exerc
   const invalid=structuredClone(b);invalid.tables.custom_exercises.push({...b.tables.custom_exercises[0],id:'custom-duplicate'});assert.throws(()=>parseBackup(JSON.stringify(invalid)));
  }finally{db.close();}
 });
+
+test('restore rejects composite uniqueness conflicts in preflight before writing',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'); INSERT INTO schedule_events VALUES('e','Тренировка','personal','2026-11-25','10:00',60,NULL,'scheduled','x','x'); INSERT INTO schedule_participants VALUES('e','a'); INSERT INTO schedule_block_rules VALUES('e',1); INSERT INTO journal_sessions VALUES('j','a','2026-11-25','Тест','fp','x');");
+  const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+  const b=await snapshot(c),duplicateSession=structuredClone(b),duplicateRule=structuredClone(b);
+  duplicateSession.tables.journal_sessions.push({...b.tables.journal_sessions[0],id:'j2'});
+  duplicateRule.tables.schedule_block_rules.push({...b.tables.schedule_block_rules[0],counted:0});
+  assert.throws(()=>parseBackup(JSON.stringify(duplicateSession)),/отпечатка/);
+  assert.throws(()=>parseBackup(JSON.stringify(duplicateRule)),/правило списания/);
+  assert.deepEqual((await snapshot(c)).tables,b.tables);
+ }finally{db.close();}
+});
