@@ -72,7 +72,7 @@ export function parseBackup(raw:string):Backup{
  const custom:CatalogExercise[]=[];
  for(const row of tables.custom_exercises){try{
   const aliases=parseCustomAliases(String(row.aliases));
-  const e=validateCustomExercise(String(row.name),String(row.muscle_group),aliases.join(','),custom);
+  const e=validateCustomExercise(String(row.name),String(row.muscle_group),aliases.join(','),custom,true);
   if(!String(row.id).startsWith('custom-')||custom.some(x=>x.id===row.id))return invalid('идентификатор своего упражнения');
   custom.push({id:String(row.id),...e});
  }catch{return invalid('неверное собственное упражнение');}}
