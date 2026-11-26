@@ -1,3 +1,4 @@
+import {remindersChanged} from '@/utils/reminderChanges';
 import type {SQLiteDatabase} from 'expo-sqlite';
 import {getDatabase} from './database';
 import {snapshot,replaceFromBackup,type BackupConnection} from './backupEngine';
@@ -14,4 +15,5 @@ export async function exportBackup(){
 export async function restoreBackup(backup:Backup){
  const db=await getDatabase();
  await db.withExclusiveTransactionAsync(async tx=>{await replaceFromBackup(adapter(tx),backup);});
+ remindersChanged();
 }
