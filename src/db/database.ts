@@ -192,6 +192,7 @@ export const deleteClient = async (id: string): Promise<boolean> => {
   await database.withExclusiveTransactionAsync(async tx => {
     const client = await tx.getFirstAsync<{id: string}>('SELECT id FROM clients WHERE id = ?', [id]);
     if (!client) return;
+    await tx.runAsync('DELETE FROM journal_drafts WHERE client_id=?',[id]);
     // Explicitly remove invalid single-client events and preserve shared events.
     for (const sql of CLIENT_DELETE_SQL) {
       const result = await tx.runAsync(sql, sql.includes('<> ?') ? [id, id] : [id]);
