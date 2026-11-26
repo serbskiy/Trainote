@@ -52,6 +52,7 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
         await connection.withExclusiveTransactionAsync(async tx => {
           await tx.execAsync(SCHEDULE_MIGRATION);
           const journalColumns=await tx.getAllAsync<{name:string}>('PRAGMA table_info(journal_exercises)');
+          if(!journalColumns.some(c=>c.name==='catalog_id'))await tx.execAsync('ALTER TABLE journal_exercises ADD COLUMN catalog_id TEXT');
           if(!journalColumns.some(c=>c.name==='load_unit'))await tx.execAsync("ALTER TABLE journal_exercises ADD COLUMN load_unit TEXT NOT NULL DEFAULT 'unspecified' CHECK(load_unit IN ('unspecified','kg','lb','bodyweight','assistance_kg','assistance_lb','machine'))");
         });
         db = connection;
