@@ -1,3 +1,4 @@
+import {remindersChanged} from '@/utils/reminderChanges';
 import {getDatabase} from './database';
 import {reconcileOnConnection,syncTrainingBlocks} from './blocks';
 import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
@@ -30,6 +31,7 @@ export async function saveSchedule(draft:EventDraft,id?:string){
   }
   await reconcileOnConnection(tx);
  });
+ remindersChanged();
 }
 
 // Finite weekly series: every occurrence is independent and the insert is atomic.
@@ -48,6 +50,7 @@ export async function saveWeeklySchedule(draft:EventDraft,count:number){
   }
   await reconcileOnConnection(tx);
  });
+ remindersChanged();
 }
 export async function deleteSchedule(id:string){
  const db=await getDatabase();
@@ -57,4 +60,5 @@ export async function deleteSchedule(id:string){
   if(!result.changes)throw new Error('Событие не найдено');
   await reconcileOnConnection(tx);
  });
+ remindersChanged();
 }
