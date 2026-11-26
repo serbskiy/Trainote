@@ -14,11 +14,13 @@ import {matchClientName} from '@/utils/clientMatch';
 import {HelpButton} from '@/components/HelpButton';
 import {Button} from '@/components/Button';
 import {pickImportFile} from '@/utils/importFiles';
+import {LOAD_LABELS,loadUnit} from '@/utils/loadUnits';
 import {parseTrainingNote,parseExercise,validateNotePreview,type ParsedNote,type NoteExercise,type NoteSession} from '@/utils/trainingNotes';
 import {getJournal,importTrainingNotes,type JournalSession} from '@/db/trainingNotes';
 function Exercise({exercise:e}:{exercise:NoteExercise}){
  return <View style={{gap:3}}>
   <Text variant="bodySmall">{e.raw}</Text>
+  {!e.ambiguous?<Text variant="caption" color="secondary">Единицы: {LOAD_LABELS[loadUnit(e.unit)]}</Text>:null}
   {e.setDetails?.length?<View style={{gap:4}}>{e.setDetails.map((set,i)=><Text key={i} variant="caption" color="secondary">Подход {i+1}: {set.load} × {set.reps}</Text>)}</View>:e.ambiguous?<Text variant="caption" color="warning">Исходная запись сохранится без числовой интерпретации</Text>:<Text variant="caption" color="secondary">Нагрузка: {e.load} · Подходы: {e.sets} · Повторы: {e.reps}</Text>}
  </View>;
 }
@@ -65,7 +67,7 @@ export default function TrainingNotes(){
      <Button title="Выбрать TXT / MD" variant="secondary" disabled={busy} onPress={()=>void selectFile()}/>
      <Button title="+ Заголовок сегодняшней тренировки" variant="secondary" disabled={busy} onPress={()=>{const [y,m,d]=localDateKey(new Date()).split('-');setSource(v=>'Тренировка '+d+'.'+m+'.'+y+':\n'+v);setPreview(null);}}/>
      <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
-     <TouchableOpacity disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} onPress={()=>{setConfirmed(v=>!v);setPreview(null);}} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{confirmed?'☑':'☐'} Три числа означают нагрузку × подходы × повторения</Text><Text variant="caption" color="secondary">По умолчанию распознаём три числа в этом порядке. Снимите отметку, если порядок другой. Два числа и текстовые нагрузки остаются исходным текстом. Единицы и противовес не определяются автоматически.</Text></TouchableOpacity>
+     <TouchableOpacity disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} onPress={()=>{setConfirmed(v=>!v);setPreview(null);}} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{confirmed?'☑':'☐'} Три числа означают нагрузку × подходы × повторения</Text><Text variant="caption" color="secondary">По умолчанию распознаём три числа в этом порядке. Снимите отметку, если порядок другой. Два числа и текстовые нагрузки остаются исходным текстом. Кг и фунты распознаются при явной записи. Противовес и другие единицы укажите в редакторе тренировки.</Text></TouchableOpacity>
      {clientsError?<Text color="error">Не удалось загрузить список подопечных. Вернитесь к списку и повторите загрузку.</Text>:null}
      <Button testID="inspect-training-note" title="Распознать заметку" disabled={busy||clientsLoading||!!clientsError} onPress={inspect}/>
      {preview&&<>
