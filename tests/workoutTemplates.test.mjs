@@ -26,3 +26,11 @@ test('template preserves explicit exercise identity without personal loads',()=>
  assert.equal(rowsFromTemplate(parseTemplate(JSON.stringify(t)))[0].catalogId,'custom-a');
  assert.equal(rowsFromTemplate(t)[0].load,'');
 });
+
+test('individual-set templates preserve identity and reject invalid IDs',()=>{
+ const t=templateFromRows([{name:'Тяга',catalogId:'custom-b',load:'',sets:'',reps:'',raw:'',setDetails:[{load:'100',reps:'8'},{load:'110',reps:'6'}]}]);
+ const draft=rowsFromTemplate(parseTemplate(JSON.stringify(t)));
+ assert.equal(draft[0].catalogId,'custom-b');
+ assert.deepEqual(draft[0].setDetails,[{load:'',reps:'8'},{load:'',reps:'6'}]);
+ assert.throws(()=>parseTemplate(JSON.stringify([{name:'Тяга',catalogId:'',sets:'3',reps:'8'}])));
+});
