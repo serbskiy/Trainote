@@ -1,6 +1,6 @@
 import {FormScroll} from '@/components/FormScroll';
 import React,{useState,useCallback} from 'react';
-import {View,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform} from 'react-native';
+import {View,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform,Modal} from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter,useFocusEffect,useLocalSearchParams} from 'expo-router';
@@ -22,17 +22,18 @@ function Exercise({exercise:e}:{exercise:NoteExercise}){
  </View>;
 }
 export default function TrainingNotes(){
- const {colors,spacing}=useTheme(),router=useRouter(),{clients,archivedClients,refresh:refreshClients,loading:clientsLoading}=useClients();
+ const {colors,spacing}=useTheme(),router=useRouter(),{clients,archivedClients,refresh:refreshClients,loading:clientsLoading,error:clientsError}=useClients();
  const params=useLocalSearchParams<{mode?:string;clientId?:string}>();
  const [mode,setMode]=useState<'import'|'history'>(params.mode==='import'?'import':'history'),[source,setSource]=useState(''),[selected,setSelected]=useState(params.clientId??'');
  const [scope,setScope]=useState(params.clientId??'');
  const [confirmed,setConfirmed]=useState(true),[preview,setPreview]=useState<ParsedNote|null>(null);
+ const [newClientModal,setNewClientModal]=useState(false);
  const [createNew,setCreateNew]=useState(false),[newName,setNewName]=useState(''),[newFormat,setNewFormat]=useState<'online'|'offline'|''>('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
  const refresh=useCallback(async()=>{try{setHistory(await getJournal());setHistoryError('');}catch{setHistoryError('Не удалось загрузить историю');}},[]);
  useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
- const inspect=()=>{Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
+ const inspect=()=>{if(clientsLoading||clientsError)return;Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');setNewClientModal(!scope&&!clientsLoading&&!!parsed.clientHint&&!matches.length&&!parsed.errors.length);if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
  const save=async()=>{
   if(!preview||preview.errors.length||(!selected&&!createNew)||busy)return;
   setBusy(true);setError('');
@@ -46,7 +47,7 @@ export default function TrainingNotes(){
  const nameConflict=matchClientName(newName,[...clients,...archivedClients]).length>0;
  const person=[...clients,...archivedClients].find(c=>c.id===scope);
  const scopedHistory=history.filter(s=>s.clientId===scope);
- const canSave=!clientsLoading&&(createNew?!!newName.trim()&&!nameConflict&&!!newFormat:!!client);
+ const canSave=!clientsLoading&&!clientsError&&(createNew?!!newName.trim()&&!nameConflict&&!!newFormat:!!client);
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
    <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><HelpButton topic="notes"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
@@ -57,9 +58,10 @@ export default function TrainingNotes(){
     {mode==='import'?<>
      <Text color="secondary">Вставьте историю одного подопечного. Заголовки тренировок должны содержать даты. Остальные строки сохраняются как исходные записи.</Text>
      <Button title="+ Заголовок сегодняшней тренировки" variant="secondary" disabled={busy} onPress={()=>{const [y,m,d]=localDateKey(new Date()).split('-');setSource(v=>'Тренировка '+d+'.'+m+'.'+y+':\n'+v);setPreview(null);}}/>
-     <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setSelected(scope);setCreateNew(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
+     <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
      <TouchableOpacity disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} onPress={()=>{setConfirmed(v=>!v);setPreview(null);}} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{confirmed?'☑':'☐'} Три числа означают нагрузку × подходы × повторения</Text><Text variant="caption" color="secondary">По умолчанию распознаём три числа в этом порядке. Снимите отметку, если порядок другой. Два числа и текстовые нагрузки остаются исходным текстом. Единицы и противовес не определяются автоматически.</Text></TouchableOpacity>
-     <Button title="Распознать заметку" disabled={busy} onPress={inspect}/>
+     {clientsError?<Text color="error">Не удалось загрузить список подопечных. Вернитесь к списку и повторите загрузку.</Text>:null}
+     <Button testID="inspect-training-note" title="Распознать заметку" disabled={busy||clientsLoading||!!clientsError} onPress={inspect}/>
      {preview&&<>
       <Text variant="h4">Результат распознавания</Text>
       {preview.clientHint?<Text color="secondary">Имя в заметке: {preview.clientHint}</Text>:null}
@@ -67,8 +69,8 @@ export default function TrainingNotes(){
       {clientsLoading?<Text color="secondary">Загрузка…</Text>:<>
        {preview.clientHint&&!matches.length?<Text color="accent">Найдено новое имя: {preview.clientHint}. Это новый подопечный?</Text>:matches.length>1?<Text color="warning">Есть несколько совпадений. Выберите нужную карточку.</Text>:matches.some(c=>c.archived)?<Text color="warning">Найдена архивная карточка. При необходимости восстановите её в разделе «Подопечные».</Text>:null}
        {!person?<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{clients.map(c=>chip(c.name,selected===c.id,()=>choose(c.id),c.id))}</View>
-       <Button title={createNew?'Отменить создание':'Добавить нового подопечного'} size="sm" variant="secondary" disabled={busy} onPress={()=>{setCreateNew(v=>!v);setSelected('');}}/>
-       {createNew&&<><Input label="Имя нового подопечного" value={newName} onChangeText={setNewName} disabled={busy}/><Text variant="label">Формат занятий</Text><View style={{flexDirection:'row',gap:8}}>{chip('Онлайн',newFormat==='online',()=>setNewFormat('online'))}{chip('Офлайн',newFormat==='offline',()=>setNewFormat('offline'))}</View>{nameConflict&&<Text color="warning">Такое имя уже есть. Выберите существующую карточку или уточните имя.</Text>}</>}
+       <Button title={createNew?'Отменить создание':'Добавить нового подопечного'} size="sm" variant="secondary" disabled={busy} onPress={()=>{if(createNew){setCreateNew(false);return;}Keyboard.dismiss();setNewClientModal(true);}}/>
+       {createNew&&<Text color="success">Будет создан подопечный: {newName} · {newFormat==='online'?'Онлайн':'Офлайн'}</Text>}
       </>:null}
       </>}
       {preview.errors.map((e,i)=><Text key={i} color="error">{e}</Text>)}
@@ -78,11 +80,25 @@ export default function TrainingNotes(){
     </>:<>
      {!person?<JournalClientList clients={[...clients,...archivedClients]} sessions={history} onChoose={id=>{setScope(id);setSelected(id);}}/>:<>
      {!person.archived?<><Button testID="journal-record-workout" title="+ Записать тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id}})}/><Button title="Вставить заметку" variant="secondary" onPress={()=>setMode('import')}/></>:null}
-     {historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/></View>)}
+     {historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/>{!person.archived?<Button size="sm" variant="ghost" title="Повторить тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id,copyFrom:s.id}})}/>:null}</View>)}
      </>}
     </>}
     {error?<Text color="error">{error}</Text>:null}
    </FormScroll>
   </KeyboardAvoidingView>
+  <Modal visible={newClientModal} transparent animationType="fade" onRequestClose={()=>setNewClientModal(false)}>
+   <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={{flex:1,justifyContent:'center',padding:20,backgroundColor:'rgba(0,0,0,0.55)'}}>
+    <View accessibilityViewIsModal style={{width:'100%',maxWidth:480,alignSelf:'center',backgroundColor:colors.surface,borderRadius:20,padding:20,gap:12}}>
+     <Text variant="h3">Новый подопечный</Text>
+     <Text color="secondary">Создать карточку для импортируемых тренировок? Данные сохранятся только после подтверждения импорта.</Text>
+     <Input label="Имя нового подопечного" value={newName} onChangeText={setNewName}/>
+     <Text variant="label">Формат занятий</Text>
+     <View style={{flexDirection:'row',gap:8}}>{chip('Онлайн',newFormat==='online',()=>setNewFormat('online'))}{chip('Офлайн',newFormat==='offline',()=>setNewFormat('offline'))}</View>
+     {nameConflict?<Text color="warning">Такое имя уже есть. Выберите существующую карточку или уточните имя.</Text>:null}
+     <Button title="Подтвердить создание" disabled={!newName.trim()||nameConflict||!newFormat} onPress={()=>{Keyboard.dismiss();setCreateNew(true);setSelected('');setNewClientModal(false);}}/>
+     <Button title="Выбрать существующего" variant="secondary" onPress={()=>{Keyboard.dismiss();setCreateNew(false);setNewClientModal(false);}}/>
+    </View>
+   </KeyboardAvoidingView>
+  </Modal>
  </SafeAreaView>;
 }

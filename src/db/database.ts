@@ -6,6 +6,7 @@
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { webConnection } from './webConnection';
+import { acquireBrowserDatabaseLease } from './browserDatabaseLease';
 import { workspaceLock } from './workspace';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
 import { normalizePhone, normalizeTelegram } from '@/utils/contacts';
@@ -18,17 +19,24 @@ export type { Client, Workout, Subscription, Notification };
 
 let db: SQLite.SQLiteDatabase | null = null;
 let opening: Promise<SQLite.SQLiteDatabase> | null = null;
+let releaseBrowserLease: (()=>void)|null=null;
 
 export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) return db;
   if (!opening) {
+    let stage='workspace lease';
     opening = (async () => {
+      if(Platform.OS==='web')releaseBrowserLease=await acquireBrowserDatabaseLease();
+      stage='sqlite open';
       const raw = await SQLite.openDatabaseAsync(workspaceLock.required());
       const connection = Platform.OS === 'web' ? webConnection(raw) : raw;
       try {
+        stage='foreign keys';
         await connection.execAsync('PRAGMA foreign_keys = ON;');
+        stage='schema';
         await connection.execAsync(SCHEMA);
         // Additive migration for databases created before Telegram support.
+        stage='client migration';
         const columns = await connection.getAllAsync<{ name: string }>('PRAGMA table_info(clients)');
         if (!columns.some(column => column.name === 'telegram')) {
           await connection.execAsync('ALTER TABLE clients ADD COLUMN telegram TEXT');
@@ -39,16 +47,23 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
         if (!columns.some(column => column.name === 'training_format')) {
           await connection.execAsync("ALTER TABLE clients ADD COLUMN training_format TEXT NOT NULL DEFAULT 'unspecified' CHECK(training_format IN ('unspecified','online','offline'))");
         }
+        stage='schedule migration';
         await connection.withExclusiveTransactionAsync(async tx => {
           await tx.execAsync(SCHEDULE_MIGRATION);
         });
         db = connection;
         return connection;
       } catch (e) {
-        await connection.closeAsync();
+        try{await connection.closeAsync();}catch{/* Preserve the original failure. */}
         throw e;
       }
-    })().finally(() => { opening = null; });
+    })().catch(error=>{
+      releaseBrowserLease?.();releaseBrowserLease=null;
+      const message=error instanceof Error?error.message:String(error);
+      if(Platform.OS==='web')console.warn('[Trainote SQLite] stage:',stage,'isolated:',globalThis.crossOriginIsolated,'error:',message.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,'[id]'));
+      if(Platform.OS==='web'&&/sqlite3_open_v2|unable to open database|cannot create file|NoModificationAllowedError|OPFS/i.test(message))throw Error('Не удалось открыть локальное хранилище. Закройте другие вкладки Trainote и перезапустите браузер. Не очищайте данные сайта. Этап: '+stage+'. Код: '+message);
+      throw error;
+    }).finally(() => { opening = null; });
   }
   return opening;
 };
@@ -58,6 +73,7 @@ export const closeDatabase = async (): Promise<void> => {
   if (db) {
     await db.closeAsync();
     db = null;
+    releaseBrowserLease?.();releaseBrowserLease=null;
   }
 };
 

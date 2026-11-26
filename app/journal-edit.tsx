@@ -13,31 +13,32 @@ import {searchExercises} from '@/utils/exerciseSearch';
 import {ExercisePicker} from '@/components/ExercisePicker';
 import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
-import {exerciseInput,makeSession,expandSets,MAX_INDIVIDUAL_SETS,type ExerciseInput,type SetInput} from '@/utils/journalEntry';
+import {exerciseInput,makeSession,expandSets,copySessionDraft,MAX_INDIVIDUAL_SETS,type ExerciseInput,type SetInput} from '@/utils/journalEntry';
 import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
 export default function JournalEdit(){
- const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string}>(),{clients,archivedClients}=useClients();
+ const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient,copyFrom}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string;copyFrom?:string}>(),{clients,archivedClients}=useClients();
  const [clientId,setClientId]=useState(initialClient??''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
  const {scroll,anchor,reveal}=useErrorScroll();
  const [suggest,setSuggest]=useState<number|null>(null);
  const [picker,setPicker]=useState<number|null>(catalog==='1'?0:null);
- const [rows,setRows]=useState<ExerciseInput[]>([exerciseInput()]),[loading,setLoading]=useState(!!id),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [rows,setRows]=useState<ExerciseInput[]>([exerciseInput()]),[loading,setLoading]=useState(!!id||!!copyFrom),[loadFailed,setLoadFailed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{
-  if(!id)return;
+  if(!id&&!copyFrom)return;
   let active=true;
   void getJournal().then(all=>{
-   if(!active)return;const s=all.find(x=>x.id===id);if(!s)throw Error('Тренировка не найдена');
-   setClientId(s.clientId);setDate(s.date);setTitle(s.title);setRows(s.exercises.map(exerciseInput));
-  }).catch(e=>{if(active)setError(e instanceof Error?e.message:'Ошибка загрузки');}).finally(()=>{if(active)setLoading(false);});
+   if(!active)return;const s=all.find(x=>x.id===(id??copyFrom));if(!s)throw Error('Тренировка не найдена');
+   if(copyFrom&&!id){if(!initialClient||s.clientId!==initialClient)throw Error('Нельзя копировать тренировку другого подопечного');const draft=copySessionDraft(s);setTitle(draft.title);setRows(draft.rows);}
+   else{setClientId(s.clientId);setDate(s.date);setTitle(s.title);setRows(s.exercises.map(exerciseInput));}
+  }).catch(e=>{if(active){setLoadFailed(true);setError(e instanceof Error?e.message:'Ошибка загрузки');}}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
- },[id]);
+ },[id,copyFrom,initialClient]);
  const people=[...clients,...archivedClients.filter(c=>id&&c.id===clientId)];
  const change=(i:number,k:keyof Omit<ExerciseInput,'setDetails'>,v:string)=>setRows(old=>old.map((e,j)=>j===i?{...e,[k]:v}:e));
  const changeSet=(i:number,j:number,k:keyof SetInput,v:string)=>setRows(old=>old.map((e,n)=>n===i?{...e,setDetails:e.setDetails?.map((set,m)=>m===j?{...set,[k]:v}:set)}:e));
  const startSets=(i:number)=>{try{const details=expandSets(rows[i]);setRows(old=>old.map((e,j)=>j===i?{...e,setDetails:details}:e));setError('');}catch(e){setError('Упражнение '+(i+1)+': '+(e instanceof Error?e.message:'Проверьте количество подходов'));reveal('row'+i);}};
  const grouped=(i:number)=>setRows(old=>old.map((e,j)=>{if(j!==i||!e.setDetails?.length)return e;const first=e.setDetails[0];if(!e.setDetails.every(x=>x.load===first.load&&x.reps===first.reps))return e;return {...e,load:first.load,reps:first.reps,sets:String(e.setDetails.length),setDetails:undefined};}));
  const save=async()=>{
-  if(busy||loading)return;setError('');
+  if(busy||loading||loadFailed)return;setError('');
   try{
    if(!people.some(c=>c.id===clientId))throw Error('Выберите подопечного');
    const s=makeSession(date,title,rows);setBusy(true);
@@ -50,7 +51,8 @@ export default function JournalEdit(){
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>{id?'Редактировать тренировку':'Новая тренировка'}</Text><HelpButton topic="journalEdit"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
-   {loading?<Text>Загрузка…</Text>:<>
+   {loading?<Text>Загрузка…</Text>:loadFailed?<Text color="error">Не удалось открыть тренировку. Вернитесь в дневник.</Text>:<>
+    {copyFrom&&!id?<Text color="secondary">Копия предыдущей тренировки. Укажите актуальные нагрузки и повторы перед сохранением. Исходная запись не изменится.</Text>:null}
     <View onLayout={anchor('client')} style={{gap:8}}><Text variant="label">Подопечный</Text>
     {initialClient&&people.some(c=>c.id===clientId)?<Text weight="semibold">{people.find(c=>c.id===clientId)?.name}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>setClientId(c.id)} style={{padding:10,borderRadius:10,backgroundColor:clientId===c.id?colors.accent:colors.surface}}><Text color={clientId===c.id?'inverse':'primary'}>{c.name}</Text></TouchableOpacity>)}</View>}
     {!people.length&&<Text color="warning">Добавьте подопечного перед созданием тренировки.</Text>}
