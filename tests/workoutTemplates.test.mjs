@@ -14,3 +14,9 @@ test('invalid and oversized template input is rejected',()=>{
  assert.throws(()=>parseTemplate('[{"name":"Жим","sets":"3","reps":"10","load":"90"}]'));
  assert.throws(()=>parseTemplate('[]'));assert.throws(()=>templateName('  '));
 });
+
+test('templates preserve units but not actual loads',()=>{
+ const rows=[{name:'Жим',unit:'lb',load:'135',sets:'3',reps:'10',raw:'личное'},{name:'Гравитрон',unit:'assistance_kg',load:'',sets:'',reps:'',raw:'',setDetails:[{load:'40',reps:'8'}]}];
+ const draft=rowsFromTemplate(parseTemplate(JSON.stringify(templateFromRows(rows))));
+ assert.equal(draft[0].unit,'lb');assert.equal(draft[0].load,'');assert.equal(draft[1].unit,'assistance_kg');assert.equal(draft[1].setDetails[0].load,'');
+});
