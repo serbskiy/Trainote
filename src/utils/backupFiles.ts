@@ -11,9 +11,14 @@ export async function saveBackupFile(raw:string){
   await Legacy.writeAsStringAsync(uri,raw);return true;
  }
  const file=new File(Paths.cache,name);
- file.create();await file.write(raw);
- const result=await Share.share({url:file.uri,title:'Резервная копия Trainote'});
- return result.action===Share.sharedAction;
+ try{
+  file.create();await file.write(raw);
+  const result=await Share.share({url:file.uri,title:'Резервная копия Trainote'});
+  return result.action===Share.sharedAction;
+ }finally{
+  // The exported copy belongs to the selected destination, not the app cache.
+  try{if(file.exists)file.delete();}catch{/* OS cache cleanup remains a fallback. */}
+ }
 }
 export async function openBackupFile(receive:(raw:string)=>void,error:(message:string)=>void){
  try{
