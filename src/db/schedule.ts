@@ -3,6 +3,7 @@ import {getDatabase} from './database';
 import {reconcileOnConnection,syncTrainingBlocks} from './blocks';
 import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
 import {generateId} from '@/utils/id';
+import {localDateKey} from '@/utils/calendarDate';
 import {weeklyDates,recurringDates,type RepeatPattern} from '@/utils/calendarViews';
 import {validateEvent,scheduleConflicts,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
 export type ScheduleEvent=EventDraft&{id:string;participants:{id:string;name:string}[]};
@@ -44,7 +45,8 @@ async function insertScheduleSeries(draft:EventDraft,dates:string[],allowConflic
  const db=await getDatabase(),now=new Date().toISOString();
  const drafts=dates.map(date=>({...draft,date,status:'scheduled' as const}));
  if(!drafts.length||drafts.length>120||new Set(dates).size!==dates.length)throw Error('Некорректная серия');
- for(const e of drafts){const error=validateEvent(e);if(error)throw Error(error);}
+ const nowLocal=new Date(),today=localDateKey(nowLocal),clock=String(nowLocal.getHours()).padStart(2,'0')+':'+String(nowLocal.getMinutes()).padStart(2,'0');
+ for(const e of drafts){const error=validateEvent(e);if(error)throw Error(error);if(e.date<today||e.date===today&&e.time<clock)throw Error('Серия не может содержать прошедшие занятия');}
  await db.withExclusiveTransactionAsync(async tx=>{
   const ordered=dates.slice().sort(),args=[ordered[0],ordered.at(-1)!];
   const rows=await tx.getAllAsync<Omit<EventDraft,'clientIds'|'notes'>&{id:string;notes:string|null}>('SELECT id,title,kind,date,time,duration,notes,status FROM schedule_events WHERE date BETWEEN ? AND ?',args);
