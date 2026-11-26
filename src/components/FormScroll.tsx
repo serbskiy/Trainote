@@ -21,7 +21,7 @@ export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormS
    });
   },180);
  },[]);
- const focus=useCallback(()=>{focusedHere.current=TextInput.State.currentlyFocusedInput();reveal();},[reveal]);
+ const focus=useCallback(()=>{if(Platform.OS==='web')return;focusedHere.current=TextInput.State.currentlyFocusedInput();reveal();},[reveal]);
  useEffect(()=>{
   const sub=Keyboard.addListener('keyboardDidShow',reveal);
   const hide=Keyboard.addListener('keyboardDidHide',()=>{if(timer.current)clearTimeout(timer.current);});
