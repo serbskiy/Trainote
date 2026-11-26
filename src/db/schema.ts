@@ -95,6 +95,10 @@ CREATE TABLE IF NOT EXISTS journal_sets (
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
 
+CREATE TABLE IF NOT EXISTS journal_drafts (
+ client_id TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL, updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS custom_exercises (
  id TEXT PRIMARY KEY, name TEXT NOT NULL, muscle_group TEXT NOT NULL, aliases TEXT NOT NULL
 );
