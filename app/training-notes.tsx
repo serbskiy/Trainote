@@ -61,7 +61,7 @@ export default function TrainingNotes(){
      <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
      <TouchableOpacity disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} onPress={()=>{setConfirmed(v=>!v);setPreview(null);}} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{confirmed?'☑':'☐'} Три числа означают нагрузку × подходы × повторения</Text><Text variant="caption" color="secondary">По умолчанию распознаём три числа в этом порядке. Снимите отметку, если порядок другой. Два числа и текстовые нагрузки остаются исходным текстом. Единицы и противовес не определяются автоматически.</Text></TouchableOpacity>
      {clientsError?<Text color="error">Не удалось загрузить список подопечных. Вернитесь к списку и повторите загрузку.</Text>:null}
-     <Button title="Распознать заметку" disabled={busy||clientsLoading||!!clientsError} onPress={inspect}/>
+     <Button testID="inspect-training-note" title="Распознать заметку" disabled={busy||clientsLoading||!!clientsError} onPress={inspect}/>
      {preview&&<>
       <Text variant="h4">Результат распознавания</Text>
       {preview.clientHint?<Text color="secondary">Имя в заметке: {preview.clientHint}</Text>:null}
