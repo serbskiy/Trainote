@@ -33,3 +33,24 @@ test('unsupported recurrence and all-day and unresolved zones are disclosed rath
  const duration=calendarRows(ics(['UID:d','DTSTART:20261127T100000','DURATION:PT45M','SUMMARY:Тест']));
  assert.equal(duration.rows[0].data.duration,'45');
 });
+
+test('ICS finite recurrence handles EXDATE, moved and cancelled instances and RDATE',()=>{
+ const raw=ics(
+ ['UID:series','DTSTART:20261102T100000','DURATION:PT1H','RRULE:FREQ=WEEKLY;COUNT=5;BYDAY=MO','EXDATE:20261109T100000','RDATE:20261112T100000','SUMMARY:Тренировка'],
+ ['UID:series','RECURRENCE-ID:20261116T100000','DTSTART:20261117T120000','DURATION:PT45M','SUMMARY:Перенос'],
+ ['UID:series','RECURRENCE-ID:20261123T100000','STATUS:CANCELLED']
+ );
+ const r=calendarRows(raw,{from:'2026-11-01',to:'2026-11-30'});
+ assert.deepEqual(r.warnings,[]);
+ assert.deepEqual(r.rows.map(x=>[x.data.date,x.data.time,x.data.duration,x.data.title]),[
+ ['2026-11-02','10:00','60','Тренировка'],['2026-11-12','10:00','60','Тренировка'],['2026-11-17','12:00','45','Перенос'],['2026-11-30','10:00','60','Тренировка']]);
+});
+test('ICS infinite series stays bounded by user range; unsupported subday rule is skipped',()=>{
+ const r=calendarRows(ics(['UID:a','DTSTART:20261101T090000','DURATION:PT30M','RRULE:FREQ=DAILY','SUMMARY:Повтор'],['UID:b','DTSTART:20261101T090000','DURATION:PT30M','RRULE:FREQ=SECONDLY','SUMMARY:Часто']),{from:'2026-11-03',to:'2026-11-05'});
+ assert.deepEqual(r.rows.map(x=>x.data.date),['2026-11-03','2026-11-04','2026-11-05']);assert.equal(r.warnings.length,1);
+ assert.throws(()=>calendarRows(ics(),{from:'2026-11-03',to:'2029-11-05'}));
+});
+test('ICS ambiguous exception skips the whole series rather than adding duplicate events',()=>{
+ const r=calendarRows(ics(['UID:a','DTSTART:20261101T090000','DURATION:PT30M','RRULE:FREQ=DAILY;COUNT=3','SUMMARY:Повтор'],['UID:a','RECURRENCE-ID;RANGE=THISANDFUTURE:20261102T090000','DTSTART:20261102T100000','DURATION:PT30M']),{from:'2026-11-01',to:'2026-11-05'});
+ assert.equal(r.rows.length,0);assert.equal(r.warnings.length,1);
+});
