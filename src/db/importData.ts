@@ -1,3 +1,4 @@
+import {remindersChanged} from '@/utils/reminderChanges';
 import {getDatabase} from './database';
 import {reconcileOnConnection} from './blocks';
 import {generateId} from '@/utils/id';
@@ -28,5 +29,6 @@ export async function commitImport(rows:ImportRow[],mode:ImportMode){
   }
   if(mode!=='clients')await reconcileOnConnection(tx);
  });
+ if(mode!=='clients')remindersChanged();
  return count;
 }
