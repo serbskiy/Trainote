@@ -94,6 +94,9 @@ CREATE TABLE IF NOT EXISTS journal_sets (
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
 
+CREATE TABLE IF NOT EXISTS workout_templates (
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL
+);
 -- Non-financial training blocks; legacy subscriptions are preserved separately.
 CREATE TABLE IF NOT EXISTS training_blocks (
  id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
