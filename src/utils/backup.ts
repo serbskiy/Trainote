@@ -1,3 +1,4 @@
+import {isLoadUnit} from './loadUnits.ts';
 import {validateEvent, type EventDraft} from './schedule.ts';
 import {parseCustomAliases,validateCustomExercise} from './customExercises.ts';
 import type {CatalogExercise} from '../data/exerciseCatalog.ts';
@@ -13,7 +14,7 @@ export const BACKUP_TABLES={
  schedule_events:'id:s title:s kind:s date:s time:s duration:n notes:s? status:s created_at:s updated_at:s',
  schedule_participants:'event_id:s client_id:s',
  journal_sessions:'id:s client_id:s date:s title:s fingerprint:s created_at:s',
- journal_exercises:'id:s session_id:s position:n raw:s name:s load:n? sets:n? reps:n? ambiguous:n',
+ journal_exercises:'id:s session_id:s position:n raw:s name:s load:n? sets:n? reps:n? ambiguous:n load_unit:s',
  journal_sets:'exercise_id:s position:n load:n reps:n',
  workout_templates:'id:s name:s payload:s created_at:s',
  custom_exercises:'id:s name:s muscle_group:s aliases:s',
@@ -26,15 +27,15 @@ export type BackupTable=keyof typeof BACKUP_TABLES;
 export const TABLE_ORDER=Object.keys(BACKUP_TABLES) as BackupTable[];
 export const MAX_BACKUP_LENGTH=20_000_000;
 export function columns(table:BackupTable){return BACKUP_TABLES[table].split(' ').map(x=>x.split(':')[0]);}
-export type Backup={format:'trainote-backup';version:4;createdAt:string;tables:Record<BackupTable,BackupRow[]>};
+export type Backup={format:'trainote-backup';version:5;createdAt:string;tables:Record<BackupTable,BackupRow[]>};
 function record(v:unknown):v is Record<string,unknown>{return !!v&&typeof v==='object'&&!Array.isArray(v);}
 function invalid(message:string):never{throw Error('Некорректная резервная копия: '+message);}
 export function parseBackup(raw:string):Backup{
  if(raw.length>MAX_BACKUP_LENGTH)throw Error('Копия превышает допустимый размер (20 млн символов)');
  let v:unknown;
  try{v=JSON.parse(raw);}catch{throw Error('Не удалось прочитать JSON');}
- if(!record(v)||v.format!=='trainote-backup'||(v.version!==1&&v.version!==2&&v.version!==3&&v.version!==4)||typeof v.createdAt!=='string'||!Number.isFinite(Date.parse(v.createdAt))||!record(v.tables))return invalid('неизвестный формат или версия');
- const expected=TABLE_ORDER.filter(t=>!(v.version===1&&t==='journal_sets')&&!(Number(v.version)<3&&t==='workout_templates')&&!(v.version!==4&&t==='custom_exercises'));
+ if(!record(v)||v.format!=='trainote-backup'||(v.version!==1&&v.version!==2&&v.version!==3&&v.version!==4&&v.version!==5)||typeof v.createdAt!=='string'||!Number.isFinite(Date.parse(v.createdAt))||!record(v.tables))return invalid('неизвестный формат или версия');
+ const expected=TABLE_ORDER.filter(t=>!(v.version===1&&t==='journal_sets')&&!(Number(v.version)<3&&t==='workout_templates')&&!(Number(v.version)<4&&t==='custom_exercises'));
  if(Object.keys(v.tables).length!==expected.length||expected.some(t=>!Object.prototype.hasOwnProperty.call(v.tables,t)))return invalid('неполный набор таблиц');
  const tables={} as Backup['tables'];let count=0;
  for(const t of TABLE_ORDER){
@@ -44,12 +45,13 @@ export function parseBackup(raw:string):Backup{
   const spec=BACKUP_TABLES[t].split(' ').map(x=>x.split(':'));
   tables[t]=list.map((row,i)=>{
    if(!record(row))return invalid(t+' / '+(i+1));
-   const normalized=t==='clients'?{pinned:0,training_format:'unspecified',...row}:row;
+   const normalized=t==='clients'?{pinned:0,training_format:'unspecified',...row}:t==='journal_exercises'&&Number(v.version)<5?{load_unit:'unspecified',...row}:row;
    if(Object.keys(normalized).length!==spec.length)return invalid(t+' / '+(i+1));
    const result:BackupRow={};
    for(const [k,kind] of spec){
     if(!Object.prototype.hasOwnProperty.call(normalized,k))return invalid(t+' / '+k);
     const x=normalized[k];
+    if(t==='journal_exercises'&&k==='load_unit'&&!isLoadUnit(x))return invalid('неверные единицы нагрузки');
     if(t==='clients'&&k==='training_format'&&x!=='online'&&x!=='offline'&&x!=='unspecified')return invalid('неверный формат занятий');
     if(t==='clients'&&k==='pinned'&&x!==0&&x!==1)return invalid('неверное закрепление');
     if(x===null&&kind.endsWith('?'))result[k]=null;
@@ -68,6 +70,12 @@ export function parseBackup(raw:string):Backup{
   if(!String(row.id).startsWith('custom-')||custom.some(x=>x.id===row.id))return invalid('идентификатор своего упражнения');
   custom.push({id:String(row.id),...e});
  }catch{return invalid('неверное собственное упражнение');}}
+ // Every single-column primary key must be unique before showing restore confirmation.
+ for(const t of TABLE_ORDER){
+  if(!columns(t).includes('id'))continue;
+  const ids=new Set<Cell>();
+  for(const r of tables[t]){if(typeof r.id!=='string'||!r.id.trim()||ids.has(r.id))return invalid('повтор или отсутствие идентификатора: '+t);ids.add(r.id);}
+ }
  const clients=new Set(tables.clients.map(r=>r.id));
  const events=new Map(tables.schedule_events.map(r=>[r.id,r]));
  const sessions=new Set(tables.journal_sessions.map(r=>r.id));
@@ -109,6 +117,6 @@ export function parseBackup(raw:string):Backup{
   debits.add(pair);totals.set(r.block_id,(totals.get(r.block_id)??0)+1);
  }
  for(const b of tables.training_blocks)if(Number(b.initial_used)+(totals.get(b.id)??0)>Number(b.total))return invalid('превышен остаток блока');
- return {format:'trainote-backup',version:4,createdAt:v.createdAt,tables};
+ return {format:'trainote-backup',version:5,createdAt:v.createdAt,tables};
 }
 export function backupSummary(b:Backup){return {clients:b.tables.clients.length,events:b.tables.schedule_events.length,journal:b.tables.journal_sessions.length,blocks:b.tables.training_blocks.length};}
