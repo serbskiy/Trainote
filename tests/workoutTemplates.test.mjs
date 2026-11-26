@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {templateFromRows,rowsFromTemplate,parseTemplate,templateName} from '../src/utils/workoutTemplates.ts';
+test('shared template keeps exercise targets but never client weights or comments',()=>{
+ const rows=[{name:'Жим',load:'90',sets:'3',reps:'10',raw:'Личное замечание'},{name:'Тяга',load:'',sets:'',reps:'',raw:'Личное',setDetails:[{load:'120',reps:'8'},{load:'130',reps:'6'}]}];
+ const t=templateFromRows(rows);
+ assert.deepEqual(t,[{name:'Жим',sets:'3',reps:'10'},{name:'Тяга',sets:'',reps:'',individualReps:['8','6']}]);
+ assert.deepEqual(parseTemplate(JSON.stringify(t)),t);
+ const draft=rowsFromTemplate(t);assert.equal(draft[0].load,'');assert.equal(draft[0].raw,'');assert.deepEqual(draft[1].setDetails,[{load:'',reps:'8'},{load:'',reps:'6'}]);
+ draft[1].setDetails[0].reps='12';assert.equal(t[1].individualReps[0],'8');
+});
+test('invalid and oversized template input is rejected',()=>{
+ assert.throws(()=>parseTemplate('[{"name":"Жим","sets":"0","reps":"10"}]'));
+ assert.throws(()=>parseTemplate('[{"name":"Жим","sets":"3","reps":"10","load":"90"}]'));
+ assert.throws(()=>parseTemplate('[]'));assert.throws(()=>templateName('  '));
+});
