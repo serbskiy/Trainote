@@ -22,7 +22,7 @@ import {getWorkoutTemplates,saveWorkoutTemplate,deleteWorkoutTemplate,type Worko
 import {rowsFromTemplate} from '@/utils/workoutTemplates';
 import {readJournalDraft,writeJournalDraft,readSessionDraft,writeSessionDraft,removeSessionDraft,readInboxDraft,writeInboxDraft,commitAfterDraftWrites} from '@/db/journalDrafts';
 import type {DraftKey} from '@/db/draftCommit';
-import type {JournalDraft} from '@/utils/journalDraft';
+import {hasDraftContent,type JournalDraft} from '@/utils/journalDraft';
 import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
 export default function JournalEdit(){
  const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient,copyFrom}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string;copyFrom?:string}>(),{clients,archivedClients}=useClients();
@@ -84,6 +84,12 @@ export default function JournalEdit(){
  const applyTemplate=(t:WorkoutTemplate)=>Alert.alert('Применить шаблон?','Упражнения текущего черновика будут заменены. Веса нужно указать для выбранного подопечного.',[{text:'Отмена',style:'cancel'},{text:'Применить',onPress:()=>{setRows(rowsFromTemplate(t.rows));setTitle(t.name);setPicker(null);setSuggest(null);setTemplatesOpen(false);}}]);
  const saveTemplate=async()=>{if(templateBusy)return;setTemplateBusy(true);try{await saveWorkoutTemplate(templateName,rows);setTemplateName('');await reloadTemplates();}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось сохранить шаблон');}finally{setTemplateBusy(false);}};
  const removeTemplate=(t:WorkoutTemplate)=>Alert.alert('Удалить шаблон?','Записанные тренировки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setTemplateBusy(true);try{await deleteWorkoutTemplate(t.id);await reloadTemplates();}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось удалить');}finally{setTemplateBusy(false);}}}]);
+ const chooseClient=(next:string)=>{
+  if(clientId===next)return;
+  if(clientId&&inbox&&hasDraftContent({date,title,rows})){
+   Alert.alert('Сменить подопечного?','Упражнения и введённые веса останутся в черновике. Убедитесь, что они относятся к выбранному подопечному.',[{text:'Отмена',style:'cancel'},{text:'Сменить',onPress:()=>setClientId(next)}]);
+  }else setClientId(next);
+ };
  const people=[...clients,...archivedClients.filter(c=>id&&c.id===clientId)];
  const change=(i:number,k:keyof Omit<ExerciseInput,'setDetails'|'unit'>,v:string)=>setRows(old=>old.map((e,j)=>j===i?{...e,[k]:v}:e));
  const changeUnit=(i:number,unit:LoadUnit)=>setRows(old=>old.map((e,j)=>j===i?{...e,unit,load:'',setDetails:e.setDetails?.map(x=>({...x,load:''}))}:e));
@@ -112,7 +118,7 @@ export default function JournalEdit(){
     {sessionKey?<View style={{gap:4}}><Text variant="caption" color={draftError?'error':'secondary'}>{draftError||(sessionRestored?'Восстановлен черновик изменений.':'Изменения автоматически сохраняются отдельно от исходной тренировки.')}</Text><Button title="Сбросить черновик" size="sm" variant="ghost" disabled={busy} onPress={discardSession}/></View>:null}
     {copyFrom&&!id?<Text color="secondary">Копия предыдущей тренировки. Укажите актуальные нагрузки и повторы перед сохранением. Исходная запись не изменится.</Text>:null}
     <View onLayout={anchor('client')} style={{gap:8}}><Text variant="label">Подопечный</Text>
-    {initialClient&&people.some(c=>c.id===clientId)?<Text weight="semibold">{people.find(c=>c.id===clientId)?.name}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>setClientId(c.id)} style={{padding:10,borderRadius:10,backgroundColor:clientId===c.id?colors.accent:colors.surface}}><Text color={clientId===c.id?'inverse':'primary'}>{c.name}</Text></TouchableOpacity>)}</View>}
+    {initialClient&&people.some(c=>c.id===clientId)?<Text weight="semibold">{people.find(c=>c.id===clientId)?.name}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>chooseClient(c.id)} style={{padding:10,borderRadius:10,backgroundColor:clientId===c.id?colors.accent:colors.surface}}><Text color={clientId===c.id?'inverse':'primary'}>{c.name}</Text></TouchableOpacity>)}</View>}
     {!people.length&&<Text color="warning">Добавьте подопечного перед созданием тренировки.</Text>}
     {error.includes('подопечного')?<Text color="error">{error}</Text>:null}</View>
     <View onLayout={anchor('details')} style={{gap:8}}>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
