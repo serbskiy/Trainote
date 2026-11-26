@@ -76,6 +76,7 @@ export async function updateJournal(id:string,clientId:string,s:NoteSession){
   if(prior)throw Error('Такая тренировка уже есть в истории');
   const result=await tx.runAsync('UPDATE journal_sessions SET client_id=?,date=?,title=?,fingerprint=? WHERE id=?',[clientId,s.date,s.title,sessionFingerprint(s),id]);
   if(!result.changes)throw Error('Тренировка не найдена');
+  await tx.runAsync("DELETE FROM journal_session_drafts WHERE session_id=? AND mode='copy' AND client_id<>?",[id,clientId]);
   await tx.runAsync('DELETE FROM journal_sets WHERE exercise_id IN (SELECT id FROM journal_exercises WHERE session_id=?)',[id]);
   await tx.runAsync('DELETE FROM journal_exercises WHERE session_id=?',[id]);
   await insertExercises(tx,id,s.exercises);
@@ -84,6 +85,7 @@ export async function updateJournal(id:string,clientId:string,s:NoteSession){
 export async function deleteJournal(id:string){
  const db=await getDatabase();
  await db.withExclusiveTransactionAsync(async tx=>{
+  await tx.runAsync('DELETE FROM journal_session_drafts WHERE session_id=?',[id]);
   await tx.runAsync('DELETE FROM journal_sets WHERE exercise_id IN (SELECT id FROM journal_exercises WHERE session_id=?)',[id]);
   await tx.runAsync('DELETE FROM journal_exercises WHERE session_id=?',[id]);
   const result=await tx.runAsync('DELETE FROM journal_sessions WHERE id=?',[id]);
