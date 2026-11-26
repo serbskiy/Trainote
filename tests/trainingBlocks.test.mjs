@@ -38,3 +38,22 @@ test('editing a block cannot discard existing confirmed debits',()=>{
  assert.throws(()=>validateBlockEdit({...draft,startDate:'2026-11-27'},current));
  assert.throws(()=>validateBlockEdit({...draft,endDate:'2026-11-27'},current));
 });
+
+test('historical events with no eligible block do not trigger individual debit lookups',async()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x');");
+  const add=db.prepare("INSERT INTO schedule_events(id,title,kind,date,time,duration,status,created_at,updated_at) VALUES(?,?,'personal','2026-11-25','10:00',60,'completed','x','x')");
+  const link=db.prepare("INSERT INTO schedule_participants VALUES(?,'a')");
+  for(let i=0;i<500;i++){const id='e'+i;add.run(id,id);link.run(id);}
+  let reads=0;
+  const c={all:async(sql,p=[])=>{reads++;return db.prepare(sql).all(...p);},run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+  await reconcileBlocks(c,'2026-11-26 13:00:00');
+  assert.equal(reads,1);assert.equal(db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n,0);
+  db.exec("INSERT INTO training_blocks VALUES('ba','a','8',8,0,'2026-11-25',NULL,'2026-11-25 09:00:00',0)");
+  await reconcileBlocks(c,'2026-11-26 13:00:00');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n,8);
+  reads=0;await reconcileBlocks(c,'2026-11-26 13:00:00');assert.equal(reads,1);
+ }finally{db.close();}
+});
