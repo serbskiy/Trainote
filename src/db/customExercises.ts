@@ -1,5 +1,6 @@
 import {getDatabase} from './database';
 import {generateId} from '@/utils/id';
+import {normalizeExercise} from '@/utils/exerciseSearch';
 import {parseCustomAliases,validateCustomExercise} from '@/utils/customExercises';
 import type {CatalogExercise} from '@/data/exerciseCatalog';
 type Row={id:string;name:string;muscle_group:string;aliases:string};
@@ -13,7 +14,8 @@ export async function saveCustomExercise(name:string,group:string,aliases:string
  await db.withExclusiveTransactionAsync(async tx=>{
   const existing=(await tx.getAllAsync<Row>('SELECT id,name,muscle_group,aliases FROM custom_exercises')).map(read);
   if(id&&!existing.some(e=>e.id===id))throw Error('Упражнение не найдено');
-  const e=validateCustomExercise(name,group,aliases,existing.filter(x=>x.id!==id)),key=id??'custom-'+generateId();
+  const unchanged=existing.some(x=>x.id===id&&normalizeExercise(x.name)===normalizeExercise(name.replace(/\s+/g,' ')));
+  const e=validateCustomExercise(name,group,aliases,existing.filter(x=>x.id!==id),unchanged),key=id??'custom-'+generateId();
   if(id)await tx.runAsync('UPDATE custom_exercises SET name=?,muscle_group=?,aliases=? WHERE id=?',[e.name,e.group,JSON.stringify(e.aliases),key]);
   else await tx.runAsync('INSERT INTO custom_exercises(id,name,muscle_group,aliases) VALUES(?,?,?,?)',[key,e.name,e.group,JSON.stringify(e.aliases)]);
   result={id:key,...e};
