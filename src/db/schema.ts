@@ -95,6 +95,8 @@ CREATE TABLE IF NOT EXISTS journal_sets (
  PRIMARY KEY(exercise_id,position)
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
+CREATE INDEX IF NOT EXISTS idx_journal_client_page ON journal_sessions(client_id,date DESC,created_at DESC,id);
+CREATE INDEX IF NOT EXISTS idx_journal_exercise_session ON journal_exercises(session_id,position);
 
 -- Independent quick-entry draft; never overwrites a client's scoped draft.
 CREATE TABLE IF NOT EXISTS journal_inbox_draft (
