@@ -55,6 +55,24 @@ try{
  await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
  await page.reload({waitUntil:'domcontentloaded'});
  await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor({timeout:60000});
+ // A competing tab must never open the same OPFS storage.
+ const second=await page.context().newPage();
+ try{
+  await second.goto('http://localhost:8081/clients',{waitUntil:'domcontentloaded'});
+  await second.getByText('Закройте другие вкладки Trainote и повторите загрузку.',{exact:true}).waitFor({timeout:60000});
+ }finally{await second.close();}
+ // A new client proposal must appear separately; confirming the proposal alone must not write data.
+ await page.goto('http://localhost:8081/training-notes?mode=import',{waitUntil:'domcontentloaded'});
+ await page.getByPlaceholder('Имя клиента:',{exact:false}).fill('CI Новый клиент:\nТренировка 25.11.26:\nЖим 60*3*10');
+ await page.getByText('Распознать заметку',{exact:true}).click();
+ await page.getByText('Новый подопечный',{exact:true}).waitFor();
+ await page.getByLabel('Имя нового подопечного',{exact:true}).waitFor();
+ await page.getByText('Онлайн',{exact:true}).filter({visible:true}).click();
+ await page.getByText('Подтвердить создание',{exact:true}).click();
+ await page.getByText('Будет создан подопечный: CI Новый клиент · Онлайн',{exact:true}).waitFor();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByText('Сохранить в историю',{exact:true}).click();
+ await page.getByText('Добавлено тренировок: 1. Пропущено дублей: 0',{exact:true}).waitFor();
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}
