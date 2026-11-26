@@ -36,7 +36,7 @@ test('version 2 preserves individual sets, accepts v1 and rejects broken set seq
   db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
   db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'); INSERT INTO journal_sessions VALUES('j','a','2026-11-25','Тест','f','x'); INSERT INTO journal_exercises(id,session_id,position,raw,name,sets,ambiguous) VALUES('e','j',0,'Жим','Жим',2,0); INSERT INTO journal_sets VALUES('e',0,60,12),('e',1,80,8);");
   const b=parseBackup(JSON.stringify(await snapshot(c)));
-  assert.equal(b.version,2);
+  assert.equal(b.version,3);
   assert.deepEqual(b.tables.journal_sets.map(x=>[x.position,x.load,x.reps]),[[0,60,12],[1,80,8]]);
   const broken=structuredClone(b);broken.tables.journal_sets[1].position=3;assert.throws(()=>parseBackup(JSON.stringify(broken)));
   const missing=structuredClone(b);missing.tables.journal_sets=[];assert.throws(()=>parseBackup(JSON.stringify(missing)));
@@ -45,7 +45,8 @@ test('version 2 preserves individual sets, accepts v1 and rejects broken set seq
   assert.deepEqual((await snapshot(c)).tables,b.tables);
   db.exec("DELETE FROM journal_exercises WHERE id='e'");
   assert.equal(db.prepare('SELECT count(*) AS n FROM journal_sets').get().n,0);
-  const legacy=await snapshot(c);legacy.version=1;delete legacy.tables.journal_sets;
+  const legacy=await snapshot(c);legacy.version=1;delete legacy.tables.journal_sets;delete legacy.tables.workout_templates;
   assert.deepEqual(parseBackup(JSON.stringify(legacy)).tables.journal_sets,[]);
+  const v2=await snapshot(c);v2.version=2;delete v2.tables.workout_templates;assert.deepEqual(parseBackup(JSON.stringify(v2)).tables.workout_templates,[]);
  }finally{db.close();}
 });
