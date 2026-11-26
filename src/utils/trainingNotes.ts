@@ -39,3 +39,19 @@ export function parseTrainingNote(source:string,confirmedOrder=true):ParsedNote{
 export function sessionFingerprint(s:NoteSession){
  return JSON.stringify([s.date,s.title.trim().toLowerCase(),s.exercises.map(e=>{const raw=e.raw.trim().replace(/\s+/g,' ').toLowerCase();return e.setDetails?.length?[raw,e.name.trim().toLowerCase(),e.setDetails.map(x=>[x.load,x.reps])]:raw;})]);
 }
+
+
+// Preview editing is deliberate: source text remains unchanged until the user
+// edits it again, and no empty/invalid session can reach the import transaction.
+export function validateNotePreview(sessions:NoteSession[]):string[]{
+ const errors:string[]=[];
+ if(!sessions.length)errors.push('Добавьте хотя бы одну тренировку');
+ sessions.forEach((s,i)=>{
+  const prefix='Тренировка '+(i+1)+': ';
+  if(!validDate(s.date))errors.push(prefix+'проверьте дату');
+  if(!s.title.trim())errors.push(prefix+'введите название');
+  if(!s.exercises.length)errors.push(prefix+'добавьте упражнения');
+  if(s.exercises.some(e=>!e.raw.trim()||!e.name.trim()))errors.push(prefix+'есть пустые упражнения');
+ });
+ return errors;
+}
