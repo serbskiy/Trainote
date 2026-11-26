@@ -36,7 +36,7 @@ const aliases:Record<string,string[]>={
  name:['name','имя','фио','подопечный','клиент'],phone:['phone','телефон','номер'],telegram:['telegram','телеграм','тг'],email:['email','почта','e-mail'],goal:['goal','цель'],notes:['notes','заметки','комментарий','примечания'],
  title:['title','название','событие'],date:['date','дата'],time:['time','время','начало'],duration:['duration','длительность','минуты'],kind:['kind','тип','категория'],status:['status','статус'],participants:['participants','участники','подопечные','клиенты','клиент']
 };
-function dateValue(s:string){const v=s.trim(),m=v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);return m?m[3]+'-'+pad(Number(m[2]))+'-'+pad(Number(m[1])):v;}
+export function dateValue(s:string){const v=s.trim(),m=v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);return m?m[3]+'-'+pad(Number(m[2]))+'-'+pad(Number(m[1])):v;}
 function timeValue(s:string){const m=s.trim().match(/^(\d{1,2}):(\d{2})(?::00)?$/);return m?pad(Number(m[1]))+':'+m[2]:s.trim();}
 export function parseRecords(input:string,mode:'clients'|'events'):ImportRow[]{
  const [headers,...body]=parseDelimited(input);
@@ -102,7 +102,9 @@ function statusValue(value:string):EventStatus|undefined{return (Object.keys(EVE
 export function prepareImport(rows:ImportRow[],mode:ImportMode,clients:KnownClient[],events:KnownEvent[]):Prepared[]{
  const phones=new Set(clients.map(c=>phoneKey(c.phone)).filter(Boolean));
  const names=new Set(clients.map(c=>textKey(c.name)));
- const eventKeys=new Set(events.map(scheduleEventKey)),accepted:KnownEvent[]=[];
+ const eventKeys=new Set(events.map(scheduleEventKey)),byDate=new Map<string,KnownEvent[]>();
+ const remember=(e:KnownEvent)=>{if(!activeEvent(e))return;const list=byDate.get(e.date)??[];list.push(e);byDate.set(e.date,list);};
+ for(const e of events)remember(e);
  return rows.map(row=>{
   const fail=(message:string,state:'error'|'duplicate'='error'):Prepared=>({row,state,message});
   if(mode==='clients'){
@@ -125,8 +127,8 @@ export function prepareImport(rows:ImportRow[],mode:ImportMode,clients:KnownClie
   const event:EventDraft={title:e.title.trim(),kind,status,date:dateValue(e.date),time:timeValue(e.time),duration:Number(e.duration),notes:e.notes,clientIds};
   const issue=validateEvent(event);if(issue)return fail(issue);
   const key=scheduleEventKey(event);if(eventKeys.has(key))return fail('Событие уже существует','duplicate');eventKeys.add(key);
-  const conflict=activeEvent(event)&&[...events,...accepted].some(other=>activeEvent(other)&&overlaps(event,other));
-  accepted.push(event);
+  const conflict=activeEvent(event)&&(byDate.get(event.date)??[]).some(other=>overlaps(event,other));
+  remember(event);
   return {row,state:'ready',message:conflict?'Пересечение с расписанием':'Готово',event,conflict};
  });
 }
