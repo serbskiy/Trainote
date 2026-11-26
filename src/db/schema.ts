@@ -95,6 +95,12 @@ CREATE TABLE IF NOT EXISTS journal_sets (
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
 
+-- Independent quick-entry draft; never overwrites a client's scoped draft.
+CREATE TABLE IF NOT EXISTS journal_inbox_draft (
+ id TEXT PRIMARY KEY CHECK(id='inbox'),
+ client_id TEXT REFERENCES clients(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL, updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS journal_session_drafts (
  session_id TEXT NOT NULL REFERENCES journal_sessions(id) ON DELETE CASCADE,
  mode TEXT NOT NULL CHECK(mode IN ('edit','copy')),
