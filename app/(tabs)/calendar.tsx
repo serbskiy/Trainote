@@ -9,8 +9,8 @@ import {Alert} from '@/utils/platformAlert';
 import {DesktopCalendar} from '@/components/DesktopCalendar';
 import {CalendarMonth,DailyTimeline} from '@/components/CalendarWidgets';
 import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
-import {monthDays,moveMonth} from '@/utils/calendarViews';
-import {saveSchedule,saveWeeklySchedule,deleteSchedule,type ScheduleEvent} from '@/db/schedule';
+import {monthDays,moveMonth,recurringDates,weeklyDates,shiftLocalDate} from '@/utils/calendarViews';
+import {saveSchedule,saveWeeklySchedule,saveRecurringSchedule,inspectScheduleSeries,deleteSchedule,type ScheduleEvent} from '@/db/schedule';
 import {localDateKey,sessionCount} from '@/utils/calendarDate';
 import {EVENT_KINDS,EVENT_STATUSES,validateEvent,validDate,overlaps,endTime,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
 import {Text} from '@/components/Text';
@@ -30,6 +30,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
  const {scroll,anchor,reveal}=useErrorScroll();
  const [draft,setDraft]=useState(initial),[duration,setDuration]=useState(String(initial.duration));
  const [saving,setSaving]=useState(false),[problem,setProblem]=useState(''),[repeat,setRepeat]=useState('1');
+ const [repeatMode,setRepeatMode]=useState<'count'|'days'>('count'),[weekdays,setWeekdays]=useState<number[]>([(new Date(initial.date+'T12:00:00Z').getUTCDay()+6)%7]),[until,setUntil]=useState(()=>shiftLocalDate(initial.date,28)),[interval,setInterval]=useState('1');
  const people=[...clients,...(editing?.participants??[]).filter(p=>!clients.some(c=>c.id===p.id))];
  const chooseKind=(kind:EventKind)=>setDraft(old=>({...old,kind,countBlock:defaultBlockKind(kind),clientIds:['personal_task','own_workout','study','routine','duty'].includes(kind)?[]:kind==='personal'||kind==='intro'?old.clientIds.slice(0,1):kind==='split'?old.clientIds.slice(0,2):old.clientIds}));
  const toggle=(id:string)=>setDraft(old=>({...old,clientIds:old.clientIds.includes(id)?old.clientIds.filter(x=>x!==id):old.kind==='personal'||old.kind==='intro'?[id]:old.kind==='split'?[...old.clientIds,id].slice(-2):[...old.clientIds,id]}));
@@ -39,7 +40,16 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
   const next={...draft,title:draft.title.trim()||EVENT_KINDS[draft.kind],duration:Number(duration)};
   const issue=validateEvent(next);if(issue){setProblem(issue);reveal(issue.includes('подопечного')||issue.includes('подопечных')||issue.includes('Участники')?'participants':issue.includes('дату')?'date':issue.includes('время')?'time':issue.includes('Длительность')||issue.includes('полночь')?'duration':'problem');return;}
   setSaving(true);setProblem('');
-  try{if(editing||repeat==='1')await saveSchedule(next,editing?.id);else await saveWeeklySchedule(next,Number(repeat));await onSaved();onClose();}
+  try{
+   if(editing||repeatMode==='count'&&repeat==='1'){await saveSchedule(next,editing?.id);await onSaved();onClose();return;}
+   const pattern={weekdays,until,interval:Number(interval)};
+   const dates=repeatMode==='days'?recurringDates(next.date,pattern):weeklyDates(next.date,Number(repeat));
+   if(dates.some(d=>d<localDateKey(new Date())))throw Error('Серия не может начинаться в прошлом');
+   const report=await inspectScheduleSeries(next,dates);
+   if(report.duplicates)throw Error('Найдено повторяющихся событий: '+report.duplicates+'. Измените даты серии.');
+   const commit=async()=>{setSaving(true);try{if(repeatMode==='days')await saveRecurringSchedule(next,pattern,report.conflicts>0);else await saveWeeklySchedule(next,Number(repeat),report.conflicts>0);await onSaved();onClose();}catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');reveal('problem');}finally{setSaving(false);}};
+   Alert.alert('Создать серию?', 'Будет создано занятий: '+dates.length+'. '+(report.conflicts?'Пересечения с расписанием: '+report.conflicts+'. Проверьте, что они допустимы.':'Пересечений не найдено.'),[{text:'Отмена',style:'cancel'},{text:'Создать',onPress:()=>void commit()}]);
+  }
   catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');reveal('problem');}finally{setSaving(false);}
  };
  const remove=()=>{if(!editing||saving)return;Alert.alert('Удалить событие?', 'Удаляется только выбранное событие календаря. История дневника не меняется.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setSaving(true);try{await deleteSchedule(editing.id);await onSaved();onClose();}catch(e){setProblem(e instanceof Error?e.message:'Не удалось удалить');}finally{setSaving(false);}}}]);};
@@ -63,7 +73,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      <View onLayout={anchor('duration')}><Input error={/Длительность|полночь/.test(problem)?problem:undefined} label="Длительность, минут" value={duration} onChangeText={v=>{setDuration(v);if(v!==duration)reschedule({});}} keyboardType="number-pad"/></View>
      <Input label="Заметки" value={draft.notes} onChangeText={notes=>setDraft(d=>({...d,notes}))}/>
      {eligibleBlockKind(draft.kind)&&<TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:!!draft.countBlock}} onPress={()=>setDraft(d=>({...d,countBlock:!d.countBlock}))} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{draft.countBlock?'☑':'☐'} Учитывать в блоке тренировок</Text><Text color="secondary" variant="caption">После окончания по одному занятию на участника, если есть подходящий блок.</Text></TouchableOpacity>}
-     {!editing&&<><Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/><Text variant="caption" color="secondary">1 — только выбранный день. Повторы создаются отдельными событиями.</Text></>}
+     {!editing&&<><Text variant="label">Повторения</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('По количеству',repeatMode==='count',()=>setRepeatMode('count'))}{chip('По дням недели',repeatMode==='days',()=>setRepeatMode('days'))}</View>{repeatMode==='count'?<Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/>:<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>chip(day,weekdays.includes(i),()=>setWeekdays(old=>old.includes(i)?old.filter(d=>d!==i):[...old,i])))}</View><Input label="Интервал недель (1–4)" value={interval} onChangeText={setInterval} keyboardType="number-pad"/><Input label="Повторять до (ГГГГ-ММ-ДД)" value={until} onChangeText={setUntil}/></>}<Text variant="caption" color="secondary">1 — только выбранный день. В серии до 120 отдельных событий. После создания каждое можно переносить или отменять независимо.</Text></>}
      {editing&&<><Text variant="label">Статус</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).map(s=>chip(EVENT_STATUSES[s],draft.status===s,()=>setDraft(d=>({...d,status:s})),s))}</View></>}
      {editing&&<Button title="Удалить событие" variant="danger" disabled={saving} onPress={remove}/>}
      <View onLayout={anchor('problem')}>{problem?<Text color="error">{problem}</Text>:null}</View>
