@@ -1,5 +1,6 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
 import {getDatabase} from './database';
+import {loadUnit,type LoadUnit} from '@/utils/loadUnits';
 import {generateId} from '@/utils/id';
 import {matchClientName} from '@/utils/clientMatch';
 import {sessionFingerprint,type NoteSession,type NoteExercise,type NoteSet} from '@/utils/trainingNotes';
@@ -7,7 +8,7 @@ export type JournalSession=NoteSession&{id:string;clientId:string;clientName:str
 async function insertExercises(tx:SQLiteDatabase,id:string,exercises:NoteExercise[]){
  for(const [i,e] of exercises.entries()){
   const exerciseId=generateId();
-  await tx.runAsync('INSERT INTO journal_exercises(id,session_id,position,raw,name,load,sets,reps,ambiguous) VALUES(?,?,?,?,?,?,?,?,?)',[exerciseId,id,i,e.raw,e.name,e.load,e.sets,e.reps,e.ambiguous?1:0]);
+  await tx.runAsync('INSERT INTO journal_exercises(id,session_id,position,raw,name,load,sets,reps,ambiguous,load_unit) VALUES(?,?,?,?,?,?,?,?,?,?)',[exerciseId,id,i,e.raw,e.name,e.load,e.sets,e.reps,e.ambiguous?1:0,loadUnit(e.unit)]);
   for(const [position,set] of (e.setDetails??[]).entries())await tx.runAsync('INSERT INTO journal_sets(exercise_id,position,load,reps) VALUES(?,?,?,?)',[exerciseId,position,set.load,set.reps]);
  }
 }
@@ -43,14 +44,14 @@ export async function getJournal():Promise<JournalSession[]>{
  let result:JournalSession[]=[];
  await db.withExclusiveTransactionAsync(async tx=>{
  const sessions=await tx.getAllAsync<{id:string;client_id:string;client_name:string;date:string;title:string}>('SELECT s.id,s.client_id,c.name AS client_name,s.date,s.title FROM journal_sessions s JOIN clients c ON c.id=s.client_id ORDER BY s.date DESC,s.created_at DESC');
- const entries=await tx.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number}>('SELECT id,session_id,raw,name,load,sets,reps,ambiguous FROM journal_exercises ORDER BY position');
+ const entries=await tx.getAllAsync<Omit<NoteExercise,'ambiguous'|'setDetails'>&{id:string;session_id:string;ambiguous:number;load_unit:LoadUnit}>('SELECT id,session_id,raw,name,load,sets,reps,ambiguous,load_unit FROM journal_exercises ORDER BY position');
  const sets=await tx.getAllAsync<NoteSet&{exercise_id:string}>('SELECT exercise_id,load,reps FROM journal_sets ORDER BY position');
  const byExercise=new Map<string,NoteSet[]>();
  for(const set of sets){const list=byExercise.get(set.exercise_id)??[];list.push({load:set.load,reps:set.reps});byExercise.set(set.exercise_id,list);}
  const bySession=new Map<string,NoteExercise[]>();
  for(const e of entries){
   const list=bySession.get(e.session_id)??[],details=byExercise.get(e.id);
-  list.push({raw:e.raw,name:e.name,load:e.load,sets:e.sets,reps:e.reps,ambiguous:!!e.ambiguous,...(details?.length?{setDetails:details}:{})});
+  list.push({raw:e.raw,name:e.name,load:e.load,sets:e.sets,reps:e.reps,ambiguous:!!e.ambiguous,unit:loadUnit(e.load_unit),...(details?.length?{setDetails:details}:{})});
   bySession.set(e.session_id,list);
  }
  result=sessions.map(s=>({id:s.id,clientId:s.client_id,clientName:s.client_name,date:s.date,title:s.title,exercises:bySession.get(s.id)??[]}));
