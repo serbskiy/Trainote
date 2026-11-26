@@ -88,6 +88,11 @@ try{
  page.once('dialog',dialog=>dialog.accept());
  await page.getByText('Сохранить в историю',{exact:true}).click();
  await page.getByText('Добавлено тренировок: 1. Пропущено дублей: 0',{exact:true}).waitFor();
+ await page.goto('http://localhost:8081/analytics',{waitUntil:'domcontentloaded'});
+ await page.getByText('Аналитика тренера',{exact:true}).waitFor();
+ await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'30 дней',exact:true}).click();
+ await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}
