@@ -94,6 +94,9 @@ CREATE TABLE IF NOT EXISTS journal_sets (
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
 
+CREATE TABLE IF NOT EXISTS custom_exercises (
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, muscle_group TEXT NOT NULL, aliases TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS workout_templates (
  id TEXT PRIMARY KEY, name TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL
 );
