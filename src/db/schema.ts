@@ -95,6 +95,14 @@ CREATE TABLE IF NOT EXISTS journal_sets (
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
 
+CREATE TABLE IF NOT EXISTS journal_session_drafts (
+ session_id TEXT NOT NULL REFERENCES journal_sessions(id) ON DELETE CASCADE,
+ mode TEXT NOT NULL CHECK(mode IN ('edit','copy')),
+ client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ PRIMARY KEY(session_id,mode)
+);
 CREATE TABLE IF NOT EXISTS journal_drafts (
  client_id TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
  payload TEXT NOT NULL, updated_at TEXT NOT NULL
