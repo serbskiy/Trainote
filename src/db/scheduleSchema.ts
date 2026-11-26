@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS schedule_participants (
  PRIMARY KEY(event_id,client_id)
 );
 CREATE INDEX IF NOT EXISTS idx_schedule_date ON schedule_events(date,time);
+CREATE INDEX IF NOT EXISTS idx_schedule_status_date ON schedule_events(status,date,time);
+CREATE INDEX IF NOT EXISTS idx_schedule_participant_client ON schedule_participants(client_id,event_id);
 INSERT OR IGNORE INTO schedule_events(id,title,kind,date,time,duration,notes,status,created_at,updated_at)
  SELECT id,COALESCE(NULLIF(TRIM(type),''),'Тренировка'),'personal',date,time,duration,notes,
  CASE WHEN completed=1 THEN 'completed' ELSE 'scheduled' END,created_at,updated_at
