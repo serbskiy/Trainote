@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS journal_exercises (
  sets INTEGER,
  reps INTEGER,
  ambiguous INTEGER NOT NULL DEFAULT 1,
+ catalog_id TEXT,
  load_unit TEXT NOT NULL DEFAULT 'unspecified' CHECK(load_unit IN ('unspecified','kg','lb','bodyweight','assistance_kg','assistance_lb','machine'))
 );
 -- Optional detailed sets; legacy grouped exercises remain unchanged.
