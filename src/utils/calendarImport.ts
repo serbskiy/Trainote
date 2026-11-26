@@ -109,9 +109,9 @@ export function calendarRows(raw:string,range?:CalendarImportRange):CalendarImpo
     if(rows.length+seriesRows.length>MAX_ROWS)throw Error('больше 1000 экземпляров; сократите период');
    }
    if([...overrides.keys()].some(k=>!matched.has(k)))throw Error('исключение не соответствует исходной серии');
-   rows.push(...seriesRows);
+   rows.push(...seriesRows.map(r=>({...r,seriesKey:label})));
   }catch(e){warnings.push(label+': серия пропущена целиком — '+(e instanceof Error?e.message:'ошибка повторения')+'.');}
  }
  if(rows.length>MAX_ROWS)throw Error('Не более 1000 экземпляров за импорт');
- return {rows:rows.map((r,i)=>({...r,id:'ics-'+i})),warnings};
+ return {rows:rows.sort((a,b)=>{const x=a.data as EventInput,y=b.data as EventInput;return (x.date+' '+x.time).localeCompare(y.date+' '+y.time);}).map((r,i)=>({...r,id:'ics-'+i})),warnings};
 }
