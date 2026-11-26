@@ -71,6 +71,21 @@ try{
  assert.equal(await page.getByLabel('Нагрузка 2',{exact:true}).inputValue(),'90');
  await page.getByText('Назад',{exact:true}).filter({visible:true}).click();
  await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
+ // An unassigned quick draft persists across reload without touching client history.
+ await page.goto('http://localhost:8081/journal-edit',{waitUntil:'domcontentloaded'});
+ await page.getByLabel('Название упражнения',{exact:true}).fill('CI Быстрый черновик');
+ await page.getByLabel('Подходы',{exact:true}).fill('3');
+ await page.getByText('Назад',{exact:true}).filter({visible:true}).click();
+ await page.goto('http://localhost:8081/journal-edit',{waitUntil:'domcontentloaded'});
+ await page.getByText('Восстановлен черновик.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Название упражнения',{exact:true}).inputValue(),'CI Быстрый черновик');
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByLabel('Нагрузка',{exact:true}).fill('50');
+ await page.getByLabel('Повторы',{exact:true}).fill('10');
+ await page.getByText('Сохранить тренировку',{exact:true}).click();
+ await page.goto('http://localhost:8081/journal-edit',{waitUntil:'domcontentloaded'});
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Название упражнения',{exact:true}).inputValue(),'');
  // A competing tab must never open the same OPFS storage.
  const second=await page.context().newPage();
  try{
