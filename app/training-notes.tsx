@@ -13,7 +13,7 @@ import {Input} from '@/components/Input';
 import {matchClientName} from '@/utils/clientMatch';
 import {HelpButton} from '@/components/HelpButton';
 import {Button} from '@/components/Button';
-import {parseTrainingNote,type ParsedNote,type NoteExercise} from '@/utils/trainingNotes';
+import {parseTrainingNote,parseExercise,validateNotePreview,type ParsedNote,type NoteExercise,type NoteSession} from '@/utils/trainingNotes';
 import {getJournal,importTrainingNotes,type JournalSession} from '@/db/trainingNotes';
 function Exercise({exercise:e}:{exercise:NoteExercise}){
  return <View style={{gap:3}}>
@@ -27,19 +27,22 @@ export default function TrainingNotes(){
  const [mode,setMode]=useState<'import'|'history'>(params.mode==='import'?'import':'history'),[source,setSource]=useState(''),[selected,setSelected]=useState(params.clientId??'');
  const [scope,setScope]=useState(params.clientId??'');
  const [confirmed,setConfirmed]=useState(true),[preview,setPreview]=useState<ParsedNote|null>(null);
+ const [editPreview,setEditPreview]=useState<number|null>(null);
  const [newClientModal,setNewClientModal]=useState(false);
  const [createNew,setCreateNew]=useState(false),[newName,setNewName]=useState(''),[newFormat,setNewFormat]=useState<'online'|'offline'|''>('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
  const refresh=useCallback(async()=>{try{setHistory(await getJournal());setHistoryError('');}catch{setHistoryError('Не удалось загрузить историю');}},[]);
  useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
- const inspect=()=>{if(clientsLoading||clientsError)return;Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');setNewClientModal(!scope&&!clientsLoading&&!!parsed.clientHint&&!matches.length&&!parsed.errors.length);if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
+ const inspect=()=>{if(clientsLoading||clientsError)return;setEditPreview(null);Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');setNewClientModal(!scope&&!clientsLoading&&!!parsed.clientHint&&!matches.length&&!parsed.errors.length);if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
  const save=async()=>{
-  if(!preview||preview.errors.length||(!selected&&!createNew)||busy)return;
+  if(!preview||preview.errors.length||validateNotePreview(preview.sessions).length||(!selected&&!createNew)||busy)return;
   setBusy(true);setError('');
   try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined,createNew&&newFormat?newFormat:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(r.clientId);setSelected(r.clientId);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');await refresh();setMode('history');}
   catch(e){setError(e instanceof Error?e.message:'Ошибка сохранения');}finally{setBusy(false);}
  };
+ const changeSession=(index:number,fn:(s:NoteSession)=>NoteSession)=>setPreview(old=>old?{...old,sessions:old.sessions.map((s,i)=>i===index?fn(s):s)}:null);
+ const previewIssues=preview?validateNotePreview(preview.sessions):[];
  const choose=(id:string)=>{setSelected(id);setCreateNew(false);};
  const chip=(label:string,active:boolean,onPress:()=>void,key=label)=><TouchableOpacity key={key} disabled={busy} accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={{padding:10,borderRadius:10,backgroundColor:active?colors.accent:colors.surface}}><Text variant="bodySmall" color={active?'inverse':'primary'}>{label}</Text></TouchableOpacity>;
  const client=clients.find(c=>c.id===selected);
@@ -58,7 +61,7 @@ export default function TrainingNotes(){
     {mode==='import'?<>
      <Text color="secondary">Вставьте историю одного подопечного. Заголовки тренировок должны содержать даты. Остальные строки сохраняются как исходные записи.</Text>
      <Button title="+ Заголовок сегодняшней тренировки" variant="secondary" disabled={busy} onPress={()=>{const [y,m,d]=localDateKey(new Date()).split('-');setSource(v=>'Тренировка '+d+'.'+m+'.'+y+':\n'+v);setPreview(null);}}/>
-     <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
+     <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
      <TouchableOpacity disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} onPress={()=>{setConfirmed(v=>!v);setPreview(null);}} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{confirmed?'☑':'☐'} Три числа означают нагрузку × подходы × повторения</Text><Text variant="caption" color="secondary">По умолчанию распознаём три числа в этом порядке. Снимите отметку, если порядок другой. Два числа и текстовые нагрузки остаются исходным текстом. Единицы и противовес не определяются автоматически.</Text></TouchableOpacity>
      {clientsError?<Text color="error">Не удалось загрузить список подопечных. Вернитесь к списку и повторите загрузку.</Text>:null}
      <Button testID="inspect-training-note" title="Распознать заметку" disabled={busy||clientsLoading||!!clientsError} onPress={inspect}/>
@@ -74,8 +77,15 @@ export default function TrainingNotes(){
       </>:null}
       </>}
       {preview.errors.map((e,i)=><Text key={i} color="error">{e}</Text>)}
-      {preview.sessions.map((s,i)=><View key={i} style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:10}}><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}</View>)}
-      <Button title="Сохранить в историю" loading={busy} disabled={!canSave||!!preview.errors.length||!preview.sessions.length} onPress={()=>Alert.alert('Импортировать тренировки?',(createNew?'Создать карточку «'+newName.trim()+'» и добавить ': (client?.name??'')+' · ')+preview.sessions.length+' тренировок. Неоднозначные записи сохранятся как текст.',[{text:'Отмена',style:'cancel'},{text:'Импортировать',onPress:()=>void save()}])}/>
+      {preview.sessions.map((s,i)=><View key={i} style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:10}}>
+       <Text weight="semibold">{s.date} · {s.title}</Text>
+       {editPreview===i?<><Input label="Дата тренировки" value={s.date} disabled={busy} onChangeText={date=>changeSession(i,x=>({...x,date}))}/><Input label="Название тренировки" value={s.title} disabled={busy} onChangeText={title=>changeSession(i,x=>({...x,title}))}/>
+       {s.exercises.map((e,j)=><View key={j} style={{gap:4}}><Input label={'Запись упражнения '+(j+1)} value={e.raw} disabled={busy} onChangeText={v=>changeSession(i,x=>({...x,exercises:x.exercises.map((item,k)=>k===j?parseExercise(v,confirmed):item)}))}/><Exercise exercise={e}/><Button title="Убрать строку" size="sm" variant="ghost" disabled={busy||s.exercises.length<=1} onPress={()=>changeSession(i,x=>({...x,exercises:x.exercises.filter((_,k)=>k!==j)}))}/></View>)}
+       <Button title="+ Строка упражнения" size="sm" variant="secondary" disabled={busy||s.exercises.length>=100} onPress={()=>changeSession(i,x=>({...x,exercises:[...x.exercises,parseExercise('',confirmed)]}))}/>
+       <Button title="Готово" size="sm" disabled={busy} onPress={()=>{Keyboard.dismiss();setEditPreview(null);}}/></>:<>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button title="Исправить распознавание" variant="secondary" size="sm" disabled={busy||!!preview.errors.length} onPress={()=>setEditPreview(i)}/></>}
+      </View>)}
+      {previewIssues.map((issue,i)=><Text key={'preview-'+i} color="error">{issue}</Text>)}
+      <Button title="Сохранить в историю" loading={busy} disabled={!canSave||!!preview.errors.length||!!previewIssues.length||editPreview!==null||!preview.sessions.length} onPress={()=>Alert.alert('Импортировать тренировки?',(createNew?'Создать карточку «'+newName.trim()+'» и добавить ': (client?.name??'')+' · ')+preview.sessions.length+' тренировок. Неоднозначные записи сохранятся как текст.',[{text:'Отмена',style:'cancel'},{text:'Импортировать',onPress:()=>void save()}])}/>
      </>}
     </>:<>
      {!person?<JournalClientList clients={[...clients,...archivedClients]} sessions={history} onChoose={id=>{setScope(id);setSelected(id);}}/>:<>
