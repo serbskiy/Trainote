@@ -8,6 +8,7 @@ import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
+import {RestTimer} from '@/components/RestTimer';
 import {HelpButton} from '@/components/HelpButton';
 import {searchExercises} from '@/utils/exerciseSearch';
 import {ExercisePicker} from '@/components/ExercisePicker';
@@ -108,6 +109,6 @@ export default function JournalEdit(){
     {id&&<Button title="Удалить тренировку" variant="danger" disabled={busy} onPress={remove}/>}
    </>}
    <View onLayout={anchor('error')}>{error?<Text color="error">{error}</Text>:null}</View>
-  </FormScroll></KeyboardAvoidingView>
+  </FormScroll>{!loading&&!loadFailed&&!id?<RestTimer disabled={busy}/>:null}</KeyboardAvoidingView>
  </SafeAreaView>;
 }
