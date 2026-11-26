@@ -16,7 +16,7 @@ export function validateTemplateRows(value:unknown):TemplateExercise[]{
    return {name:r.name.trim(),...units,sets:'',reps:'',individualReps:[...r.individualReps]};
   }
   if(!count(r.sets,100)||!count(r.reps,10000))throw Error('Упражнение '+(i+1)+': укажите подходы и повторы');
-  return {name:r.name.trim(),sets:r.sets,reps:r.reps};
+  return {name:r.name.trim(),...units,sets:r.sets,reps:r.reps};
  });
 }
 export function parseTemplate(raw:string){if(raw.length>200000)throw Error('Слишком большой шаблон');return validateTemplateRows(JSON.parse(raw));}
