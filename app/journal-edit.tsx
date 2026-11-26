@@ -14,6 +14,8 @@ import {ExercisePicker} from '@/components/ExercisePicker';
 import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
 import {exerciseInput,makeSession,expandSets,copySessionDraft,MAX_INDIVIDUAL_SETS,type ExerciseInput,type SetInput} from '@/utils/journalEntry';
+import {getWorkoutTemplates,saveWorkoutTemplate,deleteWorkoutTemplate,type WorkoutTemplate} from '@/db/workoutTemplates';
+import {rowsFromTemplate} from '@/utils/workoutTemplates';
 import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
 export default function JournalEdit(){
  const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient,copyFrom}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string;copyFrom?:string}>(),{clients,archivedClients}=useClients();
@@ -32,6 +34,12 @@ export default function JournalEdit(){
   }).catch(e=>{if(active){setLoadFailed(true);setError(e instanceof Error?e.message:'Ошибка загрузки');}}).finally(()=>{if(active)setLoading(false);});
   return()=>{active=false;};
  },[id,copyFrom,initialClient]);
+ const [templates,setTemplates]=useState<WorkoutTemplate[]>([]),[templatesOpen,setTemplatesOpen]=useState(false),[templatesError,setTemplatesError]=useState('');
+ const [templateName,setTemplateName]=useState(''),[templateBusy,setTemplateBusy]=useState(false);
+ const reloadTemplates=async()=>{try{setTemplates(await getWorkoutTemplates());setTemplatesError('');}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось загрузить шаблоны');}};
+ const applyTemplate=(t:WorkoutTemplate)=>Alert.alert('Применить шаблон?','Упражнения текущего черновика будут заменены. Веса нужно указать для выбранного подопечного.',[{text:'Отмена',style:'cancel'},{text:'Применить',onPress:()=>{setRows(rowsFromTemplate(t.rows));setTitle(t.name);setPicker(null);setSuggest(null);setTemplatesOpen(false);}}]);
+ const saveTemplate=async()=>{if(templateBusy)return;setTemplateBusy(true);try{await saveWorkoutTemplate(templateName,rows);setTemplateName('');await reloadTemplates();}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось сохранить шаблон');}finally{setTemplateBusy(false);}};
+ const removeTemplate=(t:WorkoutTemplate)=>Alert.alert('Удалить шаблон?','Записанные тренировки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setTemplateBusy(true);try{await deleteWorkoutTemplate(t.id);await reloadTemplates();}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось удалить');}finally{setTemplateBusy(false);}}}]);
  const people=[...clients,...archivedClients.filter(c=>id&&c.id===clientId)];
  const change=(i:number,k:keyof Omit<ExerciseInput,'setDetails'>,v:string)=>setRows(old=>old.map((e,j)=>j===i?{...e,[k]:v}:e));
  const changeSet=(i:number,j:number,k:keyof SetInput,v:string)=>setRows(old=>old.map((e,n)=>n===i?{...e,setDetails:e.setDetails?.map((set,m)=>m===j?{...set,[k]:v}:set)}:e));
@@ -59,6 +67,16 @@ export default function JournalEdit(){
     {error.includes('подопечного')?<Text color="error">{error}</Text>:null}</View>
     <View onLayout={anchor('details')} style={{gap:8}}>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
     <Input label="Название" value={title} onChangeText={setTitle}/></View>
+    <Button title={templatesOpen?'Скрыть шаблоны':'Шаблоны тренировок'} variant="secondary" disabled={busy||templateBusy} onPress={()=>{if(!templatesOpen){setTemplateName(title);void reloadTemplates();}setTemplatesOpen(v=>!v);}}/>
+    {templatesOpen?<View style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:8}}>
+     <Text variant="h4">Шаблоны тренера</Text>
+     <Text variant="caption" color="secondary">Общие для всех подопечных в этом аккаунте. Сохраняются упражнения, подходы и целевые повторы, без личных весов и комментариев.</Text>
+     {templates.map(t=><View key={t.id} style={{gap:6,paddingVertical:6,borderBottomWidth:1,borderColor:colors.border}}><Text weight="semibold">{t.name} · {t.rows.length} упр.</Text>{!id?<Button title="Применить шаблон" size="sm" variant="secondary" disabled={templateBusy||busy} onPress={()=>applyTemplate(t)}/>:null}<Button title="Удалить шаблон" size="sm" variant="ghost" disabled={templateBusy||busy} onPress={()=>removeTemplate(t)}/></View>)}
+     {!templates.length?<Text color="secondary">Шаблонов пока нет.</Text>:null}
+     <Input label="Название шаблона" value={templateName} onChangeText={setTemplateName} disabled={templateBusy||busy}/>
+     <Button title="Сохранить текущие упражнения как шаблон" loading={templateBusy} disabled={busy} onPress={()=>void saveTemplate()}/>
+     {templatesError?<Text color="error">{templatesError}</Text>:null}
+    </View>:null}
     {rows.map((r,i)=><View key={i} onLayout={anchor('row'+i)} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>{error.startsWith('Упражнение '+(i+1)+':')?<Text color="error">{error}</Text>:null}
      <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setSuggest(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
      <Input label="Название упражнения" value={r.name} onChangeText={v=>{change(i,'name',v);setSuggest(i);}} autoCorrect={false}/>
