@@ -1,3 +1,4 @@
+import {parseJournalDraft} from './journalDraft.ts';
 import {isLoadUnit} from './loadUnits.ts';
 import {validateEvent, type EventDraft} from './schedule.ts';
 import {parseCustomAliases,validateCustomExercise} from './customExercises.ts';
@@ -18,6 +19,7 @@ export const BACKUP_TABLES={
  journal_sets:'exercise_id:s position:n load:n reps:n',
  workout_templates:'id:s name:s payload:s created_at:s',
  custom_exercises:'id:s name:s muscle_group:s aliases:s',
+ journal_drafts:'client_id:s payload:s updated_at:s',
  training_blocks:'id:s client_id:s name:s total:n initial_used:n start_date:s end_date:s? created_local:s closed:n',
  schedule_block_rules:'event_id:s counted:n',
  block_debits:'event_id:s client_id:s block_id:s',
@@ -35,7 +37,7 @@ export function parseBackup(raw:string):Backup{
  let v:unknown;
  try{v=JSON.parse(raw);}catch{throw Error('Не удалось прочитать JSON');}
  if(!record(v)||v.format!=='trainote-backup'||(v.version!==1&&v.version!==2&&v.version!==3&&v.version!==4&&v.version!==5)||typeof v.createdAt!=='string'||!Number.isFinite(Date.parse(v.createdAt))||!record(v.tables))return invalid('неизвестный формат или версия');
- const expected=TABLE_ORDER.filter(t=>!(v.version===1&&t==='journal_sets')&&!(Number(v.version)<3&&t==='workout_templates')&&!(Number(v.version)<4&&t==='custom_exercises'));
+ const expected=TABLE_ORDER.filter(t=>!(v.version===1&&t==='journal_sets')&&!(Number(v.version)<3&&t==='workout_templates')&&!(Number(v.version)<4&&t==='custom_exercises')&&!(Number(v.version)<5&&t==='journal_drafts'));
  if(Object.keys(v.tables).length!==expected.length||expected.some(t=>!Object.prototype.hasOwnProperty.call(v.tables,t)))return invalid('неполный набор таблиц');
  const tables={} as Backup['tables'];let count=0;
  for(const t of TABLE_ORDER){
@@ -77,6 +79,8 @@ export function parseBackup(raw:string):Backup{
   for(const r of tables[t]){if(typeof r.id!=='string'||!r.id.trim()||ids.has(r.id))return invalid('повтор или отсутствие идентификатора: '+t);ids.add(r.id);}
  }
  const clients=new Set(tables.clients.map(r=>r.id));
+ const draftClients=new Set<Cell>();
+ for(const r of tables.journal_drafts){if(!clients.has(r.client_id)||draftClients.has(r.client_id))return invalid('некорректный черновик подопечного');draftClients.add(r.client_id);try{parseJournalDraft(String(r.payload));}catch{return invalid('неверный черновик');}}
  const events=new Map(tables.schedule_events.map(r=>[r.id,r]));
  const sessions=new Set(tables.journal_sessions.map(r=>r.id));
  const blocks=new Map(tables.training_blocks.map(r=>[r.id,r]));
@@ -92,11 +96,21 @@ export function parseBackup(raw:string):Backup{
   if(validateEvent(e))return invalid('неверное событие '+r.id);
  }
  const exercises=new Map(tables.journal_exercises.map(r=>[r.id,r]));
- for(const r of tables.journal_exercises)if(!sessions.has(r.session_id))return invalid('нет тренировки для упражнения');
+ for(const r of tables.journal_exercises){
+  if(!sessions.has(r.session_id))return invalid('нет тренировки для упражнения');
+  if(r.ambiguous!==0&&r.ambiguous!==1)return invalid('статус распознавания упражнения');
+  if(!Number.isSafeInteger(r.position)||Number(r.position)<0||!String(r.name).trim())return invalid('неверное упражнение');
+  if(r.ambiguous===0){
+   if(!Number.isSafeInteger(r.sets)||Number(r.sets)<1)return invalid('неверное количество подходов');
+   if(r.load!==null||r.reps!==null){
+    if(typeof r.load!=='number'||r.load<0||!Number.isSafeInteger(r.reps)||Number(r.reps)<1||r.load_unit==='bodyweight'&&r.load!==0)return invalid('неверная числовая нагрузка');
+   }
+  }
+ }
  const positions=new Map<Cell,Set<number>>();
  for(const r of tables.journal_sets){
   const e=exercises.get(r.exercise_id),position=Number(r.position),reps=Number(r.reps);
-  if(!e||e.ambiguous!==0||e.load!==null||e.reps!==null||!Number.isSafeInteger(position)||position<0||position>=100||Number(r.load)<0||!Number.isSafeInteger(reps)||reps<1)return invalid('неверный отдельный подход');
+  if(!e||e.ambiguous!==0||e.load!==null||e.reps!==null||!Number.isSafeInteger(position)||position<0||position>=100||Number(r.load)<0||e.load_unit==='bodyweight'&&r.load!==0||!Number.isSafeInteger(reps)||reps<1)return invalid('неверный отдельный подход');
   const seen=positions.get(r.exercise_id)??new Set<number>();
   if(seen.has(position))return invalid('повтор позиции подхода');
   seen.add(position);positions.set(r.exercise_id,seen);
