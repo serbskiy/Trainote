@@ -31,3 +31,17 @@ export function writeSessionDraft(sessionId:string,mode:SessionDraftMode,clientI
 export function removeSessionDraft(sessionId:string,mode:SessionDraftMode){return serial(async()=>{
  const db=await getDatabase();await db.runAsync('DELETE FROM journal_session_drafts WHERE session_id=? AND mode=?',[sessionId,mode]);
 });}
+
+export function readInboxDraft(){return serial(async()=>{
+ const db=await getDatabase();
+ const row=await db.getFirstAsync<{payload:string;client_id:string|null}>("SELECT payload,client_id FROM journal_inbox_draft WHERE id='inbox'");
+ return row?{clientId:row.client_id??'',draft:parseJournalDraft(row.payload)}:null;
+});}
+export function writeInboxDraft(clientId:string,draft:JournalDraft){return serial(async()=>{
+ const db=await getDatabase(),clean=parseJournalDraft(JSON.stringify(draft));
+ if(!clientId&&!hasDraftContent(clean)){await db.runAsync("DELETE FROM journal_inbox_draft WHERE id='inbox'");return;}
+ if(clientId&&!await db.getFirstAsync("SELECT id FROM clients WHERE id=? AND archived=0",[clientId]))throw Error('Подопечный не найден или в архиве');
+ await db.runAsync("INSERT INTO journal_inbox_draft(id,client_id,payload,updated_at) VALUES('inbox',?,?,?) ON CONFLICT(id) DO UPDATE SET client_id=excluded.client_id,payload=excluded.payload,updated_at=excluded.updated_at",[clientId||null,JSON.stringify(clean),new Date().toISOString()]);
+});}
+// Wait for all queued draft writes before saving the journal and deleting its draft.
+export function commitAfterDraftWrites<T>(fn:()=>Promise<T>){return serial(fn);}
