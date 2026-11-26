@@ -66,8 +66,7 @@ try{
  await page.goto('http://localhost:8081/training-notes?mode=import',{waitUntil:'domcontentloaded'});
  await page.getByPlaceholder('Имя клиента:',{exact:false}).fill('CI Новый клиент:\nТренировка 25.11.26:\nЖим 60*3*10');
  const inspect=page.getByTestId('inspect-training-note');
- await page.waitForFunction(()=>document.querySelector('[data-testid="inspect-training-note"]')?.getAttribute('aria-disabled')==='false');
- await inspect.click();
+ await inspect.click({timeout:30000});
  await page.getByText('Новый подопечный',{exact:true}).waitFor();
  await page.getByLabel('Имя нового подопечного',{exact:true}).waitFor();
  await page.getByText('Онлайн',{exact:true}).filter({visible:true}).click();
