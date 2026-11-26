@@ -2,7 +2,7 @@
 export function authConfigState(url:string|undefined,key:string|undefined,allowLocal:boolean,requireAuth:boolean):'standalone'|'configured'|'invalid'{
  const address=url?.trim(),publishable=key?.trim();
  if(!address&&!publishable&&!requireAuth)return 'standalone';
- if(!address||!publishable?.startsWith('sb_publishable_')||publishable.length<16||/\s/.test(publishable))return 'invalid';
+ if(!address||!/^https?:\/\//.test(address)||!publishable?.startsWith('sb_publishable_')||publishable.length<16||/\s/.test(publishable))return 'invalid';
  try{
   const parsed=new URL(address);
   if(parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=='/')return 'invalid';
