@@ -20,7 +20,7 @@ export default function ImportDataScreen(){
    </View>
    <View style={{backgroundColor:colors.surface,borderRadius:16,padding:16,gap:12}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}><MaterialCommunityIcons name="file-table-outline" size={28} color={colors.success}/><Text variant="h4">Из таблицы</Text></View>
-    <Text color="secondary">Ссылка Google Таблиц, CSV/TSV/TXT или скопированные ячейки. Определение знакомой структуры автоматически.</Text>
+    <Text color="secondary">Ссылка Google Таблиц, Excel XLSX, CSV/TSV/TXT, календарь ICS или скопированные ячейки. Определение знакомой структуры автоматически.</Text>
     <Button title="Импортировать таблицу" onPress={()=>router.push('/import-table')}/>
    </View>
   </ScrollView>
