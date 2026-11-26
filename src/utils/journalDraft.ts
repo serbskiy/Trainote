@@ -19,4 +19,4 @@ export function parseJournalDraft(raw:string):JournalDraft{
  });
  return {date:d.date,title:d.title,rows};
 }
-export function hasDraftContent(d:JournalDraft){return d.title!=='Тренировка'||d.rows.some(r=>r.name.trim()||r.raw.trim()||r.load.trim()||r.sets.trim()||r.reps.trim()||r.setDetails?.some(x=>x.load.trim()||x.reps.trim()));}
+export function hasDraftContent(d:JournalDraft){return d.title!=='Тренировка'||d.rows.length>1||d.rows.some(r=>r.unit&&r.unit!=='unspecified'||r.name.trim()||r.raw.trim()||r.load.trim()||r.sets.trim()||r.reps.trim()||r.setDetails?.some(x=>x.load.trim()||x.reps.trim()));}
