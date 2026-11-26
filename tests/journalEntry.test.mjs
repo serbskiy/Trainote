@@ -46,3 +46,21 @@ test('volume totals all confirmed individual and grouped sets by exercise and da
  const c=makeSession('2026-11-26','Тест',[{...row,load:'',sets:'',reps:'',raw:'без цифр'}]);
  assert.deepEqual(exerciseVolumeSeries([c,b,a],'жим'),[{date:'2026-11-25',sets:7,reps:74,volume:1060}]);
 });
+
+test('progress never combines load units; assistance uses minimum and bodyweight stores zero',()=>{
+ const d='2026-11-25';
+ const s=makeSession(d,'Тест',[{...row,unit:'kg',load:'60'},{...row,unit:'lb',load:'150'},{...row,unit:'assistance_kg',setDetails:[{load:'40',reps:'8'},{load:'20',reps:'6'}]},{...row,unit:'bodyweight',load:''}]);
+ assert.equal(exerciseSeries([s],'жим','kg')[0].load,60);
+ assert.equal(exerciseSeries([s],'жим','lb')[0].load,150);
+ assert.equal(exerciseSeries([s],'жим','assistance_kg')[0].load,20);
+ assert.equal(exerciseSeries([s],'жим','bodyweight')[0].load,0);
+ assert.equal(exerciseVolumeSeries([s],'жим','kg')[0].volume,2880);
+ assert.deepEqual(exerciseSeries([s],'жим'),[]);
+ assert.equal(exerciseInput(s.exercises[0]).unit,'kg');
+ assert.equal(copySessionDraft(s).rows[1].unit,'lb');
+});
+test('changed grouped numbers cannot collide when original raw comment is identical',()=>{
+ const a=makeSession('2026-11-25','Тест',[{...row,raw:'Мой комментарий'}]);
+ const b=makeSession('2026-11-25','Тест',[{...row,raw:'Мой комментарий',load:'20'}]);
+ assert.notEqual(sessionFingerprint(a),sessionFingerprint(b));
+});
