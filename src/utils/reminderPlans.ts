@@ -8,7 +8,8 @@ const kinds=new Set(['personal','split','intro','smart','group','online']);
 export function reminderPlans(events:Event[],blocks:Block[],prefs:NotificationPreferences,now:number):Reminder[]{
  if(!prefs.enabled)return [];
  const out:Reminder[]=[];
- const push=(r:Reminder)=>{if(Number.isFinite(r.at)&&r.at>now+1000)out.push(r);};
+ const horizon=new Date(now);horizon.setDate(horizon.getDate()+14);horizon.setHours(23,59,59,999);
+ const push=(r:Reminder)=>{if(Number.isFinite(r.at)&&r.at>now+1000&&r.at<=horizon.getTime())out.push(r);};
  const active=events.filter(e=>e.status==='scheduled'&&kinds.has(e.kind));
  if(prefs.upcoming)for(const e of active){
   const start=new Date(e.date+'T'+e.time+':00').getTime();
