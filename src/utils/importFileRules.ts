@@ -1,10 +1,10 @@
 export const MAX_TEXT_IMPORT_BYTES=1_200_000;
-export type ImportFileKind='table'|'note';
-export const fileExtensions=(kind:ImportFileKind)=>kind==='table'?['csv','tsv','txt']:['txt','md'];
+export type ImportFileKind='table'|'note'|'calendar'|'workbook';
+export const fileExtensions=(kind:ImportFileKind)=>kind==='table'?['csv','tsv','txt']:kind==='calendar'?['ics']:kind==='workbook'?['xlsx']:['txt','md'];
 export function checkImportFile(name:string,size:number,kind:ImportFileKind){
  const ext=name.toLowerCase().split('.').pop()??'';
  if(!fileExtensions(kind).includes(ext))throw Error('Поддерживаемые файлы: '+fileExtensions(kind).join(', '));
- if(!Number.isFinite(size)||size<1||size>MAX_TEXT_IMPORT_BYTES)throw Error('Файл пуст или превышает 1,2 МБ');
+ if(!Number.isFinite(size)||size<1||size>(kind==='workbook'?5_000_000:MAX_TEXT_IMPORT_BYTES))throw Error('Файл пуст или превышает '+(kind==='workbook'?'5':'1,2')+' МБ');
 }
 export function validateImportText(raw:string,kind:ImportFileKind){
  const text=raw.replace(/^\uFEFF/,'');
