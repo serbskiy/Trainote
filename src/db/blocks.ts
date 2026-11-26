@@ -1,3 +1,4 @@
+import {remindersChanged} from '@/utils/reminderChanges';
 import type {SQLiteDatabase} from 'expo-sqlite';
 import {getDatabase} from './database';
 import {reconcileBlocks} from './blockEngine';
@@ -24,6 +25,7 @@ export async function createTrainingBlock(clientId:string,draft:BlockDraft){
   if(!client)throw Error('Выберите активного подопечного');
   await tx.runAsync('INSERT INTO training_blocks(id,client_id,name,total,initial_used,start_date,end_date,created_local,closed) VALUES(?,?,?,?,?,?,?,?,0)',[generateId(),clientId,draft.name.trim(),draft.total,draft.initialUsed,draft.startDate,draft.endDate||null,localStamp()]);
  });
+ remindersChanged();
 }
 export async function closeTrainingBlock(id:string){
  const db=await getDatabase();
@@ -32,6 +34,7 @@ export async function closeTrainingBlock(id:string){
   const result=await tx.runAsync('UPDATE training_blocks SET closed=1 WHERE id=?',[id]);
   if(!result.changes)throw Error('Блок не найден');
  });
+ remindersChanged();
 }
 
 export async function updateTrainingBlock(id:string,draft:BlockDraft){
@@ -44,4 +47,5 @@ export async function updateTrainingBlock(id:string,draft:BlockDraft){
   await tx.runAsync('UPDATE training_blocks SET name=?,total=?,initial_used=?,start_date=?,end_date=? WHERE id=?',[draft.name.trim(),draft.total,draft.initialUsed,draft.startDate,draft.endDate||null,id]);
   await reconcileOnConnection(tx);
  });
+ remindersChanged();
 }
