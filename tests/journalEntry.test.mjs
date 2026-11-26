@@ -64,3 +64,13 @@ test('changed grouped numbers cannot collide when original raw comment is identi
  const b=makeSession('2026-11-25','Тест',[{...row,raw:'Мой комментарий',load:'20'}]);
  assert.notEqual(sessionFingerprint(a),sessionFingerprint(b));
 });
+
+test('explicit exercise identity survives rename, while same-name unrelated lifts remain separate',()=>{
+ const a=makeSession('2026-11-25','Тест',[{...row,catalogId:'custom-a',name:'Старый жим',load:'50'}]);
+ const b=makeSession('2026-11-26','Тест',[{...row,catalogId:'custom-a',name:'Новый жим',load:'60'},{...row,catalogId:'custom-b',name:'Новый жим',load:'100'},{...row,name:'Новый жим',load:'200'}]);
+ assert.deepEqual(exerciseSeries([a,b],{key:'catalog:custom-a'}).map(x=>x.load),[50,60]);
+ assert.deepEqual(exerciseSeries([a,b],{key:'catalog:custom-b'}).map(x=>x.load),[100]);
+ assert.deepEqual(exerciseSeries([a,b],{key:'name:новый жим'}).map(x=>x.load),[200]);
+ assert.equal(copySessionDraft(a).rows[0].catalogId,'custom-a');
+ assert.equal(exerciseVolumeSeries([a,b],{key:'catalog:custom-a'})[1].volume,2880);
+});
