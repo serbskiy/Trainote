@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {SCHEMA} from '../src/db/schema.ts';
 import {SCHEDULE_MIGRATION} from '../src/db/scheduleSchema.ts';
 import {reconcileBlocks} from '../src/db/blockEngine.ts';
-import {validateBlock} from '../src/utils/trainingBlocks.ts';
+import {validateBlock,validateBlockEdit} from '../src/utils/trainingBlocks.ts';
 test('block validation',()=>{
  assert.doesNotThrow(()=>validateBlock({name:'8',total:8,initialUsed:2,startDate:'2026-11-25',endDate:'2026-12-25'}));
  assert.throws(()=>validateBlock({name:'8',total:8,initialUsed:9,startDate:'2026-11-25',endDate:''}));
@@ -28,4 +28,13 @@ test('completion, split, stable deductions, cancellation, reschedule, opt-out an
   db.exec("UPDATE schedule_events SET status='completed',time='10:00' WHERE id='split'");await sync();assert.equal(count(),2);
   db.exec("DELETE FROM schedule_events WHERE id='split'");await sync();assert.equal(count(),0);
  }finally{db.close();}
+});
+
+test('editing a block cannot discard existing confirmed debits',()=>{
+ const current={startDate:'2026-11-25',debits:3,firstDebitDate:'2026-11-26',lastDebitDate:'2026-11-28'};
+ const draft={name:'8',total:8,initialUsed:2,startDate:'2026-11-25',endDate:'2026-12-25'};
+ assert.doesNotThrow(()=>validateBlockEdit(draft,current));
+ assert.throws(()=>validateBlockEdit({...draft,total:4},current));
+ assert.throws(()=>validateBlockEdit({...draft,startDate:'2026-11-27'},current));
+ assert.throws(()=>validateBlockEdit({...draft,endDate:'2026-11-27'},current));
 });
