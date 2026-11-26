@@ -3,7 +3,7 @@ import {EVENT_KINDS,EVENT_STATUSES,minutes,validDate,validateEvent,activeEvent,o
 export type ImportMode='clients'|'events'|'week';
 export type ClientInput={name:string;phone:string;telegram:string;email:string;goal:string;notes:string};
 export type EventInput={title:string;date:string;time:string;duration:string;kind:string;status:string;participants:string;notes:string};
-export type ImportRow={id:string;source:string;data:ClientInput|EventInput};
+export type ImportRow={id:string;source:string;seriesKey?:string;data:ClientInput|EventInput};
 export type KnownClient={id:string;name:string;phone:string|null;archived:number};
 export type KnownEvent=EventDraft;
 export type Prepared={row:ImportRow;state:'ready'|'duplicate'|'error';message:string;client?:ClientInput;event?:EventDraft;conflict?:boolean};
