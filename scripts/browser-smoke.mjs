@@ -64,10 +64,15 @@ try{
  }finally{await second.close();}
  // A new client proposal must appear separately; confirming the proposal alone must not write data.
  await page.goto('http://localhost:8081/training-notes?mode=import',{waitUntil:'domcontentloaded'});
- await page.getByPlaceholder('Имя клиента:',{exact:false}).fill('CI Новый клиент:\nТренировка 25.11.26:\nЖим 60*3*10');
  const inspect=page.getByTestId('inspect-training-note');
+ await inspect.waitFor();
+ await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="inspect-training-note"]');return el&&el.getAttribute('aria-disabled')!=='true'&&!el.hasAttribute('disabled');});
+ const note=page.getByPlaceholder('Имя клиента:',{exact:false});
+ const source='CI Новый клиент:\nТренировка 25.11.26:\nЖим 60*3*10';
+ await note.fill(source);
+ assert.equal(await note.inputValue(),source);
  await inspect.click({timeout:30000});
- await page.getByText('Новый подопечный',{exact:true}).waitFor();
+ await page.getByText('Новый подопечный',{exact:true}).waitFor().catch(async e=>{console.log('Synthetic import diagnostic:',await page.locator('body').innerText());throw e;});
  await page.getByLabel('Имя нового подопечного',{exact:true}).waitFor();
  await page.getByText('Онлайн',{exact:true}).filter({visible:true}).click();
  await page.getByText('Подтвердить создание',{exact:true}).click();
