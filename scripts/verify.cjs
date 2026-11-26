@@ -4,7 +4,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const full = process.argv.includes('--full');
 const checks = [
-  ['Schedule tests (Node 24)', 'node --test tests/schedule.test.mjs tests/import.test.mjs tests/clientDeletion.test.mjs tests/trainingNotes.test.mjs tests/tableLink.test.mjs tests/notificationPreferences.test.mjs tests/calendarViews.test.mjs tests/journalEntry.test.mjs tests/trainingBlocks.test.mjs tests/backup.test.mjs tests/exerciseSearch.test.mjs tests/journalSuggestions.test.mjs tests/workspace.test.mjs tests/trainerAnalytics.test.mjs tests/workoutTemplates.test.mjs tests/restTimer.test.mjs tests/reminderPlans.test.mjs tests/importFileRules.test.mjs tests/officeImport.test.mjs'],
+  ['Schedule tests (Node 24)', 'node --test tests/schedule.test.mjs tests/import.test.mjs tests/clientDeletion.test.mjs tests/trainingNotes.test.mjs tests/tableLink.test.mjs tests/notificationPreferences.test.mjs tests/calendarViews.test.mjs tests/journalEntry.test.mjs tests/trainingBlocks.test.mjs tests/backup.test.mjs tests/exerciseSearch.test.mjs tests/journalSuggestions.test.mjs tests/workspace.test.mjs tests/trainerAnalytics.test.mjs tests/workoutTemplates.test.mjs tests/restTimer.test.mjs tests/reminderPlans.test.mjs tests/importFileRules.test.mjs tests/officeImport.test.mjs tests/draftCommit.test.mjs'],
   ['TypeScript', 'npx --no-install tsc --noEmit'],
   ['ESLint', 'npm run lint'],
   ['Expo dependencies', 'npx --no-install expo install --check'],
