@@ -31,7 +31,11 @@ async function login(email){
  await page.getByText('Войти',{exact:true}).click();
  await page.getByText('Открыть планер',{exact:true}).click();
  await page.getByText('Рабочий день',{exact:true}).waitFor();
- await page.getByText('Подопечные',{exact:true}).first().click();
+ const skip=page.getByText('Пропустить',{exact:true});
+ await skip.waitFor({timeout:4000}).then(()=>skip.click()).catch(()=>{});
+ await page.goto(origin+'/clients',{waitUntil:'domcontentloaded'});
+ await page.getByText('+ Добавить',{exact:true}).waitFor();
+ await page.getByText('Подопечных пока нет',{exact:true}).or(page.getByText('CI Account A',{exact:true})).waitFor();
 }
 async function logout(){
  await page.goto(origin+'/account');
@@ -43,8 +47,6 @@ async function logout(){
 try{
  await page.goto(origin);
  await login('a@example.test');
- const skip=page.getByText('Пропустить',{exact:true});
- if(await skip.isVisible())await skip.click();
  await page.getByText('+ Добавить',{exact:true}).click();
  await page.getByPlaceholder('Иван Иванов').fill('CI Account A');
  await page.getByText('Офлайн',{exact:true}).click();
