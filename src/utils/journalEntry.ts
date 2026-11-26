@@ -59,3 +59,23 @@ export function exerciseSeries(sessions:NoteSession[],name:string):ProgressPoint
  }
  return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
+
+
+// Copy into a new draft; never retain the original date or overwrite the source.
+// For numeric entries the original raw line may contain stale loads; regenerate it on save.
+export function copySessionDraft(session:NoteSession){
+ return {title:session.title,rows:session.exercises.map(e=>({...exerciseInput(e),raw:e.ambiguous?e.raw:''}))};
+}
+export type DailyVolume={date:string;sets:number;reps:number;volume:number};
+export function exerciseVolumeSeries(sessions:NoteSession[],name:string):DailyVolume[]{
+ const key=name.trim().toLocaleLowerCase('ru-RU');
+ const map=new Map<string,DailyVolume>();
+ for(const s of sessions)for(const e of s.exercises){
+  if(e.ambiguous||e.name.trim().toLocaleLowerCase('ru-RU')!==key)continue;
+  const value=e.setDetails?.length?e.setDetails.reduce((sum,x)=>({sets:sum.sets+1,reps:sum.reps+x.reps,volume:sum.volume+x.load*x.reps}),{sets:0,reps:0,volume:0}):e.load!==null&&e.sets!==null&&e.reps!==null?{sets:e.sets,reps:e.sets*e.reps,volume:e.load*e.sets*e.reps}:null;
+  if(!value||!Number.isFinite(value.volume)||!Number.isSafeInteger(value.reps)||!Number.isSafeInteger(value.sets))continue;
+  const prior=map.get(s.date)??{date:s.date,sets:0,reps:0,volume:0};
+  map.set(s.date,{date:s.date,sets:prior.sets+value.sets,reps:prior.reps+value.reps,volume:prior.volume+value.volume});
+ }
+ return [...map.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
