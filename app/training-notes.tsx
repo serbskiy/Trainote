@@ -13,6 +13,7 @@ import {Input} from '@/components/Input';
 import {matchClientName} from '@/utils/clientMatch';
 import {HelpButton} from '@/components/HelpButton';
 import {Button} from '@/components/Button';
+import {pickImportFile} from '@/utils/importFiles';
 import {parseTrainingNote,parseExercise,validateNotePreview,type ParsedNote,type NoteExercise,type NoteSession} from '@/utils/trainingNotes';
 import {getJournal,importTrainingNotes,type JournalSession} from '@/db/trainingNotes';
 function Exercise({exercise:e}:{exercise:NoteExercise}){
@@ -34,6 +35,7 @@ export default function TrainingNotes(){
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
  const refresh=useCallback(async()=>{try{setHistory(await getJournal());setHistoryError('');}catch{setHistoryError('Не удалось загрузить историю');}},[]);
  useFocusEffect(useCallback(()=>{void refresh();},[refresh]));
+ const selectFile=async()=>{if(busy)return;Keyboard.dismiss();setBusy(true);try{const file=await pickImportFile('note');if(!file)return;setSource(file.text);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setError('');setResult('Загружен файл: '+file.name+'. Распознайте заметку перед сохранением.');}catch(e){setError(e instanceof Error?e.message:'Не удалось прочитать файл');}finally{setBusy(false);}};
  const inspect=()=>{if(clientsLoading||clientsError)return;setEditPreview(null);Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');setNewClientModal(!scope&&!clientsLoading&&!!parsed.clientHint&&!matches.length&&!parsed.errors.length);if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
  const save=async()=>{
   if(!preview||preview.errors.length||validateNotePreview(preview.sessions).length||(!selected&&!createNew)||busy)return;
@@ -60,6 +62,7 @@ export default function TrainingNotes(){
     {result?<Text color="success">{result}</Text>:null}
     {mode==='import'?<>
      <Text color="secondary">Вставьте историю одного подопечного. Заголовки тренировок должны содержать даты. Остальные строки сохраняются как исходные записи.</Text>
+     <Button title="Выбрать TXT / MD" variant="secondary" disabled={busy} onPress={()=>void selectFile()}/>
      <Button title="+ Заголовок сегодняшней тренировки" variant="secondary" disabled={busy} onPress={()=>{const [y,m,d]=localDateKey(new Date()).split('-');setSource(v=>'Тренировка '+d+'.'+m+'.'+y+':\n'+v);setPreview(null);}}/>
      <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
      <TouchableOpacity disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} onPress={()=>{setConfirmed(v=>!v);setPreview(null);}} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{confirmed?'☑':'☐'} Три числа означают нагрузку × подходы × повторения</Text><Text variant="caption" color="secondary">По умолчанию распознаём три числа в этом порядке. Снимите отметку, если порядок другой. Два числа и текстовые нагрузки остаются исходным текстом. Единицы и противовес не определяются автоматически.</Text></TouchableOpacity>
