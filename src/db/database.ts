@@ -6,6 +6,7 @@
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { webConnection } from './webConnection';
+import { acquireBrowserDatabaseLease } from './browserDatabaseLease';
 import { workspaceLock } from './workspace';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
 import { normalizePhone, normalizeTelegram } from '@/utils/contacts';
@@ -18,11 +19,13 @@ export type { Client, Workout, Subscription, Notification };
 
 let db: SQLite.SQLiteDatabase | null = null;
 let opening: Promise<SQLite.SQLiteDatabase> | null = null;
+let releaseBrowserLease: (()=>void)|null=null;
 
 export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
   if (db) return db;
   if (!opening) {
     opening = (async () => {
+      if(Platform.OS==='web')releaseBrowserLease=await acquireBrowserDatabaseLease();
       const raw = await SQLite.openDatabaseAsync(workspaceLock.required());
       const connection = Platform.OS === 'web' ? webConnection(raw) : raw;
       try {
@@ -48,7 +51,12 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
         await connection.closeAsync();
         throw e;
       }
-    })().finally(() => { opening = null; });
+    })().catch(error=>{
+      releaseBrowserLease?.();releaseBrowserLease=null;
+      const message=error instanceof Error?error.message:String(error);
+      if(Platform.OS==='web'&&/sqlite3_open_v2|unable to open database|cannot create file|NoModificationAllowedError|OPFS/i.test(message))throw Error('Не удалось открыть локальное хранилище. Закройте другие вкладки Trainote и перезапустите браузер. Не очищайте данные сайта. Код: '+message);
+      throw error;
+    }).finally(() => { opening = null; });
   }
   return opening;
 };
@@ -58,6 +66,7 @@ export const closeDatabase = async (): Promise<void> => {
   if (db) {
     await db.closeAsync();
     db = null;
+    releaseBrowserLease?.();releaseBrowserLease=null;
   }
 };
 
