@@ -1,14 +1,15 @@
+import {loadUnit,type LoadUnit} from './loadUnits.ts';
 import {validDate} from './schedule.ts';
 export type NoteSet={load:number;reps:number};
-export type NoteExercise={raw:string;name:string;load:number|null;sets:number|null;reps:number|null;ambiguous:boolean;setDetails?:NoteSet[]};
+export type NoteExercise={raw:string;name:string;load:number|null;sets:number|null;reps:number|null;ambiguous:boolean;unit?:LoadUnit;setDetails?:NoteSet[]};
 export type NoteSession={date:string;title:string;exercises:NoteExercise[]};
 export type ParsedNote={clientHint:string;sessions:NoteSession[];errors:string[]};
 export function parseExercise(raw:string,confirmedOrder:boolean):NoteExercise{
  const line=raw.trim();
- const triple=line.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)(?:\s*кг)?\s*[*×xх]\s*(\d+)\s*[*×xх]\s*(\d+)\s*$/iu);
+ const triple=line.match(/^(.*?)\s+(\d+(?:[.,]\d+)?)(?:\s*(кг|kg|lb|lbs|фунт(?:ов|а)?))?\s*[*×xх]\s*(\d+)\s*[*×xх]\s*(\d+)\s*$/iu);
  if(triple&&confirmedOrder){
-  const load=Number(triple[2].replace(',','.')),sets=Number(triple[3]),reps=Number(triple[4]);
-  if(triple[1].trim()&&Number.isFinite(load)&&load>=0&&Number.isSafeInteger(sets)&&sets>0&&Number.isSafeInteger(reps)&&reps>0)return {raw:line,name:triple[1].trim(),load,sets,reps,ambiguous:false};
+  const load=Number(triple[2].replace(',','.')),sets=Number(triple[4]),reps=Number(triple[5]),unit:LoadUnit=triple[3]?/^(кг|kg)$/i.test(triple[3])?'kg':'lb':'unspecified';
+  if(triple[1].trim()&&Number.isFinite(load)&&load>=0&&Number.isSafeInteger(sets)&&sets>0&&Number.isSafeInteger(reps)&&reps>0)return {raw:line,name:triple[1].trim(),load,sets,reps,ambiguous:false,...(unit!=='unspecified'?{unit}:{})};
  }
  return {raw:line,name:triple?.[1]?.trim()||line,load:null,sets:null,reps:null,ambiguous:true};
 }
@@ -37,7 +38,13 @@ export function parseTrainingNote(source:string,confirmedOrder=true):ParsedNote{
  return result;
 }
 export function sessionFingerprint(s:NoteSession){
- return JSON.stringify([s.date,s.title.trim().toLowerCase(),s.exercises.map(e=>{const raw=e.raw.trim().replace(/\s+/g,' ').toLowerCase();return e.setDetails?.length?[raw,e.name.trim().toLowerCase(),e.setDetails.map(x=>[x.load,x.reps])]:raw;})]);
+ return JSON.stringify([s.date,s.title.trim().toLowerCase(),s.exercises.map(e=>{const raw=e.raw.trim().replace(/\s+/g,' ').toLowerCase();const unit=loadUnit(e.unit);
+  if(e.setDetails?.length)return unit==='unspecified'?[raw,e.name.trim().toLowerCase(),e.setDetails.map(x=>[x.load,x.reps])]:[raw,e.name.trim().toLowerCase(),e.setDetails.map(x=>[x.load,x.reps]),unit];
+  // Preserve old note fingerprints when text encodes the same numeric values.
+  if(e.ambiguous)return raw;
+  const parsed=parseExercise(e.raw,true);
+  if(!parsed.ambiguous&&parsed.name.trim().toLowerCase()===e.name.trim().toLowerCase()&&parsed.load===e.load&&parsed.sets===e.sets&&parsed.reps===e.reps&&loadUnit(parsed.unit)===unit)return raw;
+  return [raw,e.name.trim().toLowerCase(),e.load,e.sets,e.reps,unit];})]);
 }
 
 
