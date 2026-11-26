@@ -1,5 +1,5 @@
 import {FormScroll} from '@/components/FormScroll';
-import React,{useState,useCallback} from 'react';
+import React,{useState,useCallback,useRef} from 'react';
 import {View,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform,Modal} from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -35,14 +35,15 @@ export default function TrainingNotes(){
  const [createNew,setCreateNew]=useState(false),[newName,setNewName]=useState(''),[newFormat,setNewFormat]=useState<'online'|'offline'|''>('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[result,setResult]=useState('');
  const [summaries,setSummaries]=useState<JournalSummary[]>([]),[loadedScope,setLoadedScope]=useState<string|null>(null);
+ const pageRequest=useRef(0);
  const [page,setPage]=useState(0),[hasMore,setHasMore]=useState(false),[pageBusy,setPageBusy]=useState(false);
  const [history,setHistory]=useState<JournalSession[]>([]),[historyError,setHistoryError]=useState('');
- useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{if(scope){const h=await getJournalPage(scope);if(active){setHistory(h.sessions);setHasMore(h.hasMore);setPage(0);}}else{const h=await getJournalSummaries();if(active)setSummaries(h);}if(active){setHistoryError('');setLoadedScope(scope);}}catch{if(active){setHistoryError('Не удалось загрузить историю');setLoadedScope(scope);}}};void load();return()=>{active=false;};},[scope]));
- const loadPage=async(next:number)=>{if(!scope||next<0||pageBusy||busy)return;setPageBusy(true);setHistoryError('');try{const h=await getJournalPage(scope,next);if(!h.sessions.length&&next>0){setHasMore(false);return;}setHistory(h.sessions);setHasMore(h.hasMore);setPage(next);}catch{setHistoryError('Не удалось загрузить страницу');}finally{setPageBusy(false);}};
+ useFocusEffect(useCallback(()=>{let active=true;pageRequest.current++;setPageBusy(false);setLoadedScope(null);const load=async()=>{try{if(scope){const h=await getJournalPage(scope);if(active){setHistory(h.sessions);setHasMore(h.hasMore);setPage(0);}}else{const h=await getJournalSummaries();if(active)setSummaries(h);}if(active){setHistoryError('');setLoadedScope(scope);}}catch{if(active){setHistoryError('Не удалось загрузить историю');setLoadedScope(scope);}}};void load();return()=>{active=false;pageRequest.current++;};},[scope]));
+ const loadPage=async(next:number)=>{if(!scope||next<0||pageBusy||busy||loadedScope!==scope)return;const request=++pageRequest.current;setPageBusy(true);setHistoryError('');try{const h=await getJournalPage(scope,next);if(request!==pageRequest.current)return;if(!h.sessions.length&&next>0){setHasMore(false);return;}setHistory(h.sessions);setHasMore(h.hasMore);setPage(next);}catch{if(request===pageRequest.current)setHistoryError('Не удалось загрузить страницу');}finally{if(request===pageRequest.current)setPageBusy(false);}};
  const selectFile=async()=>{if(busy)return;Keyboard.dismiss();setBusy(true);try{const file=await pickImportFile('note');if(!file)return;setSource(file.text);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setError('');setResult('Загружен файл: '+file.name+'. Распознайте заметку перед сохранением.');}catch(e){setError(e instanceof Error?e.message:'Не удалось прочитать файл');}finally{setBusy(false);}};
  const inspect=()=>{if(clientsLoading||clientsError)return;setEditPreview(null);Keyboard.dismiss();setError('');setResult('');try{const parsed=parseTrainingNote(source,confirmed);setPreview(parsed);setCreateNew(false);setNewName(parsed.clientHint);setNewFormat('');const matches=matchClientName(parsed.clientHint,[...clients,...archivedClients]);setSelected(scope?scope:matches.length===1&&!matches[0].archived?matches[0].id:'');setNewClientModal(!scope&&!clientsLoading&&!!parsed.clientHint&&!matches.length&&!parsed.errors.length);if(scope&&parsed.clientHint&&!matches.some(c=>c.id===scope)){setError('Имя в заметке не совпадает с выбранным подопечным. Проверьте текст.');setPreview(null);}}catch(e){setPreview(null);setError(e instanceof Error?e.message:'Ошибка разбора');}};
  const save=async()=>{
-  if(!preview||preview.errors.length||validateNotePreview(preview.sessions).length||(!selected&&!createNew)||busy)return;
+  if(!preview||preview.errors.length||validateNotePreview(preview.sessions).length||(!selected&&!createNew)||busy||pageBusy)return;
   setBusy(true);setError('');
   try{const r=await importTrainingNotes(selected,preview.sessions,createNew?newName:undefined,createNew&&newFormat?newFormat:undefined);if(createNew)await refreshClients();setCreateNew(false);setScope(r.clientId);setSelected(r.clientId);setResult('Добавлено тренировок: '+r.inserted+'. Пропущено дублей: '+r.duplicates);setPreview(null);setSource('');const first=await getJournalPage(r.clientId);setHistory(first.sessions);setHasMore(first.hasMore);setPage(0);setLoadedScope(r.clientId);setHistoryError('');setMode('history');}
   catch(e){setError(e instanceof Error?e.message:'Ошибка сохранения');}finally{setBusy(false);}
@@ -50,7 +51,7 @@ export default function TrainingNotes(){
  const changeSession=(index:number,fn:(s:NoteSession)=>NoteSession)=>setPreview(old=>old?{...old,sessions:old.sessions.map((s,i)=>i===index?fn(s):s)}:null);
  const previewIssues=preview?validateNotePreview(preview.sessions):[];
  const choose=(id:string)=>{setSelected(id);setCreateNew(false);};
- const chip=(label:string,active:boolean,onPress:()=>void,key=label)=><TouchableOpacity key={key} disabled={busy} accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={{padding:10,borderRadius:10,backgroundColor:active?colors.accent:colors.surface}}><Text variant="bodySmall" color={active?'inverse':'primary'}>{label}</Text></TouchableOpacity>;
+ const chip=(label:string,active:boolean,onPress:()=>void,key=label)=><TouchableOpacity key={key} disabled={busy||pageBusy} accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={{padding:10,borderRadius:10,backgroundColor:active?colors.accent:colors.surface}}><Text variant="bodySmall" color={active?'inverse':'primary'}>{label}</Text></TouchableOpacity>;
  const client=clients.find(c=>c.id===selected);
  const matches=preview?matchClientName(preview.clientHint,[...clients,...archivedClients]):[];
  const nameConflict=matchClientName(newName,[...clients,...archivedClients]).length>0;
