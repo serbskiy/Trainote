@@ -10,7 +10,7 @@ export async function snapshot(db:BackupConnection):Promise<Backup>{
   const rows=await db.all<BackupRow>('SELECT '+columns(table).join(',')+' FROM '+table);
   tables[table]=rows.map(row=>({...row}));
  }
- return {format:'trainote-backup',version:5,createdAt:new Date().toISOString(),tables};
+ return {format:'trainote-backup',version:6,createdAt:new Date().toISOString(),tables};
 }
 export async function replaceFromBackup(db:BackupConnection,input:Backup){
  const backup=parseBackup(JSON.stringify(input));
