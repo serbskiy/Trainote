@@ -1,7 +1,7 @@
 import {loadUnit,type LoadUnit} from './loadUnits.ts';
 import {validDate} from './schedule.ts';
 export type NoteSet={load:number;reps:number};
-export type NoteExercise={raw:string;name:string;load:number|null;sets:number|null;reps:number|null;ambiguous:boolean;unit?:LoadUnit;setDetails?:NoteSet[]};
+export type NoteExercise={raw:string;name:string;load:number|null;sets:number|null;reps:number|null;ambiguous:boolean;catalogId?:string;unit?:LoadUnit;setDetails?:NoteSet[]};
 export type NoteSession={date:string;title:string;exercises:NoteExercise[]};
 export type ParsedNote={clientHint:string;sessions:NoteSession[];errors:string[]};
 export function parseExercise(raw:string,confirmedOrder:boolean):NoteExercise{
