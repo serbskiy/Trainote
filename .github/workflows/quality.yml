@@ -46,7 +46,11 @@ jobs:
           node scripts/browser-smoke.mjs || { cat /tmp/trainote-metro.log; exit 1; }
 
   web-auth:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -62,7 +66,11 @@ jobs:
           EXPO_PUBLIC_ALLOW_LOCAL_AUTH: 'true'
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
+        if: runner.os == 'Linux'
+      - run: npx playwright install chromium
+        if: runner.os == 'Windows'
       - name: Authenticated workspace smoke (synthetic auth)
+        shell: bash
         run: |
           node scripts/serve-desktop.cjs dist/verify-auth > /tmp/trainote-auth.log 2>&1 &
           pid=$!
