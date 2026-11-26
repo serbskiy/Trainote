@@ -32,7 +32,12 @@ try{
  await page.getByText('Прогресс',{exact:true}).first().click();
  await page.getByPlaceholder('Поиск подопечного').fill('CI тестовый');
  await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
- await page.getByText('Тренировок в истории',{exact:true}).waitFor();
+ await page.getByText('Тренировок за период',{exact:true}).waitFor();
+ await page.getByText('Период анализа',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'30 дней',exact:true}).click();
+ await page.getByText('Тренировок за период',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Вся история',exact:true}).click();
+ await page.getByText('Тренировок за период',{exact:true}).waitFor();
  await page.getByText('Нет подтверждённых числовых записей для этого подопечного.',{exact:true}).waitFor();
  await page.getByText('Тренировочный дневник',{exact:true}).click();
  await page.waitForURL(url=>url.pathname.endsWith('/training-notes')&&url.searchParams.has('clientId'));
