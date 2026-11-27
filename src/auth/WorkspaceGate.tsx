@@ -11,11 +11,14 @@ import {Text} from '@/components/Text';
 import AccountScreen from '../../app/account';
 
 type Gate={kind:'loading'|'signedOut'|'recovery'|'restart'|'error'}|{kind:'active';owner:string|null};
-// Unconfigured installations retain the old standalone database, including browser CI.
-if(!supabase&&!authMisconfigured)workspaceLock.select(null);
 export function WorkspaceGate({children}:{children:ReactNode}){
  const {colors}=useTheme();
- const [gate,setGate]=useState<Gate>(()=>authMisconfigured?{kind:'error'}:supabase?{kind:'loading'}:{kind:'active',owner:null});
+ const [gate,setGate]=useState<Gate>(()=>{
+  if(authMisconfigured)return {kind:'error'};
+  if(supabase)return {kind:'loading'};
+  // Standalone scope is selected only after the outer native startup gate opens.
+  try{workspaceLock.select(null);return {kind:'active',owner:null};}catch{return {kind:'error'};}
+ });
  const ownerRef=useRef<string|null>(null);
  useEffect(()=>{
   const client=supabase;if(!client)return;
