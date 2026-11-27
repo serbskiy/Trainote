@@ -24,21 +24,25 @@ export async function prepareNativeArchive(){
  nativeOnly();
  const credentials=await newArchiveCredentials();
  let used=false;
- return {...credentials,async exportFile(cancel?:ArchiveCancel){
+ return {...credentials,async exportFile(cancel?:ArchiveCancel,assertAccess:()=>void=()=>{}){
   if(used)throw Error('Archive credentials already used');used=true;
-  checkArchiveCancel(cancel);
+  const guard=()=>{checkArchiveCancel(cancel);assertAccess();};
+  guard();
   const crypto=await nativeArchiveCrypto(credentials.recoveryKey);
+  guard();
   const db=await getDatabase();
+  guard();
   const file=new File(Paths.cache,'trainote-'+credentials.id+'.archive');
   let created=false;
   try{
    file.create({overwrite:false});created=true;
    await db.withExclusiveTransactionAsync(async tx=>{
-    const conn=adapter(tx);
+    const base=adapter(tx);
+    const conn:BackupConnection={all:async<T>(sql:string,params:(string|number|null)[]=[])=>{guard();const value=await base.all<T>(sql,params);guard();return value;},run:async(sql,params=[])=>{guard();const value=await base.run(sql,params);guard();return value;}};
     await validateArchiveDatabase(conn);
-    await withArchiveFileWriter(()=>file.open(FileMode.WriteOnly),write=>writeArchive(credentials.id,archiveBatches(conn),crypto,write),cancel);
+    await withArchiveFileWriter(()=>file.open(FileMode.WriteOnly),write=>writeArchive(credentials.id,archiveBatches(conn),crypto,async line=>{guard();await write(line);guard();}),cancel);
    });
-   checkArchiveCancel(cancel);
+   guard();
    // Only completed ciphertext file is returned. Caller must remove it after sharing.
    return file;
   }catch(error){

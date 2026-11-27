@@ -4,9 +4,9 @@ import {supabase,authMisconfigured,authIssuer} from './client';
 import {maintenanceStorage} from './maintenanceStorage';
 import {deletionStorage} from './deletionStorage';
 import {recoveryPending} from './recoveryState';
-import {createMaintenanceStartup,type MaintenanceIntent,type MaintenanceIdentity} from './maintenanceStartup';
+import {createMaintenanceStartup,identityMatches,type MaintenanceIntent,type MaintenanceIdentity} from './maintenanceStartup';
 import {createMaintenanceAuthFence} from './maintenanceAuthFence';
-import {workspaceLock} from '../db/workspace';
+import {workspaceLock,workspaceFileName} from '../db/workspace';
 export function createNativeMaintenanceRuntime(intent:MaintenanceIntent,onRevoked:()=>void){
  if(Platform.OS==='web'||authMisconfigured)throw Error('Maintenance unavailable');
  let stopped=false;
@@ -26,10 +26,14 @@ export function createNativeMaintenanceRuntime(intent:MaintenanceIntent,onRevoke
   fence.verify(data.user.id);
   return {kind:'account',owner:data.user.id,issuer:authIssuer};
  }
- const controller=createMaintenanceStartup(workspaceLock,maintenanceStorage,verify,async()=>stopped||await deletionStorage.read()!==null||await recoveryPending());
+ const blockers=async()=>stopped||await deletionStorage.read()!==null||await recoveryPending();
+ const controller=createMaintenanceStartup(workspaceLock,maintenanceStorage,verify,blockers);
+ function assertCurrent(){if(stopped||workspaceLock.current()!==workspaceFileName(intent.owner))throw Error('Workspace unavailable');fence?.assert();}
  revokeController=controller.revoke;
  return {
   controller,
+  assertCurrent,
+  async verifyCurrent(){assertCurrent();if(await blockers()||!identityMatches(intent,await verify())||await blockers())throw Error('Workspace unavailable');assertCurrent();},
   dispose(){stopped=true;controller.revoke();subscription?.unsubscribe();},
  };
 }

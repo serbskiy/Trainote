@@ -19,14 +19,14 @@ export function MaintenanceRestoreScreen({runtime,lease,onExit}:{runtime:ReturnT
  const [file,setFile]=useState<File|null>(null),[key,setKey]=useState('');
  const [preview,setPreview]=useState<RestorePreview|null>(null),[busy,setBusy]=useState(false);
  const [message,setMessage]=useState(''),[error,setError]=useState(''),[committed,setCommitted]=useState(false);
- const alive=useRef(false),running=useRef(false);
- useEffect(()=>{alive.current=true;return()=>{alive.current=false;flow.cancel();};},[flow]);
+ const alive=useRef(false),running=useRef(false),generation=useRef(0);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;generation.current++;flow.cancel();};},[flow]);
  async function run(work:()=>Promise<void>){
-  if(running.current)return;running.current=true;setBusy(true);setError('');
+  if(!alive.current||running.current)return;running.current=true;setBusy(true);setError('');
   try{await work();}catch{if(alive.current)setError('Операция не завершена. Проверьте файл, ключ и доступ к аккаунту. Если запись была начата, перезапустите приложение и проверьте данные.');}
   finally{running.current=false;if(alive.current)setBusy(false);}
  }
- function reset(){flow.cancel();setPreview(null);setMessage('');}
+ function reset(){generation.current++;flow.cancel();setPreview(null);setMessage('');}
  async function pick(){
   reset();setFile(null);setKey('');
   const result=await File.pickFileAsync({multipleFiles:false});
@@ -41,8 +41,10 @@ export function MaintenanceRestoreScreen({runtime,lease,onExit}:{runtime:ReturnT
  }
  function confirm(mode:RestoreMode){
   if(!preview||running.current)return;
+  const token=generation.current;
   Alert.alert(mode==='replace'?'Заменить все рабочие данные?':'Перенести в пустое пространство?',mode==='replace'?'Текущие данные будут заменены. Убедитесь, что у вас есть отдельная резервная копия.':'Перенос разрешён только в полностью пустую базу.',[{text:'Отмена',style:'cancel'},{text:mode==='replace'?'Заменить':'Перенести',style:mode==='replace'?'destructive':'default',onPress:()=>void run(async()=>{
-   setPreview(null);await flow.restore(mode,true);
+   if(token!==generation.current||!alive.current)return;
+   generation.current++;setPreview(null);await flow.restore(mode,true);
    if(alive.current){setCommitted(true);setMessage('Данные восстановлены. Выйдите из обслуживания и перезапустите приложение.');}
   })}]);
  }
@@ -66,7 +68,7 @@ export function MaintenanceRestoreScreen({runtime,lease,onExit}:{runtime:ReturnT
      <Button title="Заменить данные" variant="danger" disabled={busy} onPress={()=>confirm('replace')}/>
     </View>}
    </>}
-   {busy&&<Button title="Запросить отмену" variant="secondary" onPress={()=>{flow.cancel();setPreview(null);setMessage('Отмена запрошена. Дождитесь завершения операции.');}}/>}
+   {busy&&<Button title="Запросить отмену" variant="secondary" onPress={()=>{generation.current++;flow.cancel();setPreview(null);setMessage('Отмена запрошена. Дождитесь завершения операции.');}}/>}
    {message?<Text color="secondary">{message}</Text>:null}{error?<Text color="error">{error}</Text>:null}
    <Button title="Выйти из обслуживания" disabled={busy} onPress={()=>void run(exit)}/>
   </FormScroll>

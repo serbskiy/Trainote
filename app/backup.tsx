@@ -15,13 +15,18 @@ import {Alert} from '@/utils/platformAlert';
 import {exportBackup,restoreBackup,transferBackup} from '@/db/backup';
 import {parseBackup,backupSummary,MAX_BACKUP_LENGTH,type Backup} from '@/utils/backup';
 import {saveBackupFile,openBackupFile} from '@/utils/backupFiles';
+import {nativeArchiveEnabled} from '@/auth/archiveFeature';
+import {prepareArchiveExport,requestNativeMaintenance} from '@/auth/archiveAccess';
 export default function BackupScreen(){
  const {colors,spacing}=useTheme(),router=useRouter(),{refresh}=useClients();
  const [raw,setRaw]=useState(''),[preview,setPreview]=useState<Backup|null>(null),[saved,setSaved]=useState(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const web=Platform.OS==='web';
+ const [archive,setArchive]=useState<Awaited<ReturnType<typeof prepareArchiveExport>>|null>(null);
+ const [archiveConfirm,setArchiveConfirm]=useState(''),[archiveSaved,setArchiveSaved]=useState(false),[restartRequired,setRestartRequired]=useState(false);
+ const archiveCancel=useRef<{aborted:boolean}|null>(null),archiveBusy=useRef(false);
  const alive=useRef(true),request=useRef(0);
- useEffect(()=>{alive.current=true;request.current++;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{alive.current=true;request.current++;return()=>{alive.current=false;if(archiveCancel.current)archiveCancel.current.aborted=true;};},[]);
  const [generatedKey,setGeneratedKey]=useState(''),[keyConfirm,setKeyConfirm]=useState(''),[keySaved,setKeySaved]=useState(false);
  const [encrypted,setEncrypted]=useState<EncryptedBackup|null>(null),[restoreKey,setRestoreKey]=useState('');
  const generate=async()=>{if(busy)return;setBusy(true);setError('');setMessage('');setKeyConfirm('');setKeySaved(false);setGeneratedKey('');try{const key=await newBackupKey();if(alive.current)setGeneratedKey(key);}catch{if(alive.current)setError('Не удалось создать ключ. Защищённая копия не создана.');}finally{if(alive.current)setBusy(false);}};
@@ -48,11 +53,41 @@ export default function BackupScreen(){
   try{await restoreBackup(preview);await refresh();change('');setMessage('Данные восстановлены. Проверьте календарь и подопечных.');}
   catch(e){setError(e instanceof Error?e.message:'Восстановление не выполнено');}finally{setBusy(false);}
  };
+ const clearArchive=()=>{setArchive(null);setArchiveConfirm('');setArchiveSaved(false);};
+ async function archiveAction(work:()=>Promise<void>){
+  if(!alive.current||busy||archiveBusy.current||restartRequired)return;
+  archiveBusy.current=true;setBusy(true);setError('');setMessage('');
+  try{await work();}catch{if(alive.current)setError('Не удалось завершить операцию с большим архивом. Проверьте подключение, ключ и свободное место.');}
+  finally{archiveBusy.current=false;if(alive.current)setBusy(false);}
+ }
+ const generateArchive=()=>archiveAction(async()=>{
+  clearArchive();const draft=await prepareArchiveExport();if(alive.current)setArchive(draft);
+ });
+ const shareArchive=()=>archiveAction(async()=>{
+  if(!archive)return;
+  const token={aborted:false};archiveCancel.current=token;
+  try{const shared=await archive.share(archiveConfirm,archiveSaved,token);if(alive.current)setMessage(shared?'Архив передан системному меню. Проверьте выбранное место сохранения.':'Сохранение отменено.');}
+  finally{archiveCancel.current=null;if(alive.current)clearArchive();}
+ });
+ const scheduleRestore=()=>Alert.alert('Запустить обслуживание?','Сохраните отдельную копию текущих данных. После полного перезапуска приложения откроется изолированный режим восстановления.',[{text:'Отмена',style:'cancel'},{text:'Продолжить',onPress:()=>void archiveAction(async()=>{await requestNativeMaintenance();if(alive.current){setRestartRequired(true);clearArchive();setMessage('Запрос сохранён. Полностью закройте приложение и откройте снова.');}})}]);
  const summary=preview?backupSummary(preview):null;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>Резервные копии</Text><HelpButton topic="backup"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
    <Text color="secondary">Сохраните рабочие данные локально и перенесите их на другое устройство. Это не автоматическая синхронизация.</Text>
+   {nativeArchiveEnabled&&<View style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
+    <Text variant="h4">Большие архивы (тестовый режим)</Text>
+    <Text color="warning" variant="caption">Только для тестовой сборки. Используйте синтетические данные.</Text>
+    {!archive?<Button title="Создать ключ большого архива" disabled={busy||restartRequired} onPress={()=>void generateArchive()}/>:<>
+     <Text variant="label">Сохраните ключ отдельно от файла</Text><NativeText selectable style={{color:colors.textPrimary}}>{archive.recoveryKey}</NativeText>
+     <Input label="Подтвердите сохранённый ключ" value={archiveConfirm} onChangeText={setArchiveConfirm} secureTextEntry autoCorrect={false} autoCapitalize="none" disabled={busy}/>
+     <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:archiveSaved}} disabled={busy} onPress={()=>setArchiveSaved(v=>!v)}><Text>{archiveSaved?'☑':'☐'} Ключ сохранён отдельно</Text></TouchableOpacity>
+     <Button title="Сохранить большой архив" disabled={busy||!archiveSaved||archiveConfirm.trim().toLowerCase()!==archive.recoveryKey} onPress={()=>void shareArchive()}/>
+     <Button title="Отмена" variant="ghost" disabled={busy} onPress={clearArchive}/>
+    </>}
+    {busy&&archiveCancel.current?<Button title="Запросить отмену" variant="secondary" onPress={()=>{if(archiveCancel.current)archiveCancel.current.aborted=true;}}/>:null}
+    <Button title="Восстановить большой архив" variant="secondary" disabled={busy||restartRequired} onPress={scheduleRestore}/>
+   </View>}
    <View style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
     <Text variant="h4">Создать копию</Text>
     <Text variant="bodySmall" color="secondary">Подопечные, календарь, дневник, блоки, списания и история уведомлений. Тема и разрешения устройства не входят в копию.</Text>

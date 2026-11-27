@@ -9,6 +9,7 @@ import {parseMaintenanceIntent} from './maintenanceStartup';
 import {createNativeMaintenanceRuntime} from './maintenanceRuntime';
 import {MaintenanceRestoreScreen} from './MaintenanceRestoreScreen';
 import {Alert} from '@/utils/platformAlert';
+import {nativeArchiveEnabled} from './archiveFeature';
 import type {MaintenanceLease} from '../db/workspace';
 type Runtime=ReturnType<typeof createNativeMaintenanceRuntime>;
 type State='loading'|'normal'|'maintenance'|'blocked'|'restart';
@@ -19,7 +20,7 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
  const [state,setState]=useState<State>(()=>Platform.OS==='web'?'normal':'loading');
  const [busy,setBusy]=useState(false);
  const settling=useRef(false),canceling=useRef(false);
- const enabled=__DEV__&&process.env.EXPO_PUBLIC_ENABLE_NATIVE_ARCHIVE_RESTORE==='true';
+ const enabled=nativeArchiveEnabled;
  const active=useRef<{runtime:Runtime;lease:MaintenanceLease}|null>(null);
  useEffect(()=>{
   if(Platform.OS==='web')return;
@@ -60,7 +61,7 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{flex:1,justifyContent:'center',padding:24,gap:16}}>
    <Text variant="h2" align="center">{state==='loading'?'Проверяем рабочее пространство…':state==='maintenance'?'Режим обслуживания':state==='restart'?'Перезапустите приложение':'Обслуживание приостановлено'}</Text>
-   <Text color="secondary" align="center">{state==='loading'?'Рабочая база ещё не открыта.':state==='maintenance'?'Аккаунт проверен. Обычная рабочая база заблокирована. Восстановление больших архивов пока не активировано.':state==='restart'?'Полностью закройте приложение и откройте снова. Данные не изменены.':'Не удалось подтвердить доступ. Не очищайте хранилище. Проверьте подключение и перезапустите приложение.'}</Text>
+   <Text color="secondary" align="center">{state==='loading'?'Рабочая база ещё не открыта.':state==='maintenance'?'Аккаунт проверен. Обычная рабочая база заблокирована. Восстановление больших архивов пока не активировано.':state==='restart'?'Полностью закройте приложение и откройте снова. Данные обслуживания больше не открыты.':'Не удалось подтвердить доступ. Не очищайте хранилище. Проверьте подключение и перезапустите приложение.'}</Text>
    {state==='maintenance'?<Button title="Выйти из обслуживания" loading={busy} onPress={()=>void exit()}/>:null}
    {state==='blocked'&&!active.current?<Button title="Отменить запрос обслуживания" variant="secondary" loading={busy} onPress={()=>Alert.alert('Отменить обслуживание?','Удаляется только запрос на обслуживание. Рабочая база и состояние удаления аккаунта не меняются.',[{text:'Назад',style:'cancel'},{text:'Отменить запрос',onPress:()=>void discardIntent()}])}/>:null}
   </View>
