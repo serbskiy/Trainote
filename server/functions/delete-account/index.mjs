@@ -22,4 +22,5 @@ const handler=createDeleteAccountHandler({
   if(error)throw Error('Account deletion not confirmed');
  },
 });
-Deno.serve(handler);
+// Deployment alone must not enable destructive actions before the release checklist is approved.
+Deno.serve(req=>Deno.env.get('TRAINOTE_ENABLE_ACCOUNT_DELETION')==='true'?handler(req):new Response(JSON.stringify({code:'deletion_disabled'}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}}));
