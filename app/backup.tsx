@@ -1,11 +1,14 @@
 import {FormScroll} from '@/components/FormScroll';
-import React,{useState} from 'react';
-import {KeyboardAvoidingView,View,TextInput,Platform,TouchableOpacity} from 'react-native';
+import React,{useState,useRef,useEffect} from 'react';
+import {KeyboardAvoidingView,View,TextInput,Platform,TouchableOpacity,Text as NativeText} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
+import {Input} from '@/components/Input';
+import {newBackupKey,encryptBackup,decryptBackup} from '@/utils/backupCrypto';
+import {parseEncryptedBackup,normalizeBackupKey,type EncryptedBackup} from '@/utils/backupEnvelope';
 import {Button} from '@/components/Button';
 import {HelpButton} from '@/components/HelpButton';
 import {Alert} from '@/utils/platformAlert';
@@ -17,16 +20,24 @@ export default function BackupScreen(){
  const [raw,setRaw]=useState(''),[preview,setPreview]=useState<Backup|null>(null),[saved,setSaved]=useState(false);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const web=Platform.OS==='web';
- const change=(v:string)=>{setRaw(v);setPreview(null);setSaved(false);setError('');setMessage('');};
+ const alive=useRef(true),request=useRef(0);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;request.current++;};},[]);
+ const [generatedKey,setGeneratedKey]=useState(''),[keyConfirm,setKeyConfirm]=useState(''),[keySaved,setKeySaved]=useState(false);
+ const [encrypted,setEncrypted]=useState<EncryptedBackup|null>(null),[restoreKey,setRestoreKey]=useState('');
+ const generate=async()=>{if(busy)return;setBusy(true);setError('');setMessage('');setKeyConfirm('');setKeySaved(false);setGeneratedKey('');try{const key=await newBackupKey();if(alive.current)setGeneratedKey(key);}catch{if(alive.current)setError('Не удалось создать ключ. Защищённая копия не создана.');}finally{if(alive.current)setBusy(false);}};
+ const clearKey=()=>{setGeneratedKey('');setKeyConfirm('');setKeySaved(false);};
+ const change=(v:string)=>{request.current++;setEncrypted(null);setRestoreKey('');setRaw(v);setPreview(null);setSaved(false);setError('');setMessage('');};
  const exportCopy=async()=>{
-  if(busy)return;setBusy(true);setError('');setMessage('');
-  try{const data=await exportBackup();const done=await saveBackupFile(data);if(done)setMessage(web?'Файл подготовлен к скачиванию. Проверьте папку загрузок.':Platform.OS==='ios'?'Файл передан системному меню. Проверьте выбранное место сохранения.':'Файл сохранён в выбранной папке.');else setMessage('Сохранение отменено.');}
+  if(busy||!generatedKey||!keySaved)return;setBusy(true);setError('');setMessage('');
+  try{if(normalizeBackupKey(keyConfirm)!==generatedKey)throw Error('Ключи не совпадают. Проверьте сохранённый ключ.');const data=await encryptBackup(await exportBackup(),generatedKey);if(!alive.current)return;const done=await saveBackupFile(data);if(!alive.current)return;if(done){clearKey();setMessage(web?'Файл подготовлен к скачиванию. Проверьте папку загрузок.':Platform.OS==='ios'?'Файл передан системному меню. Проверьте выбранное место сохранения.':'Файл сохранён в выбранной папке.');}else setMessage('Сохранение отменено.');}
   catch(e){setError(e instanceof Error?e.message:'Не удалось создать копию');}finally{setBusy(false);}
  };
  const inspect=(value=raw)=>{
   setPreview(null);setSaved(false);setError('');setMessage('');
-  try{setPreview(parseBackup(value));}catch(e){setError(e instanceof Error?e.message:'Ошибка копии');}
+  try{const envelope=parseEncryptedBackup(value);setEncrypted(envelope);setRestoreKey('');if(!envelope)setPreview(parseBackup(value));}catch(e){setError(e instanceof Error?e.message:'Ошибка копии');}
  };
+ const selectFile=()=>{const token=++request.current;setError('');void openBackupFile(v=>{if(!alive.current||token!==request.current)return;change('');inspect(v);},e=>{if(alive.current&&token===request.current)setError(e);});};
+ const unlock=async()=>{if(!encrypted||busy)return;const token=++request.current;setBusy(true);setError('');setPreview(null);setSaved(false);try{const data=await decryptBackup(encrypted,restoreKey);const verified=parseBackup(data);if(alive.current&&token===request.current){setPreview(verified);setEncrypted(null);setRestoreKey('');}}catch(e){if(alive.current&&token===request.current)setError(e instanceof Error?e.message:'Не удалось открыть копию');}finally{if(alive.current)setBusy(false);}};
  const transfer=async()=>{
   if(!preview||busy)return;setBusy(true);setError('');
   try{await transferBackup(preview);await refresh();change('');setMessage('Данные перенесены в пустое рабочее пространство. Исходный файл сохранён.');}
@@ -45,15 +56,21 @@ export default function BackupScreen(){
    <View style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
     <Text variant="h4">Создать копию</Text>
     <Text variant="bodySmall" color="secondary">Подопечные, календарь, дневник, блоки, списания и история уведомлений. Тема и разрешения устройства не входят в копию.</Text>
-    <Text color="warning" variant="caption">Копия не зашифрована и содержит личные данные. Храните её в защищённом месте, не отправляйте посторонним.</Text>
-    <Button title={web?'Скачать резервную копию':'Сохранить файл резервной копии'} loading={busy} onPress={()=>void exportCopy()}/>
+    <Text color="secondary" variant="caption">Новые копии защищены AES-256-GCM. Для каждой копии создаётся отдельный ключ. Сохраните его в менеджере паролей отдельно от файла. Без ключа восстановление невозможно.</Text>
+    {!generatedKey?<Button title="Создать ключ защищённой копии" loading={busy} onPress={()=>void generate()}/>:<>
+     <Text variant="label">Ключ восстановления (не отправляйте вместе с файлом)</Text><NativeText selectable testID="backup-recovery-key" style={{color:colors.textPrimary,fontSize:16,letterSpacing:1}}>{generatedKey}</NativeText>
+     <Input label="Вставьте сохранённый ключ" value={keyConfirm} onChangeText={setKeyConfirm} secureTextEntry autoCorrect={false} autoCapitalize="none" disabled={busy}/>
+     <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:keySaved}} disabled={busy} onPress={()=>setKeySaved(v=>!v)}><Text>{keySaved?'☑':'☐'} Я сохранил ключ отдельно от копии</Text></TouchableOpacity>
+     <Button title={web?'Скачать защищённую копию':'Сохранить защищённую копию'} loading={busy} disabled={!keySaved||keyConfirm.trim().toLowerCase()!==generatedKey} onPress={()=>void exportCopy()}/><Button title="Отмена" variant="ghost" disabled={busy} onPress={clearKey}/>
+    </>}
    </View>
    <View style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
     <Text variant="h4">Восстановить данные</Text>
     <Text color="warning" variant="bodySmall">Восстановление заменяет текущие рабочие данные, а не объединяет их. Сначала сохраните отдельную копию текущих данных.</Text>
-    <Button title="Выбрать файл копии" variant="secondary" disabled={busy} onPress={()=>void openBackupFile(v=>{change(v);inspect(v);},setError)}/>
+    <Button title="Выбрать файл копии" variant="secondary" disabled={busy} onPress={selectFile}/>
     <Text variant="caption" color="secondary">Для старых текстовых копий (необязательно):</Text><TextInput multiline editable={!busy} value={raw} maxLength={MAX_BACKUP_LENGTH} onChangeText={change} placeholder="Или вставьте текст резервной копии" placeholderTextColor={colors.textTertiary} autoCorrect={false} autoCapitalize="none" style={{minHeight:100,maxHeight:160,padding:10,borderWidth:1,borderColor:colors.border,borderRadius:10,color:colors.textPrimary,textAlignVertical:'top'}}/>
     <Button title="Проверить копию" variant="secondary" disabled={busy||!raw.trim()} onPress={()=>inspect()}/>
+    {encrypted&&<><Text variant="label">Защищённая копия</Text><Input label="Ключ восстановления" value={restoreKey} onChangeText={setRestoreKey} secureTextEntry autoCorrect={false} autoCapitalize="none" disabled={busy}/><Button title="Расшифровать и проверить" disabled={busy||!restoreKey.trim()} onPress={()=>void unlock()}/></>}
     {summary&&<>
      <Text color="success">Формат проверен</Text>
      <Text>Подопечные: {summary.clients} · События: {summary.events}</Text>
