@@ -22,7 +22,7 @@ export default function HomeScreen(){
  const ready=!loading&&!error;
  const [refreshing,setRefreshing]=React.useState(false);
  async function onRefresh(){setRefreshing(true);try{await refresh();}finally{setRefreshing(false);}}
- const tile=(label:string,value:string)=><View key={label} style={{flex:1,minWidth:0,padding:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,gap:5}}><Text variant="caption" color="secondary">{label}</Text><Text variant="numberLarge" style={{fontVariant:['tabular-nums']}}>{ready?value:'—'}</Text></View>;
+ const tile=(label:string,value:string)=><View key={label} style={{flex:1,minWidth:0,padding:width<360?8:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,gap:5}}><Text variant="caption" color="secondary">{label}</Text><Text variant="numberLarge" style={{...(width<360?{fontSize:20}:{}),fontVariant:['tabular-nums']}}>{ready?value:'—'}</Text></View>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <ScrollView contentContainerStyle={{padding:desktop?28:spacing.md,paddingBottom:32,gap:18,width:'100%',maxWidth:1200,alignSelf:'center'}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>void onRefresh()} tintColor={colors.accent}/>}>
    <Text variant="caption" color="secondary">{new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</Text>
@@ -34,7 +34,7 @@ export default function HomeScreen(){
      <View style={{height:6,borderRadius:3,backgroundColor:colors.border,overflow:'hidden'}}><View style={{height:6,backgroundColor:colors.accent,borderRadius:3,width:(ready&&active.length?completed/active.length*100:0)+'%' as `${number}%`}}/></View>
      <Text variant="caption" color="secondary">{ready?completed+' из '+active.length+' завершено':loading?'Загрузка расписания…':'Расписание недоступно'}</Text>
     </View>
-    <View style={{flexDirection:'row',gap:8}}>{tile('Всего событий',String(active.length))}{tile('Завершено',String(completed))}{tile('Нагрузка',duration+' мин')}</View>
+    <View style={{flexDirection:'row',gap:8}}>{tile('Всего событий',String(active.length))}{tile(width<360?'Готово':'Завершено',String(completed))}{tile('Нагрузка',duration+' мин')}</View>
    </TourAnchor>
    <View style={{gap:8}}>
     <Button title="Записать тренировку" leftIcon={<MaterialCommunityIcons name="notebook-outline" color={colors.textInverse} size={20}/>} fullWidth onPress={()=>router.push('/journal-edit')}/>

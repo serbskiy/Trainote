@@ -1,6 +1,6 @@
 import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, TouchableOpacity, Linking } from 'react-native';
+import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, TouchableOpacity, Linking,useWindowDimensions } from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isTelegramUsername, normalizeTelegram } from '@/utils/contacts';
@@ -325,6 +325,10 @@ const ClientsScreen: React.FC = () => {
   const styles = makeStyles(colors);
   const { clients, archivedClients, loading, error, refresh, addClient, editClient, archiveClient, deleteClient } = useClients();
   const [showArchive, setShowArchive] = useState(false);
+  const [query,setQuery]=useState('');
+  const {width}=useWindowDimensions();
+  const allVisible=showArchive?archivedClients:clients;
+  const filtered=allVisible.filter(c=>c.name.toLocaleLowerCase('ru-RU').includes(query.trim().toLocaleLowerCase('ru-RU')));
   const [modalVisible, setModalVisible] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
@@ -366,8 +370,7 @@ const ClientsScreen: React.FC = () => {
   const handleDelete = (item:Client) => Alert.alert('Удалить '+item.name+' навсегда?', 'Карточка, история и блоки будут удалены. Это действие необратимо.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{try{await deleteClient(item.id);}catch{Alert.alert('Ошибка удаления');}}}]);
   const handlePin=async(item:Client)=>{try{await editClient(item.id,{pinned:item.pinned?0:1});}catch{Alert.alert('Не удалось изменить закрепление');}};
   const renderClientItem = ({ item }: { item: Client }) => (
-    <SwipeClientRow rightLabel={item.archived?'Вернуть':'Архив'} onRight={()=>item.archived?void handleRestore(item.id):handleArchive(item.id)} onLeft={()=>handleDelete(item)}><TouchableOpacity
-      style={styles.card}
+    <SwipeClientRow rightLabel={item.archived?'Вернуть':'Архив'} onRight={()=>item.archived?void handleRestore(item.id):handleArchive(item.id)} onLeft={()=>handleDelete(item)}><View style={styles.card}><TouchableOpacity
       onPress={() => handleEditClient(item)}
       activeOpacity={0.85}
       accessibilityRole="button"
@@ -382,18 +385,19 @@ const ClientsScreen: React.FC = () => {
           {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
       </View>
+    </TouchableOpacity>
       <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6,marginTop:12,borderTopWidth:1,borderTopColor:colors.divider,paddingTop:8}}>
        <Button title="Дневник" size="sm" variant="secondary" style={{flex:1}} onPress={()=>router.push({pathname:'/training-notes',params:{clientId:item.id}})}/>
        <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.pinned?'Открепить':'Закрепить'} onPress={()=>void handlePin(item)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name={item.pinned?'pin':'pin-outline'} size={21} color={item.pinned?colors.accent:colors.textSecondary}/></TouchableOpacity>
        <Button title={item.archived?'Вернуть':'Архив'} size="sm" variant="ghost" onPress={()=>{if(item.archived)void handleRestore(item.id);else handleArchive(item.id);}}/>
       </View>
-    </TouchableOpacity></SwipeClientRow>
+    </View></SwipeClientRow>
   );
 
   return (
     <SafeAreaView style={styles.container} edges={['bottom','left','right']}>
       <TourAnchor id="clients" style={styles.header}>
-        <Text variant="h1" style={styles.title}>Подопечные</Text>
+        <Text variant="h1" style={[styles.title,width<360?{fontSize:19,lineHeight:25}:undefined]}>Подопечные</Text>
         <HelpButton topic="clients"/>
         <Button
           variant="primary"
@@ -407,13 +411,14 @@ const ClientsScreen: React.FC = () => {
         <Button size="sm" variant={showArchive ? 'primary' : 'secondary'} title={`Архив (${archivedClients.length})`} onPress={() => setShowArchive(true)} />
       </View>
       <Button title="Блоки тренировок" size="sm" variant="secondary" onPress={()=>router.push('/training-blocks')} style={{marginBottom:12}}/>
+      {allVisible.length>5||query?<View style={{marginBottom:8}}><Input value={query} onChangeText={setQuery} placeholder="Поиск подопечного" autoCorrect={false}/></View>:null}
       <Text variant="caption" color="secondary" style={{marginBottom:8}}>Свайп вправо — архив или возврат, влево — удаление. Булавка закрепляет карточку.</Text>
       <FlatList
-        data={showArchive ? archivedClients : clients}
+        data={filtered}
         renderItem={renderClientItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={error ? <View style={{gap:8}}><Text color="error">Не удалось загрузить подопечных</Text><Text variant="caption" color="secondary">{error}</Text><Button title="Повторить загрузку" variant="secondary" onPress={()=>void refresh()}/></View> : loading ? <Text>Загрузка…</Text> : showArchive ? <Text color="secondary" align="center">Архив пуст</Text> : <EmptyState />}
+        ListEmptyComponent={error ? <View style={{gap:8}}><Text color="error">Не удалось загрузить подопечных</Text><Text variant="caption" color="secondary">{error}</Text><Button title="Повторить загрузку" variant="secondary" onPress={()=>void refresh()}/></View> : loading ? <Text>Загрузка…</Text> : query.trim()&&allVisible.length ? <Text color="secondary">Никого не найдено</Text> : showArchive ? <Text color="secondary" align="center">Архив пуст</Text> : <EmptyState />}
       />
       {modalVisible && <ClientModal
         key={editingClient?.id ?? 'new'}

@@ -159,7 +159,7 @@ try{
  const shot=async(name)=>{await page.screenshot({path:shots+'/'+name+'.png',animations:'disabled'});};
  const checkHeader=async()=>{const logo=page.getByTestId('brand-wordmark');await logo.waitFor();assert.equal((await logo.innerText()).trim(),'TRAINOTE.');const rect=await logo.boundingBox();assert.ok(rect&&rect.x>=0&&rect.width>0&&rect.x+rect.width<=await page.evaluate(()=>window.innerWidth),'wordmark inside viewport');for(const name of ['Уведомления','Настройки']){const b=await page.getByRole('button',{name,exact:true}).filter({visible:true}).boundingBox();assert.ok(b&&b.width>=40&&b.height>=40&&b.x+b.width<=await page.evaluate(()=>window.innerWidth),name+' reachable');}};
  await page.setViewportSize({width:390,height:844});
- await visit('/home','Рабочий день');await checkHeader();await shot('390-dark-home');
+ await visit('/home','Рабочий день');await page.getByText('Расписание пусто',{exact:true}).waitFor();await checkHeader();await shot('390-dark-home');
  await visit('/clients','CI тестовый клиент');await page.getByText('CI Новый клиент',{exact:true}).waitFor();await checkHeader();await shot('390-dark-clients');
  await visit('/training-notes?clientId='+encodeURIComponent(secondClient.id),'CI Новый клиент');
  await page.getByText('Жим 60*3*10',{exact:true}).waitFor();assert.equal(await page.getByText('Подход 2: 80 × 8',{exact:true}).count(),0,'other client history must not leak');
@@ -210,11 +210,11 @@ try{
  await visit('/home','Рабочий день');await checkHeader();
  await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="brand-wordmark"]');return el&&getComputedStyle(el).color==='rgb(24, 25, 35)';});
  assert.equal(await page.getByTestId('brand-wordmark').evaluate(el=>getComputedStyle(el).color),'rgb(24, 25, 35)','light theme persisted');
- await shot('390-light-home');
- await visit('/analytics','Аналитика тренера');await shot('390-light-analytics');
+ await page.getByText('Расписание пусто',{exact:true}).waitFor();await shot('390-light-home');
+ await visit('/analytics','Аналитика тренера');await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();await shot('390-light-analytics');
  await page.setViewportSize({width:320,height:568});
- await visit('/home','Рабочий день');await checkHeader();await shot('320-light-home');
- await visit('/calendar','Календарь');await page.getByText('День',{exact:true}).click();await checkHeader();await shot('320-light-calendar');
+ await visit('/home','Рабочий день');await page.getByText('Расписание пусто',{exact:true}).waitFor();await checkHeader();await shot('320-light-home');
+ await visit('/calendar','Календарь');await page.getByText('День',{exact:true}).click();await page.getByText('Нет событий',{exact:true}).waitFor();await checkHeader();await shot('320-light-calendar');
  await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
  await page.getByLabel('Название упражнения',{exact:true}).waitFor();
  const saveButton=page.getByRole('button',{name:'Сохранить тренировку',exact:true});
@@ -222,6 +222,65 @@ try{
  assert.ok(saveRect&&saveRect.y>=0&&saveRect.y+saveRect.height<=568,'sticky save stays reachable on compact viewport');
  await shot('320-light-editor');
  console.log('Responsive acceptance passed: 390×844 and 320×568, two themes, two independent client histories, split cancellation and block balance.');
+
+
+ // Populate a coach's directory through the same UI used by a trainer, rather than injecting data.
+ await page.setViewportSize({width:390,height:844});
+ await visit('/clients','CI тестовый клиент');
+ for(let i=1;i<=8;i++){
+  const name='CI Подопечный '+String(i).padStart(2,'0');
+  await page.getByText('+ Добавить',{exact:true}).click();
+  await page.getByPlaceholder('Иван Иванов').fill(name);
+  await page.getByText(i%2?'Онлайн':'Офлайн',{exact:true}).filter({visible:true}).last().click();
+  await page.getByText('Создать',{exact:true}).click();
+  await page.getByText('Активные ('+(i+2)+')',{exact:true}).waitFor();
+ }
+ await page.getByPlaceholder('Поиск подопечного').fill('CI Подопечный 08');
+ await page.getByRole('button',{name:'Редактировать CI Подопечный 08',exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Редактировать CI тестовый клиент',exact:true}).count(),0);
+ await shot('390-light-client-search');
+ await page.getByPlaceholder('Поиск подопечного').fill('');
+ await page.getByText('Активные (10)',{exact:true}).waitFor();
+ await shot('390-light-ten-clients');
+ // A second block makes participant accounting verifiable independently.
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByRole('button',{name:'CI Новый клиент',exact:true}).click();
+ await page.getByText('+ Создать блок',{exact:true}).click();
+ await page.getByLabel('Название',{exact:true}).fill('CI Второй блок');
+ await page.getByText('Сохранить блок',{exact:true}).click();
+ await page.getByText('Осталось 8 из 8',{exact:true}).waitFor();
+ await visit('/calendar','Календарь');
+ await page.getByText('День',{exact:true}).click();
+ await page.getByRole('button',{name:'Следующий период',exact:true}).click();
+ await page.getByRole('button',{name:/11:00 CI Сплит Отменено/}).click();
+ const splitDate=await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).inputValue();
+ await page.getByLabel('Время (ЧЧ:ММ)',{exact:true}).fill('12:00');
+ await page.getByRole('button',{name:'Запланировано',exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByRole('button',{name:/12:00 CI Сплит Запланировано/}).waitFor();
+ assert.equal(await page.getByRole('button',{name:/11:00 CI Сплит/}).count(),0,'reschedule must update the existing event');
+ // Only the isolated browser clock advances. No machine clock or production records are touched.
+ await page.clock.setFixedTime(new Date(splitDate+'T14:00:00'));
+ await visit('/calendar','Календарь');
+ await page.getByRole('button',{name:/12:00 CI Сплит Завершено/}).waitFor();
+ await shot('390-light-completed-split');
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByText('Осталось 7 из 8',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'CI Новый клиент',exact:true}).click();
+ await page.getByText('Осталось 7 из 8',{exact:true}).waitFor();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByText('Осталось 7 из 8',{exact:true}).first().waitFor();
+ assert.equal(await page.getByText('Осталось 7 из 8',{exact:true}).count(),2,'reconciliation must be idempotent for both participants');
+ await visit('/calendar','Календарь');
+ await page.getByRole('button',{name:/12:00 CI Сплит Завершено/}).click();
+ await page.getByRole('button',{name:'Отменено',exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByRole('button',{name:/12:00 CI Сплит Отменено/}).waitFor();
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByText('Осталось 8 из 8',{exact:true}).first().waitFor();
+ assert.equal(await page.getByText('Осталось 8 из 8',{exact:true}).count(),2,'cancellation reverses both debits');
+ console.log('Ten-client acceptance passed: search, reschedule, elapsed split, two debits, idempotence and reversal.');
 
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');

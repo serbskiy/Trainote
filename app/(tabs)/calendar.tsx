@@ -118,7 +118,7 @@ export default function CalendarScreen(){
  </View>};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <View style={{paddingHorizontal:desktop?20:spacing.md,paddingVertical:12,gap:10}}>
-   <TourAnchor id="calendar" style={{flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>Календарь</Text><HelpButton topic="calendar"/><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></TourAnchor>
+   <TourAnchor id="calendar" style={{flexDirection:'row',alignItems:'center',gap:4}}><Text variant={width<360?"h4":"h2"} style={{flex:1,minWidth:0}}>Календарь</Text><HelpButton topic="calendar"/><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></TourAnchor>
    <View style={{flexDirection:'row',gap:6,alignItems:'center'}}>
     <View style={{flex:1,flexDirection:'row',backgroundColor:colors.surfaceElevated,borderRadius:12,padding:3,gap:2}}>{([['day','День'],['week','Неделя'],['month','Месяц']] as const).map(([key,label])=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:mode===key}} onPress={()=>setMode(key)} style={{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:9,backgroundColor:mode===key?colors.accent:'transparent'}}><Text variant="bodySmall" weight="medium" color={mode===key?'inverse':'secondary'}>{label}</Text></TouchableOpacity>)}</View>
     <Button title="Сегодня" size="sm" variant="ghost" onPress={()=>setDate(today)}/>

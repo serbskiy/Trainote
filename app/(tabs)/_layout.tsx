@@ -2,12 +2,14 @@ import React from 'react';
 import { Tabs } from 'expo-router';
 import { View, Platform, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BrandHeader } from '@/components/BrandHeader';
 
 export default function TabLayout() {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const {bottom}=useSafeAreaInsets();
   const desktop = Platform.OS === 'web' && width >= 900;
 
   return (
@@ -21,13 +23,16 @@ export default function TabLayout() {
         tabBarInactiveBackgroundColor: colors.surface,
         headerShown: false,
         tabBarHideOnKeyboard: true,
+        tabBarShowLabel: true,
+        tabBarLabelPosition: desktop?'beside-icon':'below-icon',
         tabBarLabelStyle: {fontSize: desktop ? 14 : 10, fontWeight: '600'},
         tabBarPosition: desktop ? 'left' : 'bottom',
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
-          paddingTop: 6,
+          paddingTop: 4,
+          ...(!desktop?{height:64+bottom,paddingBottom:bottom+4}:{}),
           ...(desktop ? { width: 224, paddingTop: 24, paddingHorizontal: 10, borderRightColor: colors.border } : {}),
         },
         tabBarItemStyle: {
