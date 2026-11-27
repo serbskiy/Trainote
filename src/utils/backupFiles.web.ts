@@ -1,4 +1,5 @@
 import {MAX_BACKUP_LENGTH} from './backup';
+import {MAX_ENVELOPE_LENGTH} from './backupEnvelope';
 export async function saveBackupFile(raw:string){
  const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
  const link=document.createElement('a');link.href=url;
@@ -14,7 +15,7 @@ export function openBackupFile(receive:(raw:string)=>void,error:(message:string)
   const file=input.files?.[0];dispose();
   if(!file)return;
   if(file.size>MAX_BACKUP_LENGTH*4){error('Файл слишком большой');return;}
-  void file.text().then(raw=>{if(raw.length>MAX_BACKUP_LENGTH)error('Файл слишком большой');else receive(raw);},()=>error('Не удалось прочитать файл'));
+  void file.text().then(raw=>{if(raw.length>MAX_ENVELOPE_LENGTH)error('Файл слишком большой');else receive(raw);},()=>error('Не удалось прочитать файл'));
  },{once:true});
  input.click();
 }
