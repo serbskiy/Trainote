@@ -29,15 +29,16 @@ export function MaintenanceRestoreScreen({runtime,lease,onExit}:{runtime:ReturnT
  function reset(){generation.current++;flow.cancel();setPreview(null);setMessage('');}
  async function pick(){
   reset();setFile(null);setKey('');
+  const token=generation.current;
   const result=await File.pickFileAsync({multipleFiles:false});
-  if(result.canceled||!alive.current)return;
+  if(result.canceled||!alive.current||token!==generation.current)return;
   if(!result.result.size||result.result.size>MAX_ARCHIVE_FILE_BYTES)throw Error('Invalid archive size');
   setFile(result.result);
  }
  async function inspect(){
   if(!file)return;
-  reset();const summary=await flow.preview(file,normalizeBackupKey(key));
-  if(alive.current){setPreview(summary);setKey('');}
+  reset();const token=generation.current;const summary=await flow.preview(file,normalizeBackupKey(key));
+  if(alive.current&&token===generation.current){setPreview(summary);setKey('');}
  }
  function confirm(mode:RestoreMode){
   if(!preview||running.current)return;

@@ -25,6 +25,7 @@ export default function BackupScreen(){
  const [archive,setArchive]=useState<Awaited<ReturnType<typeof prepareArchiveExport>>|null>(null);
  const [archiveConfirm,setArchiveConfirm]=useState(''),[archiveSaved,setArchiveSaved]=useState(false),[restartRequired,setRestartRequired]=useState(false);
  const archiveCancel=useRef<{aborted:boolean}|null>(null),archiveBusy=useRef(false);
+ const [archiveSharing,setArchiveSharing]=useState(false);
  const alive=useRef(true),request=useRef(0);
  useEffect(()=>{alive.current=true;request.current++;return()=>{alive.current=false;if(archiveCancel.current)archiveCancel.current.aborted=true;};},[]);
  const [generatedKey,setGeneratedKey]=useState(''),[keyConfirm,setKeyConfirm]=useState(''),[keySaved,setKeySaved]=useState(false);
@@ -65,9 +66,9 @@ export default function BackupScreen(){
  });
  const shareArchive=()=>archiveAction(async()=>{
   if(!archive)return;
-  const token={aborted:false};archiveCancel.current=token;
+  const token={aborted:false};archiveCancel.current=token;setArchiveSharing(true);
   try{const shared=await archive.share(archiveConfirm,archiveSaved,token);if(alive.current)setMessage(shared?'Архив передан системному меню. Проверьте выбранное место сохранения.':'Сохранение отменено.');}
-  finally{archiveCancel.current=null;if(alive.current)clearArchive();}
+  finally{archiveCancel.current=null;if(alive.current){setArchiveSharing(false);clearArchive();}}
  });
  const scheduleRestore=()=>Alert.alert('Запустить обслуживание?','Сохраните отдельную копию текущих данных. После полного перезапуска приложения откроется изолированный режим восстановления.',[{text:'Отмена',style:'cancel'},{text:'Продолжить',onPress:()=>void archiveAction(async()=>{await requestNativeMaintenance();if(alive.current){setRestartRequired(true);clearArchive();setMessage('Запрос сохранён. Полностью закройте приложение и откройте снова.');}})}]);
  const summary=preview?backupSummary(preview):null;
@@ -85,7 +86,7 @@ export default function BackupScreen(){
      <Button title="Сохранить большой архив" disabled={busy||!archiveSaved||archiveConfirm.trim().toLowerCase()!==archive.recoveryKey} onPress={()=>void shareArchive()}/>
      <Button title="Отмена" variant="ghost" disabled={busy} onPress={clearArchive}/>
     </>}
-    {busy&&archiveCancel.current?<Button title="Запросить отмену" variant="secondary" onPress={()=>{if(archiveCancel.current)archiveCancel.current.aborted=true;}}/>:null}
+    {busy&&archiveSharing?<Button title="Запросить отмену" variant="secondary" onPress={()=>{if(archiveCancel.current)archiveCancel.current.aborted=true;}}/>:null}
     <Button title="Восстановить большой архив" variant="secondary" disabled={busy||restartRequired} onPress={scheduleRestore}/>
    </View>}
    <View style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>
