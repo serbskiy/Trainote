@@ -45,7 +45,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "desktop": "expo export --platform web --output-dir dist/desktop && node scripts/serve-desktop.cjs dist/desktop"
+    "desktop": "expo export --platform web --output-dir dist/desktop && node scripts/serve-desktop.cjs dist/desktop",
+    "qa:iphone": "node scripts/iphone-qa.cjs"
   },
   "private": true
 }

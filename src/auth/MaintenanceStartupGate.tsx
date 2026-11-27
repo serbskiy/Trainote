@@ -10,7 +10,7 @@ import {createNativeMaintenanceRuntime} from './maintenanceRuntime';
 import {MaintenanceRestoreScreen} from './MaintenanceRestoreScreen';
 import {Alert} from '@/utils/platformAlert';
 import {nativeArchiveEnabled} from './archiveFeature';
-import type {MaintenanceLease} from '../db/workspace';
+import {localAcceptance,type MaintenanceLease} from '../db/workspace';
 type Runtime=ReturnType<typeof createNativeMaintenanceRuntime>;
 type State='loading'|'normal'|'maintenance'|'blocked'|'restart';
 // Always outside WorkspaceGate/ClientsProvider. No marker is written by the UI yet.
@@ -33,6 +33,7 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
     const intent=parseMaintenanceIntent(await maintenanceStorage.read());
     if(!alive)return;
     if(!intent){setState('normal');return;}
+    if(localAcceptance){setState('blocked');return;}
     runtime=createNativeMaintenanceRuntime(intent,()=>{revoked=true;if(alive)setState('blocked');});
     const result=await runtime.controller.startup();
     if(!alive||revoked)return;
@@ -54,7 +55,7 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
   finally{setBusy(false);}
  }
  async function discardIntent(){
-  if(settling.current||canceling.current||active.current)return;
+  if(localAcceptance||settling.current||canceling.current||active.current)return;
   canceling.current=true;setBusy(true);
   try{await maintenanceStorage.clear();setState('restart');}catch{setState('blocked');}finally{canceling.current=false;setBusy(false);}
  }
@@ -65,7 +66,7 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
    <Text variant="h2" align="center">{state==='loading'?'Проверяем рабочее пространство…':state==='maintenance'?'Режим обслуживания':state==='restart'?'Перезапустите приложение':'Обслуживание приостановлено'}</Text>
    <Text color="secondary" align="center">{state==='loading'?'Рабочая база ещё не открыта.':state==='maintenance'?'Аккаунт проверен. Обычная рабочая база заблокирована. Восстановление больших архивов пока не активировано.':state==='restart'?'Полностью закройте приложение и откройте снова. Данные обслуживания больше не открыты.':'Не удалось подтвердить доступ. Не очищайте хранилище. Проверьте подключение и перезапустите приложение.'}</Text>
    {state==='maintenance'?<Button title="Выйти из обслуживания" loading={busy} onPress={()=>void exit()}/>:null}
-   {state==='blocked'&&!reservation?<Button title="Отменить запрос обслуживания" variant="secondary" loading={busy} onPress={()=>Alert.alert('Отменить обслуживание?','Удаляется только запрос на обслуживание. Рабочая база и состояние удаления аккаунта не меняются.',[{text:'Назад',style:'cancel'},{text:'Отменить запрос',onPress:()=>void discardIntent()}])}/>:null}
+   {state==='blocked'&&!reservation&&!localAcceptance?<Button title="Отменить запрос обслуживания" variant="secondary" loading={busy} onPress={()=>Alert.alert('Отменить обслуживание?','Удаляется только запрос на обслуживание. Рабочая база и состояние удаления аккаунта не меняются.',[{text:'Назад',style:'cancel'},{text:'Отменить запрос',onPress:()=>void discardIntent()}])}/>:null}
   </View>
  </SafeAreaView>;
 }

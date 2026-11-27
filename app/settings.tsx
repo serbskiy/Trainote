@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Card } from '@/components/Card';
 import { HelpButton } from '@/components/HelpButton';
+import {localAcceptance} from '@/db/workspace';
 
 const SettingsScreen: React.FC = () => {
   const router = useRouter();
@@ -154,7 +155,7 @@ const SettingsScreen: React.FC = () => {
       </View>
 
       <Card style={styles.card}>
-        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/account')} style={[styles.themeOption,{gap:12}]}><View style={{width:44,height:44,borderRadius:12,backgroundColor:colors.accentLight,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="account-outline" size={26} color={colors.accent}/></View><View style={{flex:1,minWidth:0,gap:4}}><Text weight="semibold">Аккаунт Trainote</Text><Text variant="caption" color="secondary">Личное рабочее пространство · тестовый режим</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/account')} style={[styles.themeOption,{gap:12}]}><View style={{width:44,height:44,borderRadius:12,backgroundColor:colors.accentLight,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="account-outline" size={26} color={colors.accent}/></View><View style={{flex:1,minWidth:0,gap:4}}><Text weight="semibold">Аккаунт Trainote</Text><Text variant="caption" color="secondary">{localAcceptance?'Локальная приёмка · отдельная тестовая база':'Личное рабочее пространство · тестовый режим'}</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
       </Card>
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>Внешний вид</Text>

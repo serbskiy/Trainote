@@ -6,16 +6,19 @@ export function workspaceFileName(owner:string|null):string{
  return 'trainote-account-'+owner.toLowerCase()+'.db';
 }
 export type MaintenanceLease={readonly file:string;revoke:()=>void};
-export function createWorkspaceLock(){
+// Development-only synthetic workspace. Never changes normal or account filenames.
+export const localAcceptance=typeof __DEV__!=='undefined'&&__DEV__&&process.env.EXPO_PUBLIC_LOCAL_ACCEPTANCE==='true';
+export function createWorkspaceLock(acceptance=false){
  let file:string|null=null;
  let cleanupFile:string|null=null;
  let maintenance:MaintenanceLease|null=null;
  let revoked=false;
  return {
-  select(owner:string|null){if(maintenance)throw Error('Restart required after maintenance');if(cleanupFile)throw Error('Restart required after account cleanup');const next=workspaceFileName(owner);if(file&&file!==next)throw Error('Restart required before switching workspace');file=next;return next;},
+  select(owner:string|null){if(acceptance&&owner!==null)throw Error('Account workspace unavailable in local acceptance');if(maintenance)throw Error('Restart required after maintenance');if(cleanupFile)throw Error('Restart required after account cleanup');const next=acceptance?'trainote-local-acceptance.db':workspaceFileName(owner);if(file&&file!==next)throw Error('Restart required before switching workspace');file=next;return next;},
   current(){return file;},
-  reserveColdCleanup(owner:string){if(maintenance)throw Error('Maintenance already reserved');const next=workspaceFileName(owner);if(file)throw Error('Cold restart required before account cleanup');if(cleanupFile&&cleanupFile!==next)throw Error('Another account cleanup is reserved');cleanupFile=next;return next;},
+  reserveColdCleanup(owner:string){if(acceptance)throw Error('Account cleanup unavailable in local acceptance');if(maintenance)throw Error('Maintenance already reserved');const next=workspaceFileName(owner);if(file)throw Error('Cold restart required before account cleanup');if(cleanupFile&&cleanupFile!==next)throw Error('Another account cleanup is reserved');cleanupFile=next;return next;},
   reserveColdMaintenance(owner:string|null):MaintenanceLease{
+   if(acceptance)throw Error('Cold maintenance unavailable in local acceptance');
    const next=workspaceFileName(owner);
    if(file||cleanupFile||maintenance)throw Error('Cold restart required before maintenance');
    // Keep the reservation even after revocation: no stale callback may open a normal workspace.
@@ -26,4 +29,4 @@ export function createWorkspaceLock(){
   required(){if(maintenance)throw Error('Workspace blocked for maintenance');if(cleanupFile)throw Error('Workspace blocked for account cleanup');if(!file)throw Error('Workspace has not been selected');return file;},
  };
 }
-export const workspaceLock=createWorkspaceLock();
+export const workspaceLock=createWorkspaceLock(localAcceptance);
