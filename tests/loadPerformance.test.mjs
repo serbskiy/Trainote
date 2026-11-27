@@ -2,6 +2,14 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {performance} from 'node:perf_hooks';
+import {mkdtempSync,openSync,writeSync,closeSync,createReadStream,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createInterface} from 'node:readline';
+import {archiveBatches} from '../src/db/archiveSource.ts';
+import {writeArchive,readArchive} from '../src/utils/archiveFraming.ts';
+import {archiveCrypto} from './fixtures/archiveCrypto.mjs';
+import {TABLE_ORDER} from '../src/utils/backup.ts';
 import {SCHEMA} from '../src/db/schema.ts';
 import {SCHEDULE_MIGRATION} from '../src/db/scheduleSchema.ts';
 import {journalScope,JOURNAL_PAGE_SIZE} from '../src/db/journalScope.ts';
@@ -24,7 +32,7 @@ test('full-size synthetic SQLite workload: journal, calendar, analytics, backup 
   timed('seed 100 clients, 10000 sessions, 50000 exercises, 250000 sets and 10000 calendar events',()=>{
    const c=db.prepare('INSERT INTO clients(id,name,training_format,created_at,updated_at) VALUES(?,?,?,?,?)');
    const s=db.prepare('INSERT INTO journal_sessions(id,client_id,date,title,fingerprint,created_at) VALUES(?,?,?,?,?,?)');
-   const e=db.prepare("INSERT INTO journal_exercises(id,session_id,position,raw,name,ambiguous,load_unit) VALUES(?,?,?,?,?,0,'kg')");
+   const e=db.prepare("INSERT INTO journal_exercises(id,session_id,position,raw,name,sets,ambiguous,load_unit) VALUES(?,?,?,?,?,5,0,'kg')");
    const j=db.prepare('INSERT INTO journal_sets(exercise_id,position,load,reps) VALUES(?,?,?,?)');
    const ev=db.prepare("INSERT INTO schedule_events(id,title,kind,date,time,duration,status,created_at,updated_at) VALUES(?,?,'personal',?,'10:00',60,'completed',?,?)");
    const p=db.prepare('INSERT INTO schedule_participants(event_id,client_id) VALUES(?,?)');
@@ -84,6 +92,25 @@ test('full-size synthetic SQLite workload: journal, calendar, analytics, backup 
   const raw=JSON.stringify(backup);
   t.diagnostic('backup snapshot and JSON: '+(performance.now()-backupStart).toFixed(2)+' ms; '+raw.length+' characters; limit '+MAX_BACKUP_LENGTH);
   assert.throws(()=>parseBackup(raw),/размер|слишком много записей/);
+  // Exercise encrypted archive framing at full scale using a disposable ciphertext-only file.
+  const dir=mkdtempSync(join(tmpdir(),'trainote-archive-')),file=join(dir,'archive');
+  const crypto=archiveCrypto(),archiveStart=performance.now();
+  try{
+   const fd=openSync(file,'wx',0o600);
+   let written;
+   try{written=await writeArchive('a'.repeat(32),archiveBatches({all:async(sql,params=[])=>db.prepare(sql).all(...params),run:async()=>{throw Error('read only');}}),crypto,async line=>{writeSync(fd,line+'\n');});}finally{closeSync(fd);}
+   const stream=createReadStream(file),reader=createInterface({input:stream,crlfDelay:Infinity});
+   let volume=0;
+   try{
+    const received=await readArchive(reader,crypto,async batch=>{
+     if(batch.table==='journal_sets')for(const row of batch.rows)volume+=row.load*row.reps;
+    });
+    assert.deepEqual(received,written);
+    for(const [i,table] of TABLE_ORDER.entries())assert.equal(received.counts[i],count(table));
+    assert.equal(volume,135000000);
+    t.diagnostic('encrypted archive write/read: '+(performance.now()-archiveStart).toFixed(2)+' ms; '+received.frames+' frames; '+received.bytes+' plaintext bytes');
+   }finally{reader.close();stream.destroy();}
+  }finally{rmSync(dir,{recursive:true,force:true});}
   timed('delete one client transaction',()=>{
    db.exec('BEGIN');
    try{
