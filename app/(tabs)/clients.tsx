@@ -391,7 +391,7 @@ const ClientsScreen: React.FC = () => {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['bottom','left','right']}>
       <TourAnchor id="clients" style={styles.header}>
         <Text variant="h1" style={styles.title}>Подопечные</Text>
         <HelpButton topic="clients"/>

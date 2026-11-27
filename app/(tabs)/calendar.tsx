@@ -109,7 +109,7 @@ export default function CalendarScreen(){
   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h4" style={{flex:1,minWidth:0}}>{pretty(d)}</Text><Text variant="caption" color="secondary">{sessionCount(list.length)}</Text><TouchableOpacity accessibilityRole="button" accessibilityLabel={'Добавить событие '+pretty(d)} onPress={()=>setForm({initial:blank(d)})}><MaterialCommunityIcons name="plus-circle-outline" size={25} color={colors.accent}/></TouchableOpacity></View>
   {list.length?list.map(renderEvent):<Text color="secondary" variant="bodySmall">Нет событий</Text>}
  </View>};
- return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','left','right']}>
+ return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <View style={{padding:desktop?20:spacing.md,gap:12}}>
    <TourAnchor id="calendar" style={{flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>Календарь</Text><HelpButton topic="calendar"/><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></TourAnchor>
    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="День" size="sm" variant={mode==='day'?'primary':'secondary'} onPress={()=>setMode('day')}/><Button title="Неделя" size="sm" variant={mode==='week'?'primary':'secondary'} onPress={()=>setMode('week')}/><Button title="Месяц" size="sm" variant={mode==='month'?'primary':'secondary'} onPress={()=>setMode('month')}/><Button title="Сегодня" size="sm" variant="ghost" onPress={()=>setDate(today)}/></View>

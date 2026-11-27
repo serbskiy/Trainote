@@ -19,7 +19,7 @@ export default function AnalyticsScreen(){
  const tile=(label:string,value:string|number)=><View key={label} style={{flex:1,minWidth:0,padding:12,backgroundColor:colors.surface,borderRadius:12,gap:5}}><Text variant="caption" color="secondary">{label}</Text><Text variant="h2">{value}</Text></View>;
  const row=(items:{label:string;value:string|number}[])=><View style={{flexDirection:'row',gap:8}}>{items.map(x=>tile(x.label,x.value))}</View>;
  const max=Math.max(1,...stats.days.map(x=>x.count));
- return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom']}>
+ return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['bottom','left','right']}>
  <ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.md,width:'100%',maxWidth:1100,alignSelf:'center'}}>
   <Text variant="h2">Аналитика тренера</Text>
   <Text variant="caption" color="secondary">Загрузка, проведённые занятия и клиентская база. Силовые показатели находятся в разделе «Прогресс».</Text>

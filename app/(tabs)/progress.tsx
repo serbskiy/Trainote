@@ -41,7 +41,7 @@ export default function ProgressScreen(){
  const metricRows=activeMetric==='load'?series.map(p=>({date:p.date,value:p.load,label:p.load+' × '+p.sets+' × '+p.reps})):volume.map(p=>({date:p.date,value:activeMetric==='volume'?p.volume:p.reps,label:activeMetric==='volume'?String(Math.round(p.volume*100)/100):p.reps+' повторов · '+p.sets+' подходов'}));
  const metricMax=activeMetric==='load'?max:metricRows.reduce((m,p)=>Math.max(m,p.value),1);
  const chip=(label:string,active:boolean,action:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:active}} onPress={action} style={{padding:10,borderRadius:10,backgroundColor:active?colors.accent:colors.surface}}><Text color={active?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
- return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom']}>
+ return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['bottom','left','right']}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md,width:'100%',maxWidth:1100,alignSelf:'center'}}>
    <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="h2" style={{flex:1}}>Прогресс</Text><HelpButton topic="progress"/></View>
    {!person?<><TourAnchor id="journal"><Text variant="labelLarge">Выберите подопечного</Text></TourAnchor><JournalClientList clients={[...clients,...archivedClients]} summaries={summaries} summaryState={loadedScope!==scopeKey?'loading':error?'error':'ready'} onChoose={id=>{setSelected(id);setExercise('');}}/></>:<>

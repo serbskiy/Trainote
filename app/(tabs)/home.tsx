@@ -1,5 +1,5 @@
 import React from 'react';
-import {View,ScrollView,RefreshControl,TouchableOpacity,useWindowDimensions,Platform} from 'react-native';
+import {View,ScrollView,RefreshControl,useWindowDimensions,Platform} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter} from 'expo-router';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
@@ -22,17 +22,10 @@ export default function HomeScreen(){
  const ready=!loading&&!error;
  const [refreshing,setRefreshing]=React.useState(false);
  async function onRefresh(){setRefreshing(true);try{await refresh();}finally{setRefreshing(false);}}
- const iconButton=(name:'bell-outline'|'cog-outline',label:string,action:()=>void)=><TouchableOpacity accessibilityRole="button" accessibilityLabel={label} onPress={action} style={{width:44,height:44,alignItems:'center',justifyContent:'center',borderRadius:14,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}><MaterialCommunityIcons name={name} size={22} color={colors.textPrimary}/></TouchableOpacity>;
  const tile=(label:string,value:string)=><View key={label} style={{flex:1,minWidth:0,padding:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,gap:5}}><Text variant="caption" color="secondary">{label}</Text><Text variant="numberLarge" style={{fontVariant:['tabular-nums']}}>{ready?value:'—'}</Text></View>;
- return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','left','right']}>
+ return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <ScrollView contentContainerStyle={{padding:desktop?28:spacing.md,paddingBottom:32,gap:18,width:'100%',maxWidth:1200,alignSelf:'center'}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>void onRefresh()} tintColor={colors.accent}/>}>
-   <View style={{flexDirection:'row',alignItems:'center',gap:12}}>
-    <View style={{flex:1,minWidth:0,gap:4}}>
-     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{width:30,height:30,borderRadius:10,backgroundColor:colors.accent,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="dumbbell" size={19} color={colors.textInverse}/></View><Text variant="h4" weight="bold">Trainote</Text></View>
-     <Text variant="caption" color="secondary">{new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</Text>
-    </View>
-    <TourAnchor id="controls" style={{flexDirection:'row',gap:8}}>{iconButton('bell-outline','Уведомления',()=>router.push('/notifications'))}{iconButton('cog-outline','Настройки',()=>router.push('/settings'))}</TourAnchor>
-   </View>
+   <Text variant="caption" color="secondary">{new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</Text>
    <TourAnchor id="workday" style={{gap:10}}>
     <Text variant="h2">Сегодня</Text>
     <View style={{padding:16,borderRadius:18,backgroundColor:colors.accentLight,borderWidth:1,borderColor:colors.accentMuted,gap:10}}>

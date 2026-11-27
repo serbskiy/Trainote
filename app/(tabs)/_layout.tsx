@@ -1,8 +1,9 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
-import { Platform, useWindowDimensions } from 'react-native';
+import { View, Platform, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { BrandHeader } from '@/components/BrandHeader';
 
 export default function TabLayout() {
   const { colors } = useTheme();
@@ -10,6 +11,8 @@ export default function TabLayout() {
   const desktop = Platform.OS === 'web' && width >= 900;
 
   return (
+    <View style={{flex:1,backgroundColor:colors.background}}>
+    <BrandHeader/>
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.accent,
@@ -95,5 +98,6 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    </View>
   );
 }

@@ -10,3 +10,6 @@ Baseline 1be026c: 165/165 tests, 6/6 verify, all six jobs green, Expo Doctor 20/
  
 ## Verification
 CI includes contrast pairs (4.5:1) and typography tests. This is source-level design, not a screenshot or visual acceptance. Confirm at small iPhone widths, enlarged text, light/dark, keyboard, web and screen reader; inspect navigation safe areas and touch targets. No native device, screenshot rendering or paid service used. No master merge. CI pending. Design choices provisional until owner review.
+
+## Approved wordmark — concept 02
+Owner selected TRAI in primary text color, NOTE. in existing violet accent, bold uppercase compact lettering. Shared BrandHeader sits above the five-tab navigator, retains notification/settings routes and tour anchor. No decorative or nonfunctional menu icon; existing tab navigation remains. Main tabs omit duplicate top safe area, modal/event and pushed-screen headers unchanged. System font, no new dependencies. Actual typography, safe areas and small-screen sizing need visual acceptance. Baseline 61c725a: 167/167 tests, all CI green. No database or logic changes.
