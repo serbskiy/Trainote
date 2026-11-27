@@ -1,5 +1,7 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {createDecipheriv} from 'node:crypto';
 const browser=await chromium.launch({headless:true});
 try{
  const context=await browser.newContext({viewport:{width:1280,height:900}});
@@ -116,6 +118,33 @@ try{
  page.once('dialog',dialog=>dialog.accept());
  await page.getByText('Сохранить в историю',{exact:true}).click();
  await page.getByText('Добавлено тренировок: 1. Пропущено дублей: 0',{exact:true}).waitFor();
+ // Check actual Expo crypto interoperability, download, wrong-key rejection and restore preview.
+ await page.goto('http://localhost:8081/backup',{waitUntil:'domcontentloaded'});
+ await page.getByText('Создать ключ защищённой копии',{exact:true}).click();
+ const recovery=page.getByTestId('backup-recovery-key');
+ await recovery.waitFor();
+ const key=(await recovery.innerText()).trim();
+ assert.ok(/^[a-f0-9]{64}$/.test(key),'generated recovery code has expected format');
+ await page.getByLabel('Вставьте сохранённый ключ',{exact:true}).fill(key);
+ await page.getByRole('checkbox',{name:/Я сохранил ключ отдельно/}).click();
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('Скачать защищённую копию',{exact:true}).click()]);
+ const file=await download.path();assert.ok(file);
+ const encrypted=await readFile(file,'utf8'),envelope=JSON.parse(encrypted);
+ assert.equal(envelope.format,'trainote-encrypted-backup');assert.ok(!encrypted.includes('CI тестовый клиент'));assert.ok(!encrypted.includes(key));
+ const payload=Buffer.from(envelope.combined,'base64'),d=createDecipheriv('aes-256-gcm',Buffer.from(key,'hex'),payload.subarray(0,12));
+ d.setAAD(Buffer.from('trainote-encrypted-backup:v1:aes-256-gcm'));d.setAuthTag(payload.subarray(-16));
+ const plain=JSON.parse(Buffer.concat([d.update(payload.subarray(12,-16)),d.final()]).toString('utf8'));
+ assert.equal(plain.format,'trainote-backup');assert.ok(plain.tables.clients.some(c=>c.name==='CI тестовый клиент'));
+ const selectCopy=async(raw)=>{const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Выбрать файл копии',{exact:true}).click()]);await chooser.setFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(raw)});};
+ await selectCopy(encrypted);
+ await page.getByLabel('Ключ восстановления',{exact:true}).fill('0'.repeat(64));
+ await page.getByText('Расшифровать и проверить',{exact:true}).click();
+ await page.getByText('Неверный ключ или повреждённая защищённая копия',{exact:true}).waitFor();
+ assert.equal(await page.getByText('Заменить данные',{exact:true}).count(),0);
+ await page.getByLabel('Ключ восстановления',{exact:true}).fill(key);
+ await page.getByText('Расшифровать и проверить',{exact:true}).click();
+ await page.getByText('Формат проверен',{exact:true}).waitFor();
+ // Preview only: never replace the existing workspace in this browser scenario.
  await page.goto('http://localhost:8081/analytics',{waitUntil:'domcontentloaded'});
  await page.getByText('Аналитика тренера',{exact:true}).waitFor();
  await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();
