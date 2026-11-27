@@ -11,9 +11,28 @@ export async function reconcileBlocks(db:BlockConnection,now:string){
  // Explicit cleanup also works on SQLite connections with foreign_keys disabled.
  await db.run("DELETE FROM schedule_block_rules WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id=schedule_block_rules.event_id)");
  await db.run("DELETE FROM block_debits AS d WHERE NOT EXISTS (SELECT 1 FROM schedule_events e JOIN schedule_participants p ON p.event_id=e.id AND p.client_id=d.client_id JOIN training_blocks b ON b.id=d.block_id AND b.client_id=p.client_id LEFT JOIN schedule_block_rules r ON r.event_id=e.id WHERE e.id=d.event_id AND e.status='completed' AND "+eligible+" AND "+window+" AND "+end+"<=?)",[now]);
- const candidates=await db.all<{event_id:string;client_id:string;date:string;started:string}>("SELECT e.id AS event_id,p.client_id,e.date,"+start+" AS started FROM schedule_events e JOIN schedule_participants p ON p.event_id=e.id JOIN clients c ON c.id=p.client_id LEFT JOIN schedule_block_rules r ON r.event_id=e.id LEFT JOIN block_debits d ON d.event_id=e.id AND d.client_id=p.client_id WHERE d.event_id IS NULL AND e.status='completed' AND "+eligible+" AND e.date<=substr(?,1,10) AND "+end+"<=? AND EXISTS (SELECT 1 FROM training_blocks b WHERE b.client_id=p.client_id AND b.closed=0 AND "+window+" AND b.initial_used+(SELECT COUNT(*) FROM block_debits used WHERE used.block_id=b.id)<b.total) ORDER BY e.date,e.time,e.id,p.client_id",[now,now]);
- for(const e of candidates){
-  const [block]=await db.all<{id:string}>("SELECT b.id FROM training_blocks b WHERE b.client_id=? AND b.closed=0 AND b.start_date<=? AND (b.end_date IS NULL OR b.end_date>=?) AND b.created_local<=? AND b.initial_used+(SELECT COUNT(*) FROM block_debits d WHERE d.block_id=b.id)<b.total ORDER BY CASE WHEN b.end_date IS NULL THEN 1 ELSE 0 END,b.end_date,b.start_date,b.created_local,b.id LIMIT 1",[e.client_id,e.date,e.date,e.started]);
-  if(block)await db.run('INSERT OR IGNORE INTO block_debits(event_id,client_id,block_id) VALUES(?,?,?)',[e.event_id,e.client_id,block.id]);
+ // Every event uses the same block priority: earliest expiry, then creation order.
+ // Fill higher-priority blocks with their earliest eligible unassigned events first.
+ // Keep existing valid debits untouched, and bound database calls by blocks, not events.
+ const today=now.slice(0,10);
+ const available=await db.all<{id:string;client_id:string;start_date:string;end_date:string|null;created_local:string;remaining:number}>(`
+  SELECT b.id,b.client_id,b.start_date,b.end_date,b.created_local,
+   b.total-b.initial_used-COUNT(d.block_id) AS remaining
+  FROM training_blocks b JOIN clients c ON c.id=b.client_id
+  LEFT JOIN block_debits d ON d.block_id=b.id
+  WHERE b.closed=0 AND b.start_date<=?
+  GROUP BY b.id HAVING remaining>0
+  ORDER BY b.client_id,b.end_date IS NULL,b.end_date,b.start_date,b.created_local,b.id`,[today]);
+ for(const block of available){
+  const lastDate=block.end_date&&block.end_date<today?block.end_date:today;
+  await db.run(`INSERT INTO block_debits(event_id,client_id,block_id)
+   SELECT e.id,p.client_id,? FROM schedule_participants p
+   JOIN schedule_events e ON e.id=p.event_id
+   LEFT JOIN schedule_block_rules r ON r.event_id=e.id
+   WHERE p.client_id=? AND e.status='completed' AND ${eligible}
+    AND e.date BETWEEN ? AND ? AND ${start}>=? AND ${end}<=?
+    AND NOT EXISTS (SELECT 1 FROM block_debits d WHERE d.event_id=e.id AND d.client_id=p.client_id)
+   ORDER BY e.date,e.time,e.id LIMIT ?`,
+   [block.id,block.client_id,block.start_date,lastDate,block.created_local,now,block.remaining]);
  }
 }
