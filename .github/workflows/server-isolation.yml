@@ -23,6 +23,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check schema and row-level access
         run: |
-          for file in server/tests/bootstrap.sql server/migrations/202611250001_clients.sql server/migrations/202611250002_client_format.sql server/tests/client_isolation.sql; do
+          for file in server/tests/bootstrap.sql server/migrations/202611250001_clients.sql server/migrations/202611250002_client_format.sql server/migrations/202611270003_deletion_receipts.sql server/tests/client_isolation.sql server/tests/deletion_receipts.sql; do
             docker exec -i "${{ job.services.postgres.id }}" psql -U postgres -d postgres -v ON_ERROR_STOP=1 < "$file"
           done

@@ -17,6 +17,16 @@ const handler=createDeleteAccountHandler({
   if(claims.error||!claims.data?.claims)return null;
   return {id:data.user.id,sub:claims.data.claims.sub,role:claims.data.claims.role,amr:claims.data.claims.amr};
  },
+ prepare:async (id,digest)=>{
+  const {data,error}=await admin.rpc('trainote_prepare_account_deletion',{p_owner:id,p_digest:digest});
+  if(error)throw Error('Receipt preparation failed');
+  return data===true;
+ },
+ status:async digest=>{
+  const {data,error}=await admin.rpc('trainote_deletion_status',{p_digest:digest});
+  if(error)throw Error('Receipt status unavailable');
+  return data;
+ },
  remove:async id=>{
   const {error}=await admin.auth.admin.deleteUser(id,false);
   if(error)throw Error('Account deletion not confirmed');
