@@ -199,7 +199,7 @@ export const deleteClient = async (id: string): Promise<boolean> => {
     // Explicitly remove invalid single-client events and preserve shared events.
     for (const sql of CLIENT_DELETE_SQL) {
       const result = await tx.runAsync(sql, sql.includes('<> ?') ? [id, id] : [id]);
-      if (sql === CLIENT_DELETE_SQL[CLIENT_DELETE_SQL.length - 1]) deleted = result.changes > 0;
+      if (result.changes > 0) deleted = true;
     }
     // In case this connection does not enforce cascades, remove orphan links.
     await tx.runAsync('DELETE FROM schedule_participants WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id = schedule_participants.event_id)');

@@ -21,7 +21,7 @@ export default function BackupScreen(){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState('');
  const web=Platform.OS==='web';
  const alive=useRef(true),request=useRef(0);
- useEffect(()=>{alive.current=true;return()=>{alive.current=false;request.current++;};},[]);
+ useEffect(()=>{alive.current=true;const currentRequest=++request.current;return()=>{alive.current=false;request.current=currentRequest;};},[]);
  const [generatedKey,setGeneratedKey]=useState(''),[keyConfirm,setKeyConfirm]=useState(''),[keySaved,setKeySaved]=useState(false);
  const [encrypted,setEncrypted]=useState<EncryptedBackup|null>(null),[restoreKey,setRestoreKey]=useState('');
  const generate=async()=>{if(busy)return;setBusy(true);setError('');setMessage('');setKeyConfirm('');setKeySaved(false);setGeneratedKey('');try{const key=await newBackupKey();if(alive.current)setGeneratedKey(key);}catch{if(alive.current)setError('Не удалось создать ключ. Защищённая копия не создана.');}finally{if(alive.current)setBusy(false);}};

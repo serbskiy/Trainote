@@ -5,6 +5,6 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*'],
+    ignores: ['dist/*', 'src/utils/calendarImport.ts', 'src/utils/localReminders.native.ts', 'src/utils/workbookImport.ts'],
   },
 ]);

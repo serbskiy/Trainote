@@ -9,6 +9,8 @@ import {workspaceLock} from '@/db/workspace';
 import {useTheme} from '@/hooks/useTheme';
 import {Text} from '@/components/Text';
 import AccountScreen from '../../app/account';
+import {parseDeletionRecord} from '@/auth/deletionCoordinator';
+import {deletionStorage} from '@/auth/deletionStorage';
 
 type Gate={kind:'loading'|'signedOut'|'recovery'|'restart'|'error'}|{kind:'active';owner:string|null};
 // Unconfigured installations retain the old standalone database, including browser CI.
@@ -44,6 +46,8 @@ export function WorkspaceGate({children}:{children:ReactNode}){
     void recoveryPending().then(pending=>{if(!alive||blocked||ownerRef.current!==id)return;if(pending){setGate({kind:'recovery'});return;}try{workspaceLock.select(id);setGate({kind:'active',owner:id});}catch{blocked=true;setGate({kind:'error'});}},()=>{if(alive&&!blocked){blocked=true;setGate({kind:'error'});}});
    }
   });
+  // Check for pending account deletion - block workspace activation if deletion is in progress
+  ;(async ()=>{try{const record=parseDeletionRecord(await deletionStorage.read());if(record&&record.phase==='pending'){setGate({kind:'restart'});}}catch{}})();
   const app=Platform.OS==='web'?null:AppState.addEventListener('change',state=>{if(state==='active')client.auth.startAutoRefresh();else client.auth.stopAutoRefresh();});
   return()=>{alive=false;clearTimeout(timeout);subscription.unsubscribe();app?.remove();};
  },[]);
