@@ -1,6 +1,6 @@
-import {FormScroll} from '@/components/FormScroll';
+import {FormScroll,FormTextInput} from '@/components/FormScroll';
 import React,{useState,useCallback,useRef} from 'react';
-import {View,TextInput,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform,Modal} from 'react-native';
+import {View,TouchableOpacity,KeyboardAvoidingView,Keyboard,Platform,Modal} from 'react-native';
 import {Alert} from '@/utils/platformAlert';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useRouter,useFocusEffect,useLocalSearchParams} from 'expo-router';
@@ -74,7 +74,7 @@ export default function TrainingNotes(){
      <Text color="secondary">Вставьте историю одного подопечного. Заголовки тренировок должны содержать даты. Остальные строки сохраняются как исходные записи.</Text>
      <Button title="Выбрать TXT / MD" variant="secondary" disabled={busy} onPress={()=>void selectFile()}/>
      <Button title="+ Заголовок сегодняшней тренировки" variant="secondary" disabled={busy} onPress={()=>{const [y,m,d]=localDateKey(new Date()).split('-');setSource(v=>'Тренировка '+d+'.'+m+'.'+y+':\n'+v);setPreview(null);}}/>
-     <TextInput multiline editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
+     <FormTextInput multiline accessibilityLabel="Исходная заметка" editable={!busy} value={source} onChangeText={v=>{setSource(v);setPreview(null);setEditPreview(null);setSelected(scope);setCreateNew(false);setNewClientModal(false);setResult('');}} placeholder={'Имя клиента:\nФулл-бади 25.11.26:\nЖим 10*4*12'} placeholderTextColor={colors.textTertiary} autoCorrect={false} style={{minHeight:180,maxHeight:260,textAlignVertical:'top',padding:12,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,color:colors.textPrimary}}/>
      <TouchableOpacity disabled={busy} accessibilityRole="checkbox" accessibilityState={{checked:confirmed}} onPress={()=>{setConfirmed(v=>!v);setPreview(null);}} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{confirmed?'☑':'☐'} Три числа означают нагрузку × подходы × повторения</Text><Text variant="caption" color="secondary">По умолчанию распознаём три числа в этом порядке. Снимите отметку, если порядок другой. Два числа и текстовые нагрузки остаются исходным текстом. Кг и фунты распознаются при явной записи. Противовес и другие единицы укажите в редакторе тренировки.</Text></TouchableOpacity>
      {clientsError?<Text color="error">Не удалось загрузить список подопечных. Вернитесь к списку и повторите загрузку.</Text>:null}
      <Button testID="inspect-training-note" title="Распознать заметку" disabled={busy||clientsLoading||!!clientsError} onPress={inspect}/>

@@ -1,8 +1,13 @@
 import React,{createContext,forwardRef,useCallback,useContext,useEffect,useImperativeHandle,useRef} from 'react';
-import {Keyboard,Platform,ScrollView,TextInput,type ScrollViewProps,type LayoutChangeEvent} from 'react-native';
+import {Keyboard,Platform,ScrollView,TextInput,type ScrollViewProps,type LayoutChangeEvent,type TextInputProps} from 'react-native';
 type ScrollViewRef=React.ComponentRef<typeof ScrollView>;
 const FocusContext=createContext<()=>void>(()=>{});
 export const useFormFocus=()=>useContext(FocusContext);
+// Use inside FormScroll so multiline editors participate in native keyboard reveal too.
+export function FormTextInput(props:TextInputProps){
+ const reveal=useFormFocus();
+ return <TextInput {...props} onFocus={event=>{props.onFocus?.(event);reveal();}}/>;
+}
 export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormScroll(props,ref){
  const inner=useRef<ScrollViewRef>(null),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  useImperativeHandle(ref,()=>inner.current!,[]);
