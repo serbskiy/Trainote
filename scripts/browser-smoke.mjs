@@ -289,24 +289,40 @@ try{
  await page.getByLabel('Название упражнения',{exact:true}).fill('CI Ошибка записи');
  await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
  await page.getByText('Выберите подопечного',{exact:true}).first().waitFor();
- const anchorVisible=async id=>page.waitForFunction(id=>{
-  const node=document.querySelector('[data-testid="'+id+'"]');if(!node)return false;
-  const r=node.getBoundingClientRect();return r.top>=0&&r.top<window.innerHeight-100;
- },id);
- await anchorVisible('journal-client-section');
+ const anchorVisible=async(id,message)=>{
+  try{
+   await page.waitForFunction(({id,message})=>{
+    const node=document.querySelector('[data-testid="'+id+'"]'),scroll=document.querySelector('[data-testid="journal-form-scroll"]');
+    if(!node||!scroll)return false;
+    const r=node.getBoundingClientRect(),s=scroll.getBoundingClientRect();
+    const error=[...node.querySelectorAll('*')].find(el=>el.childElementCount===0&&el.textContent===message);
+    if(!error)return false;
+    const e=error.getBoundingClientRect();
+    return r.top>=s.top-2&&r.top<s.bottom&&e.top>=s.top-2&&e.bottom<=s.bottom+2;
+   },{id,message});
+  }catch(e){
+   console.log('Error scroll diagnostic:',await page.evaluate(id=>{
+    const node=document.querySelector('[data-testid="'+id+'"]'),scroll=document.querySelector('[data-testid="journal-form-scroll"]');
+    return {id,anchor:node?.getBoundingClientRect().toJSON(),viewport:scroll?.getBoundingClientRect().toJSON(),scrollTop:scroll?.scrollTop,scrollHeight:scroll?.scrollHeight,clientHeight:scroll?.clientHeight};
+   },id));
+   await shot('320-error-scroll-failure-'+id);
+   throw e;
+  }
+ };
+ await anchorVisible('journal-client-section','Выберите подопечного');
  await page.getByPlaceholder('Имя',{exact:true}).fill('CI тестовый');
  await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
  await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).fill('2026-02-30');
  await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
  await page.getByText('Введите дату ГГГГ-ММ-ДД',{exact:true}).first().waitFor();
- await anchorVisible('journal-details-section');
+ await anchorVisible('journal-details-section','Введите дату ГГГГ-ММ-ДД');
  await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).fill(splitDate);
  await page.getByLabel('Нагрузка',{exact:true}).fill('-5');
  await page.getByLabel('Подходы',{exact:true}).fill('3');
  await page.getByLabel('Повторы',{exact:true}).fill('10');
  await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
  await page.getByText('Упражнение 1: проверьте нагрузку, подходы и повторы',{exact:true}).first().waitFor();
- await anchorVisible('journal-exercise-0');
+ await anchorVisible('journal-exercise-0','Упражнение 1: проверьте нагрузку, подходы и повторы');
  await page.getByText('Черновик сохранён',{exact:true}).waitFor();
  await page.reload({waitUntil:'domcontentloaded'});
  await page.getByText('Восстановлен черновик.',{exact:true}).waitFor();
@@ -321,6 +337,7 @@ try{
  // A template can carry reps and structure but never personal loads or raw notes.
  await page.setViewportSize({width:390,height:844});
  await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).fill(splitDate);
  await page.getByLabel('Название упражнения',{exact:true}).fill('CI Шаблон тяги');
  await page.getByLabel('Нагрузка',{exact:true}).fill('123');
  await page.getByLabel('Подходы',{exact:true}).fill('3');

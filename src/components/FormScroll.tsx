@@ -36,7 +36,28 @@ export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormS
 });
 export function useErrorScroll(){
  const scroll=useRef<ScrollViewRef>(null),positions=useRef<Record<string,number>>({});
- const anchor=(key:string)=>(event:LayoutChangeEvent)=>{positions.current[key]=event.nativeEvent.layout.y;};
- const reveal=(key:string)=>{Keyboard.dismiss();const y=positions.current[key];if(y!==undefined)scroll.current?.scrollTo({y:Math.max(0,y-16),animated:true});};
+ const pending=useRef<string|null>(null),timers=useRef<ReturnType<typeof setTimeout>[]>([]);
+ const cancel=useCallback(()=>{pending.current=null;for(const timer of timers.current)clearTimeout(timer);timers.current=[];},[]);
+ const align=useCallback(()=>{
+  const key=pending.current;if(key===null)return;
+  const y=positions.current[key];
+  if(y!==undefined&&Number.isFinite(y))scroll.current?.scrollTo({y:Math.max(0,y-16),animated:false});
+ },[]);
+ useEffect(()=>{
+  const hide=Keyboard.addListener('keyboardDidHide',align);
+  return()=>{hide.remove();cancel();};
+ },[align,cancel]);
+ const anchor=(key:string)=>(event:LayoutChangeEvent)=>{
+  positions.current[key]=event.nativeEvent.layout.y;
+  // Inline errors and collapsed/expanded sections can move the target after validation.
+  if(pending.current===key)align();
+ };
+ const reveal=(key:string)=>{
+  cancel();pending.current=key;Keyboard.dismiss();
+  // React commits the inline message after the event handler. Re-read the
+  // latest layout, rather than capturing an offset from the previous render.
+  for(const delay of [32,140,350])timers.current.push(setTimeout(align,delay));
+  timers.current.push(setTimeout(cancel,500));
+ };
  return {scroll,anchor,reveal};
 }
