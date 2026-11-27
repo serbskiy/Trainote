@@ -1,6 +1,6 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,mkdir} from 'node:fs/promises';
 import {createDecipheriv} from 'node:crypto';
 const browser=await chromium.launch({headless:true});
 try{
@@ -150,6 +150,73 @@ try{
  await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'30 дней',exact:true}).click();
  await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();
+
+ // Cross-module acceptance with the two existing synthetic clients. No production auth or data.
+ const secondClient=plain.tables.clients.find(c=>c.name==='CI Новый клиент');
+ assert.ok(secondClient,'import created the second client');
+ const shots='qa-screenshots';await mkdir(shots,{recursive:true});
+ const visit=async(path,label)=>{await page.goto('http://localhost:8081'+path,{waitUntil:'domcontentloaded'});await page.getByText(label,{exact:true}).filter({visible:true}).first().waitFor({timeout:60000});};
+ const shot=async(name)=>{await page.screenshot({path:shots+'/'+name+'.png',animations:'disabled'});};
+ const checkHeader=async()=>{const logo=page.getByTestId('brand-wordmark');await logo.waitFor();assert.equal((await logo.innerText()).trim(),'TRAINOTE.');const rect=await logo.boundingBox();assert.ok(rect&&rect.x>=0&&rect.width>0&&rect.x+rect.width<=await page.evaluate(()=>window.innerWidth),'wordmark inside viewport');for(const name of ['Уведомления','Настройки']){const b=await page.getByRole('button',{name,exact:true}).filter({visible:true}).boundingBox();assert.ok(b&&b.width>=40&&b.height>=40&&b.x+b.width<=await page.evaluate(()=>window.innerWidth),name+' reachable');}};
+ await page.setViewportSize({width:390,height:844});
+ await visit('/home','Рабочий день');await checkHeader();await shot('390-dark-home');
+ await visit('/clients','CI тестовый клиент');await page.getByText('CI Новый клиент',{exact:true}).waitFor();await checkHeader();await shot('390-dark-clients');
+ await visit('/training-notes?clientId='+encodeURIComponent(secondClient.id),'CI Новый клиент');
+ await page.getByText('Жим 60*3*10',{exact:true}).waitFor();assert.equal(await page.getByText('Подход 2: 80 × 8',{exact:true}).count(),0,'other client history must not leak');
+ await shot('390-dark-journal');
+ // Create a block, schedule a split tomorrow, and cancel it; neither future nor cancelled events debit the block.
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByText('+ Создать блок',{exact:true}).click();
+ await page.getByLabel('Название',{exact:true}).fill('CI Блок 8');
+ await page.getByText('Сохранить блок',{exact:true}).click();
+ await page.getByText('Осталось 8 из 8',{exact:true}).waitFor();
+ await shot('390-dark-blocks');
+ await visit('/calendar','Календарь');
+ await page.getByText('День',{exact:true}).click();
+ await page.getByRole('button',{name:'Следующий период',exact:true}).click();
+ await page.getByText('+ Событие',{exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByText('Выберите одного подопечного',{exact:true}).first().waitFor();
+ await page.getByRole('button',{name:'Сплит',exact:true}).click();
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByRole('button',{name:'CI Новый клиент',exact:true}).click();
+ await page.getByLabel('Название (необязательно)',{exact:true}).fill('CI Сплит');
+ await page.getByLabel('Время (ЧЧ:ММ)',{exact:true}).fill('11:00');
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByText('CI Сплит',{exact:true}).waitFor();
+ await shot('390-dark-calendar');
+ await page.getByRole('button',{name:/11:00 CI Сплит/}).click();
+ await page.getByRole('button',{name:'Отменено',exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByRole('button',{name:/11:00 CI Сплит Отменено/}).waitFor();
+ await visit('/training-blocks','Осталось 8 из 8');
+ // Original client has not changed, and the imported client remains separate.
+ await visit('/training-notes?clientId='+encodeURIComponent(selectedClientId),'Подход 2: 80 × 8');
+ assert.equal(await page.getByText('Жим 60*3*10',{exact:true}).count(),0);
+ await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ await shot('390-dark-editor');
+ await visit('/settings','Настройки');
+ await page.getByRole('radio').filter({hasText:'Всегда светлая тема'}).click();
+ await page.getByRole('radio').filter({hasText:'Всегда светлая тема'}).waitFor();
+ await page.waitForFunction(()=>document.querySelector('[role="radio"][aria-checked="true"]')?.textContent?.includes('Светлая'));
+ await shot('390-light-settings');
+ await visit('/home','Рабочий день');await checkHeader();
+ assert.equal(await page.getByTestId('brand-wordmark').evaluate(el=>getComputedStyle(el).color),'rgb(24, 25, 35)','light theme persisted');
+ await shot('390-light-home');
+ await visit('/analytics','Аналитика тренера');await shot('390-light-analytics');
+ await page.setViewportSize({width:320,height:568});
+ await visit('/home','Рабочий день');await checkHeader();await shot('320-light-home');
+ await visit('/calendar','Календарь');await page.getByText('День',{exact:true}).click();await checkHeader();await shot('320-light-calendar');
+ await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ const saveButton=page.getByRole('button',{name:'Сохранить тренировку',exact:true});
+ const saveRect=await saveButton.boundingBox();
+ assert.ok(saveRect&&saveRect.y>=0&&saveRect.y+saveRect.height<=568,'sticky save stays reachable on compact viewport');
+ await shot('320-light-editor');
+ console.log('Responsive acceptance passed: 390×844 and 320×568, two themes, two independent client histories, split cancellation and block balance.');
+
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}
