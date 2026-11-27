@@ -7,6 +7,7 @@ import { TourProvider } from '@/components/GuidedTour';
 import { ReminderRuntime } from '@/components/ReminderRuntime';
 import { WorkspaceGate } from '@/auth/WorkspaceGate';
 import { DeletionStartupGate } from '@/auth/DeletionStartupGate';
+import { MaintenanceStartupGate } from '@/auth/MaintenanceStartupGate';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 function Navigation() {
@@ -22,7 +23,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <DeletionStartupGate><WorkspaceGate><ClientsProvider><TourProvider><ReminderRuntime/><Navigation /></TourProvider></ClientsProvider></WorkspaceGate></DeletionStartupGate>
+        <DeletionStartupGate><MaintenanceStartupGate><WorkspaceGate><ClientsProvider><TourProvider><ReminderRuntime/><Navigation /></TourProvider></ClientsProvider></WorkspaceGate></MaintenanceStartupGate></DeletionStartupGate>
       </ThemeProvider>
     </SafeAreaProvider>
   );

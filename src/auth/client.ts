@@ -9,6 +9,7 @@ const key=process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
 const configState=authConfigState(url,key,process.env.EXPO_PUBLIC_ALLOW_LOCAL_AUTH==='true',process.env.EXPO_PUBLIC_REQUIRE_AUTH==='true');
 export const authConfigured=configState==='configured';
 export const authMisconfigured=configState==='invalid';
+export const authIssuer=authConfigured?new URL(url!).origin:null;
 export const supabase=authConfigured?createClient(url!,key!,{global:{fetch:boundedFetch},auth:{
  ...(Platform.OS!=='web'?{storage:secureStorage,lock:processLock}:{}),
  autoRefreshToken:true,persistSession:true,detectSessionInUrl:false,
