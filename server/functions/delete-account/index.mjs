@@ -1,0 +1,25 @@
+// Deployment candidate only. Not imported by Expo and not deployed automatically.
+import {createClient} from 'npm:@supabase/supabase-js@2.119.2';
+import {createDeleteAccountHandler} from './handler.mjs';
+const url=Deno.env.get('SUPABASE_URL');
+const publicKey=Deno.env.get('SUPABASE_ANON_KEY');
+const adminKey=Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+if(!url||!publicKey||!adminKey)throw Error('Missing server configuration');
+const options={auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}};
+const auth=createClient(url,publicKey,options);
+const admin=createClient(url,adminKey,options);
+const handler=createDeleteAccountHandler({
+ webOrigin:Deno.env.get('TRAINOTE_ALLOWED_WEB_ORIGIN'),
+ verify:async jwt=>{
+  const {data,error}=await auth.auth.getUser(jwt);
+  if(error||!data.user)return null;
+  const claims=await auth.auth.getClaims(jwt);
+  if(claims.error||!claims.data?.claims)return null;
+  return {id:data.user.id,sub:claims.data.claims.sub,role:claims.data.claims.role,amr:claims.data.claims.amr};
+ },
+ remove:async id=>{
+  const {error}=await admin.auth.admin.deleteUser(id,false);
+  if(error)throw Error('Account deletion not confirmed');
+ },
+});
+Deno.serve(handler);
