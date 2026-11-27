@@ -11,20 +11,33 @@ import {nativeDeletion} from './nativeDeletion';
 type Phase='queued'|'pending'|'confirmed'|'none';
 export function ColdDeletionScreen(){
  const {colors}=useTheme();
- const [phase,setPhase]=useState<Phase|null>(null),[busy,setBusy]=useState(false),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[error,setError]=useState(''),[finished,setFinished]=useState(false);
+ const [phase,setPhase]=useState<Phase|null>(null),[busy,setBusy]=useState(true),[password,setPassword]=useState(''),[confirm,setConfirm]=useState(''),[error,setError]=useState(''),[finished,setFinished]=useState(false);
  const alive=useRef(false),running=useRef(false);
- async function run(action:'inspect'|'status'|'delete'|'cancel',secret=''){
+ async function run(action:'status'|'delete'|'cancel',secret=''){
   if(!alive.current||running.current)return;
   running.current=true;setBusy(true);setError('');setPassword('');setConfirm('');
   try{
    const ctl=nativeDeletion();
    if(action==='cancel'){await ctl.cancelQueued();if(alive.current)setFinished(true);return;}
-   const result=action==='inspect'?await ctl.inspect():await ctl.advance(action==='delete'?secret:undefined);
+   const result=await ctl.advance(action==='delete'?secret:undefined);
    if(alive.current){if(result==='complete'||result==='none')setFinished(true);else setPhase(result);}
   }catch{if(alive.current){setError('Операция не подтверждена. Данные могут оставаться на устройстве. Проверьте связь и повторите проверку состояния.');try{setPhase(await nativeDeletion().inspect());}catch{/* remain blocked */}}}
   finally{running.current=false;if(alive.current)setBusy(false);}
  }
- useEffect(()=>{alive.current=true;void run('inspect');return()=>{alive.current=false;};},[]);
+ useEffect(()=>{
+  alive.current=true;let current=true;
+  void (async()=>{
+   // Wait for the asynchronous storage read before publishing render state.
+   await Promise.resolve();if(!current)return;
+   running.current=true;
+   try{
+    const result=await nativeDeletion().inspect();
+    if(current){if(result==='none')setFinished(true);else setPhase(result);}
+   }catch{if(current)setError('Не удалось прочитать состояние удаления. Повторите проверку.');}
+   finally{if(current){running.current=false;setBusy(false);}}
+  })();
+  return()=>{current=false;alive.current=false;};
+ },[]);
  function confirmDeletion(){
   if(!password||confirm!=='УДАЛИТЬ'||busy)return;
   const secret=password;
