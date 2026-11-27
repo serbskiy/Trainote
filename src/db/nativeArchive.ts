@@ -1,5 +1,5 @@
 // Staged iOS/Android adapter. Not exposed to UI until native acceptance and review.
-// Export only; restore is intentionally not connected to an unverified transaction adapter.
+// Restore candidate requires a caller-held maintenance lease; no UI wiring yet.
 import {Platform} from 'react-native';
 import {File,FileMode,Paths} from 'expo-file-system';
 import {getDatabase} from './database';
@@ -9,7 +9,12 @@ import {writeArchive,readArchive} from '../utils/archiveFraming';
 import {nativeArchiveCrypto,newArchiveCredentials} from '../utils/archiveCrypto';
 import {checkArchiveCancel,readArchiveFile,withArchiveFileWriter,type ArchiveCancel} from '../utils/archiveFileIO';
 import type {BackupConnection} from './backupEngine';
-import type {SQLiteDatabase} from 'expo-sqlite';
+import {openDatabaseAsync,type SQLiteDatabase} from 'expo-sqlite';
+import {digestStringAsync,CryptoDigestAlgorithm} from 'expo-crypto';
+import {workspaceLock} from './workspace';
+import {createArchiveRestoreSession} from './archiveRestoreSession';
+import {dedicatedArchiveTransaction} from './archiveTransaction';
+import {remindersChanged} from '../utils/reminderChanges';
 const nativeOnly=()=>{if(Platform.OS==='web')throw Error('Native archive adapter unavailable on web');};
 function adapter(tx:SQLiteDatabase):BackupConnection{
  return {all:<T>(sql:string,params:(string|number|null)[]=[])=>tx.getAllAsync<T>(sql,params),run:(sql,params=[])=>tx.runAsync(sql,params)};
@@ -49,4 +54,29 @@ export async function inspectNativeArchive(file:File,recoveryKey:string,cancel?:
  const result=await readArchive(readArchiveFile(()=>file.open(FileMode.ReadOnly),cancel),crypto,async()=>{checkArchiveCancel(cancel);});
  checkArchiveCancel(cancel);
  return result;
+}
+
+// The maintenance guard MUST reject on logout, account change, pending deletion,
+// cancellation or loss of exclusive application-level writer ownership.
+// No live caller is registered until that lifecycle is implemented and accepted.
+export async function prepareNativeRestore(file:File,recoveryKey:string,assertMaintenance:()=>void,cancel?:ArchiveCancel){
+ nativeOnly();assertMaintenance();
+ const scope=workspaceLock.required();
+ const guard=()=>{checkArchiveCancel(cancel);assertMaintenance();if(workspaceLock.required()!==scope)throw Error('Workspace changed');};
+ guard();
+ const crypto=await nativeArchiveCrypto(recoveryKey);
+ const session=createArchiveRestoreSession(()=>readArchiveFile(()=>file.open(FileMode.ReadOnly),cancel),crypto,value=>digestStringAsync(CryptoDigestAlgorithm.SHA256,value),guard);
+ const transaction=dedicatedArchiveTransaction(async()=>{
+  guard();
+  const db=await openDatabaseAsync(scope,{useNewConnection:true});
+  return {...adapter(db),exec:sql=>db.execAsync(sql),close:()=>db.closeAsync()};
+ },guard);
+ return {
+  preview:session.preview,
+  async restore(mode:'replace'|'empty'){
+   const result=await session.restore(transaction,mode);
+   remindersChanged();
+   return result;
+  },
+ };
 }
