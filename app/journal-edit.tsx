@@ -21,6 +21,7 @@ import {exerciseInput,makeSession,expandSets,copySessionDraft,MAX_INDIVIDUAL_SET
 import {getWorkoutTemplates,saveWorkoutTemplate,deleteWorkoutTemplate,type WorkoutTemplate} from '@/db/workoutTemplates';
 import {rowsFromTemplate} from '@/utils/workoutTemplates';
 import {readJournalDraft,writeJournalDraft,readSessionDraft,writeSessionDraft,removeSessionDraft,readInboxDraft,writeInboxDraft,commitAfterDraftWrites} from '@/db/journalDrafts';
+import {draftWriteGate} from '@/db/draftWriteGate';
 import type {DraftKey} from '@/db/draftCommit';
 import {hasDraftContent,type JournalDraft} from '@/utils/journalDraft';
 import {getJournal,importTrainingNotes,updateJournal,deleteJournal} from '@/db/trainingNotes';
@@ -28,6 +29,7 @@ export default function JournalEdit(){
  const {colors,spacing}=useTheme(),router=useRouter(),{id,catalog,clientId:initialClient,copyFrom}=useLocalSearchParams<{id?:string;catalog?:string;clientId?:string;copyFrom?:string}>(),{clients,archivedClients}=useClients();
  const [clientId,setClientId]=useState(initialClient??''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
  const {scroll,anchor,reveal}=useErrorScroll();
+ const [draftGeneration]=useState(()=>draftWriteGate.generation());
  const [custom,setCustom]=useState<CatalogExercise[]>([]),[catalogError,setCatalogError]=useState('');
  useEffect(()=>{let active=true;void getCustomExercises().then(v=>{if(active)setCustom(v);},()=>{if(active)setCatalogError('Не удалось загрузить собственные упражнения');});return()=>{active=false;};},[]);
  const [suggest,setSuggest]=useState<number|null>(null);
@@ -71,14 +73,14 @@ export default function JournalEdit(){
  useEffect(()=>{
   if((!draftClient&&!inbox)||!draftReady||busy||savedDraft.current)return;
   const draft={date,title,rows};
-  void (inbox?writeInboxDraft(clientId,draft):writeJournalDraft(draftClient!,draft)).then(()=>{setDraftError('');setPersistedDraft(draftSignature);},()=>setDraftError('Не удалось сохранить черновик. Не закрывайте редактор до сохранения тренировки.'));
- },[draftClient,inbox,draftReady,busy,clientId,date,title,rows,draftSignature]);
+  void (inbox?writeInboxDraft(clientId,draft,draftGeneration):writeJournalDraft(draftClient!,draft,draftGeneration)).then(()=>{setDraftError('');setPersistedDraft(draftSignature);},e=>setDraftError(draftWriteGate.generation()!==draftGeneration?(e instanceof Error?e.message:'Откройте редактор заново'):'Не удалось сохранить черновик. Не закрывайте редактор до сохранения тренировки.'));
+ },[draftClient,inbox,draftReady,busy,clientId,date,title,rows,draftSignature,draftGeneration]);
  useEffect(()=>{
   if(!sessionKey||loading||loadFailed||busy||savedDraft.current||!original.current||!clientId)return;
   const draft={date,title,rows};
   const unchanged=JSON.stringify({clientId,draft})===JSON.stringify(original.current);
-  void (unchanged?removeSessionDraft(sessionKey,sessionMode):writeSessionDraft(sessionKey,sessionMode,clientId,draft)).catch(()=>setDraftError('Не удалось сохранить черновик изменений. Не закрывайте редактор до сохранения тренировки.'));
- },[sessionKey,sessionMode,loading,loadFailed,busy,clientId,date,title,rows]);
+  void (unchanged?removeSessionDraft(sessionKey,sessionMode,draftGeneration):writeSessionDraft(sessionKey,sessionMode,clientId,draft,draftGeneration)).catch(e=>setDraftError(draftWriteGate.generation()!==draftGeneration?(e instanceof Error?e.message:'Откройте редактор заново'):'Не удалось сохранить черновик изменений. Не закрывайте редактор до сохранения тренировки.'));
+ },[sessionKey,sessionMode,loading,loadFailed,busy,clientId,date,title,rows,draftGeneration]);
  const discardSession=()=>Alert.alert('Сбросить черновик?','Вернутся исходные данные тренировки.',[{text:'Отмена',style:'cancel'},{text:'Сбросить',style:'destructive',onPress:()=>{const b=original.current;if(!b)return;setClientId(b.clientId);setDate(b.draft.date);setTitle(b.draft.title);setRows(b.draft.rows);setSessionRestored(false);setDraftError('');}}]);
  const discardDraft=()=>Alert.alert('Удалить черновик?','Незаписанные упражнения будут очищены.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>{if(inbox)setClientId('');setTitle('Тренировка');setDate(localDateKey(new Date()));setRows([exerciseInput()]);setDraftRestored(false);setDraftError('');}}]);
  const [templates,setTemplates]=useState<WorkoutTemplate[]>([]),[templatesOpen,setTemplatesOpen]=useState(false),[templatesError,setTemplatesError]=useState('');
@@ -109,11 +111,11 @@ export default function JournalEdit(){
    await commitAfterDraftWrites(async()=>{
     if(id)await updateJournal(id,clientId,s,key);
     else {const result=await importTrainingNotes(clientId,[s],undefined,undefined,key);if(!result.inserted)throw Error('Такая тренировка уже есть в истории');}
-   });
+   },draftGeneration);
    leave();
   }catch(e){savedDraft.current=false;const message=e instanceof Error?e.message:'Не удалось сохранить';setError(message);const row=message.match(/^Упражнение (\d+):/);if(row)reveal('row'+(Number(row[1])-1));else if(message.includes('подопечного'))reveal('client');else if(message.includes('дату')||message.includes('название тренировки'))reveal('details');else reveal('error');}finally{setBusy(false);}
  };
- const remove=()=>{if(!id||busy||loading)return;Alert.alert('Удалить тренировку из дневника?','Расписание и блоки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{if(savedDraft.current)return;savedDraft.current=true;setBusy(true);try{await commitAfterDraftWrites(()=>deleteJournal(id));leave();}catch(e){savedDraft.current=false;setError(e instanceof Error?e.message:'Не удалось удалить');}finally{setBusy(false);}}}]);};
+ const remove=()=>{if(!id||busy||loading)return;Alert.alert('Удалить тренировку из дневника?','Расписание и блоки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{if(savedDraft.current)return;savedDraft.current=true;setBusy(true);try{await commitAfterDraftWrites(()=>deleteJournal(id),draftGeneration);leave();}catch(e){savedDraft.current=false;setError(e instanceof Error?e.message:'Не удалось удалить');}finally{setBusy(false);}}}]);};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>{id?'Редактировать тренировку':'Новая тренировка'}</Text><HelpButton topic="journalEdit"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={leave}/></View>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>

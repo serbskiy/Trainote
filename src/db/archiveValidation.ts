@@ -25,7 +25,7 @@ async function* rows(db:BackupConnection,table:BackupTable,extra=''):AsyncGenera
  }
 }
 export async function validateArchiveDatabase(db:BackupConnection){
- await requireEmpty(db,'PRAGMA foreign_key_check','foreign keys');
+ await requireEmpty(db,'SELECT 1 FROM pragma_foreign_key_check LIMIT 1','foreign keys');
  for(const table of TABLE_ORDER){
   if(!columns(table).includes('id'))continue;
   for await(const r of rows(db,table))if(typeof r.id!=='string'||!r.id.trim())invalid('empty identifier');
@@ -56,7 +56,7 @@ export async function validateArchiveDatabase(db:BackupConnection){
   }
  }
  await requireEmpty(db,`SELECT 1 FROM journal_sets j JOIN journal_exercises e ON e.id=j.exercise_id
- WHERE e.ambiguous<>0 OR e.load IS NOT NULL OR e.reps IS NOT NULL OR (e.load_unit='bodyweight' AND j.load<>0) OR j.reps>9007199254740991 LIMIT 1`,'individual set');
+ WHERE e.ambiguous<>0 OR e.load IS NOT NULL OR e.reps IS NOT NULL OR (e.load_unit='bodyweight' AND j.load<>0) OR j.position<0 OR j.position>=100 OR j.position<>CAST(j.position AS INTEGER) OR j.load<0 OR j.reps<1 OR j.reps<>CAST(j.reps AS INTEGER) OR j.reps>9007199254740991 LIMIT 1`,'individual set');
  await requireEmpty(db,`SELECT 1 FROM journal_exercises e LEFT JOIN journal_sets j ON j.exercise_id=e.id
  WHERE e.ambiguous=0 AND e.load IS NULL AND e.reps IS NULL
  GROUP BY e.id HAVING COUNT(j.position)<>e.sets OR MIN(j.position)<>0 OR MAX(j.position)<>e.sets-1 LIMIT 1`,'incomplete set sequence');
