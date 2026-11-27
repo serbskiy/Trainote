@@ -1,0 +1,47 @@
+name: iOS QA unsigned IPA
+on:
+  pull_request:
+    branches: [master]
+    types: [labeled]
+permissions:
+  contents: read
+concurrency:
+  group: ios-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event.label.name == 'build-ios-qa' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/trainer-analytics'
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_LOCAL_ACCEPTANCE: 'true'
+      EXPO_PUBLIC_IOS_QA_BUILD: 'true'
+      EXPO_PUBLIC_REQUIRE_AUTH: 'false'
+      EXPO_PUBLIC_ENABLE_NATIVE_ARCHIVE_RESTORE: 'false'
+      EXPO_PUBLIC_ENABLE_NATIVE_ACCOUNT_DELETION: 'false'
+      EXPO_PUBLIC_SUPABASE_URL: ''
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Select Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          xcodebuild -showsdks
+      - run: npm ci
+      - name: Compile and package unsigned iPhone QA build
+        run: bash scripts/build-ios-qa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Trainote-QA-IPA
+          path: dist/ios-qa-artifact/
+          if-no-files-found: error
+          retention-days: 3

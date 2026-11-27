@@ -6,8 +6,9 @@ export function workspaceFileName(owner:string|null):string{
  return 'trainote-account-'+owner.toLowerCase()+'.db';
 }
 export type MaintenanceLease={readonly file:string;revoke:()=>void};
-// Development-only synthetic workspace. Never changes normal or account filenames.
-export const localAcceptance=typeof __DEV__!=='undefined'&&__DEV__&&process.env.EXPO_PUBLIC_LOCAL_ACCEPTANCE==='true';
+// Dedicated QA release bundle or local dev session; never select a real workspace.
+export function isLocalAcceptance(development:boolean,localFlag:string|undefined,qaReleaseFlag:string|undefined){return localFlag==='true'&&(development||qaReleaseFlag==='true');}
+export const localAcceptance=isLocalAcceptance(typeof __DEV__!=='undefined'&&__DEV__,process.env.EXPO_PUBLIC_LOCAL_ACCEPTANCE,process.env.EXPO_PUBLIC_IOS_QA_BUILD);
 export function createWorkspaceLock(acceptance=false){
  let file:string|null=null;
  let cleanupFile:string|null=null;

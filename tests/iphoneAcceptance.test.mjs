@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorkspaceLock,workspaceFileName} from '../src/db/workspace.ts';
+import {createWorkspaceLock,workspaceFileName,isLocalAcceptance} from '../src/db/workspace.ts';
 import launcher from '../scripts/iphone-qa.cjs';
 const owner='12345678-1234-1234-1234-123456789abc';
 test('local acceptance workspace is separate from normal and account databases',()=>{
@@ -27,4 +27,12 @@ test('iPhone launcher strips inherited public config and dotenv, without mutatin
  assert.equal(env.EXPO_PUBLIC_ENABLE_NATIVE_ARCHIVE_RESTORE,'false');assert.equal(env.EXPO_PUBLIC_ENABLE_NATIVE_ACCOUNT_DELETION,'false');
  for(const key of ['EXPO_PUBLIC_SUPABASE_URL','expo_public_supabase_publishable_key','EXPO_NO_CLIENT_ENV_VARS','NODE_ENV','CI'])assert.equal(env[key],undefined,key);
  assert.equal(source.EXPO_PUBLIC_REQUIRE_AUTH,'true');
+});
+
+test('embedded QA release flag must be explicit; normal release stays normal',()=>{
+ assert.equal(isLocalAcceptance(false,'true',undefined),false);
+ assert.equal(isLocalAcceptance(false,undefined,'true'),false);
+ assert.equal(isLocalAcceptance(false,'true','true'),true);
+ assert.equal(isLocalAcceptance(true,'true',undefined),true);
+ assert.equal(isLocalAcceptance(false,undefined,undefined),false);
 });
