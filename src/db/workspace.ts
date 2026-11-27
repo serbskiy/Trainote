@@ -7,10 +7,12 @@ export function workspaceFileName(owner:string|null):string{
 }
 export function createWorkspaceLock(){
  let file:string|null=null;
+ let cleanupFile:string|null=null;
  return {
-  select(owner:string|null){const next=workspaceFileName(owner);if(file&&file!==next)throw Error('Restart required before switching workspace');file=next;return next;},
+  select(owner:string|null){if(cleanupFile)throw Error('Restart required after account cleanup');const next=workspaceFileName(owner);if(file&&file!==next)throw Error('Restart required before switching workspace');file=next;return next;},
   current(){return file;},
-  required(){if(!file)throw Error('Workspace has not been selected');return file;},
+  reserveColdCleanup(owner:string){const next=workspaceFileName(owner);if(file)throw Error('Cold restart required before account cleanup');if(cleanupFile&&cleanupFile!==next)throw Error('Another account cleanup is reserved');cleanupFile=next;return next;},
+  required(){if(cleanupFile)throw Error('Workspace blocked for account cleanup');if(!file)throw Error('Workspace has not been selected');return file;},
  };
 }
 export const workspaceLock=createWorkspaceLock();

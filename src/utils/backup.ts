@@ -31,6 +31,7 @@ export const BACKUP_TABLES={
 export type BackupTable=keyof typeof BACKUP_TABLES;
 export const TABLE_ORDER=Object.keys(BACKUP_TABLES) as BackupTable[];
 export const MAX_BACKUP_LENGTH=20_000_000;
+export const MAX_BACKUP_ROWS=200_000;
 export function columns(table:BackupTable){return BACKUP_TABLES[table].split(' ').map(x=>x.split(':')[0]);}
 export type Backup={format:'trainote-backup';version:8;createdAt:string;tables:Record<BackupTable,BackupRow[]>};
 function record(v:unknown):v is Record<string,unknown>{return !!v&&typeof v==='object'&&!Array.isArray(v);}
@@ -46,7 +47,7 @@ export function parseBackup(raw:string):Backup{
  for(const t of TABLE_ORDER){
   const list=expected.includes(t)?v.tables[t]:[];
   if(!Array.isArray(list))return invalid('нет таблицы '+t);
-  count+=list.length;if(count>200000)return invalid('слишком много записей');
+  count+=list.length;if(count>MAX_BACKUP_ROWS)return invalid('слишком много записей');
   const spec=BACKUP_TABLES[t].split(' ').map(x=>x.split(':'));
   tables[t]=list.map((row,i)=>{
    if(!record(row))return invalid(t+' / '+(i+1));
