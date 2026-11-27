@@ -11,7 +11,7 @@ import {checkArchiveCancel,readArchiveFile,withArchiveFileWriter,type ArchiveCan
 import type {BackupConnection} from './backupEngine';
 import {openDatabaseAsync,type SQLiteDatabase} from 'expo-sqlite';
 import {digestStringAsync,CryptoDigestAlgorithm} from 'expo-crypto';
-import {workspaceLock} from './workspace';
+import {workspaceLock,type MaintenanceLease} from './workspace';
 import {createArchiveRestoreSession} from './archiveRestoreSession';
 import {dedicatedArchiveTransaction} from './archiveTransaction';
 import {remindersChanged} from '../utils/reminderChanges';
@@ -59,12 +59,13 @@ export async function inspectNativeArchive(file:File,recoveryKey:string,cancel?:
 // The maintenance guard MUST reject on logout, account change, pending deletion,
 // cancellation or loss of exclusive application-level writer ownership.
 // No live caller is registered until that lifecycle is implemented and accepted.
-export async function prepareNativeRestore(file:File,recoveryKey:string,assertMaintenance:()=>void,cancel?:ArchiveCancel){
+export async function prepareNativeRestore(file:File,recoveryKey:string,lease:MaintenanceLease,assertMaintenance:()=>void,cancel?:ArchiveCancel){
  nativeOnly();assertMaintenance();
- const scope=workspaceLock.required();
- const guard=()=>{checkArchiveCancel(cancel);assertMaintenance();if(workspaceLock.required()!==scope)throw Error('Workspace changed');};
+ const scope=workspaceLock.assertColdMaintenance(lease);
+ const guard=()=>{checkArchiveCancel(cancel);assertMaintenance();if(workspaceLock.assertColdMaintenance(lease)!==scope)throw Error('Workspace changed');};
  guard();
  const crypto=await nativeArchiveCrypto(recoveryKey);
+ guard();
  const session=createArchiveRestoreSession(()=>readArchiveFile(()=>file.open(FileMode.ReadOnly),cancel),crypto,value=>digestStringAsync(CryptoDigestAlgorithm.SHA256,value),guard);
  const transaction=dedicatedArchiveTransaction(async()=>{
   guard();

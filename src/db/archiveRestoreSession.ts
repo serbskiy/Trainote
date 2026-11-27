@@ -23,7 +23,7 @@ function binding(open:Open,digest:Digest,guard:()=>void){
  return {lines,fingerprint(){if(!complete)throw Error('Incomplete archive binding');return fingerprint;}};
 }
 function guardedConnection(db:BackupConnection,guard:()=>void):BackupConnection{
- return {async all<T>(sql:string,params=[]){guard();const result=await db.all<T>(sql,params);guard();return result;},async run(sql,params=[]){guard();const result=await db.run(sql,params);guard();return result;}};
+ return {async all<T>(sql:string,params:(string|number|null)[]=[]){guard();const result=await db.all<T>(sql,params);guard();return result;},async run(sql,params=[]){guard();const result=await db.run(sql,params);guard();return result;}};
 }
 export function createArchiveRestoreSession(open:Open,crypto:ArchiveCrypto,digest:Digest,guard:()=>void){
  let proof:string|null=null,running=false,consumed=false;
