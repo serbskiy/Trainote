@@ -5,7 +5,8 @@ import {performance} from 'node:perf_hooks';
 import {mkdtempSync,openSync,writeSync,closeSync,createReadStream,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {createInterface} from 'node:readline';
+import {archiveLines} from '../src/utils/archiveLines.ts';
+import {restoreArchive} from '../src/db/archiveRestore.ts';
 import {archiveBatches} from '../src/db/archiveSource.ts';
 import {writeArchive,readArchive} from '../src/utils/archiveFraming.ts';
 import {archiveCrypto} from './fixtures/archiveCrypto.mjs';
@@ -99,17 +100,22 @@ test('full-size synthetic SQLite workload: journal, calendar, analytics, backup 
    const fd=openSync(file,'wx',0o600);
    let written;
    try{written=await writeArchive('a'.repeat(32),archiveBatches({all:async(sql,params=[])=>db.prepare(sql).all(...params),run:async()=>{throw Error('read only');}}),crypto,async line=>{writeSync(fd,line+'\n');});}finally{closeSync(fd);}
-   const stream=createReadStream(file),reader=createInterface({input:stream,crlfDelay:Infinity});
-   let volume=0;
+   const target=new DatabaseSync(':memory:');
+   target.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+   const conn={all:async(sql,params=[])=>target.prepare(sql).all(...params),run:async(sql,params=[])=>target.prepare(sql).run(...params)};
+   const transaction=async work=>{target.exec('BEGIN');try{const result=await work(conn);target.exec('COMMIT');return result;}catch(error){target.exec('ROLLBACK');throw error;}};
+   const stream=createReadStream(file);
    try{
-    const received=await readArchive(reader,crypto,async batch=>{
-     if(batch.table==='journal_sets')for(const row of batch.rows)volume+=row.load*row.reps;
-    });
+    const received=await restoreArchive(transaction,archiveLines(stream),crypto,'empty');
     assert.deepEqual(received,written);
-    for(const [i,table] of TABLE_ORDER.entries())assert.equal(received.counts[i],count(table));
-    assert.equal(volume,135000000);
-    t.diagnostic('encrypted archive write/read: '+(performance.now()-archiveStart).toFixed(2)+' ms; '+received.frames+' frames; '+received.bytes+' plaintext bytes');
-   }finally{reader.close();stream.destroy();}
+    for(const [i,table] of TABLE_ORDER.entries()){
+     assert.equal(received.counts[i],count(table));
+     assert.equal(target.prepare('SELECT COUNT(*) AS n FROM '+table).get().n,count(table));
+    }
+    assert.equal(target.prepare('SELECT SUM(load*reps) AS volume FROM journal_sets').get().volume,135000000);
+    assert.deepEqual(target.prepare('PRAGMA foreign_key_check').all(),[]);
+    t.diagnostic('encrypted archive write and transactional restore: '+(performance.now()-archiveStart).toFixed(2)+' ms; '+received.frames+' frames; '+received.bytes+' plaintext bytes');
+   }finally{stream.destroy();target.close();}
   }finally{rmSync(dir,{recursive:true,force:true});}
   timed('delete one client transaction',()=>{
    db.exec('BEGIN');

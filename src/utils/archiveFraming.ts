@@ -6,7 +6,7 @@ export const MAX_FRAME_BYTES=512*1024;
 export const MAX_FRAME_ROWS=256;
 export const MAX_ARCHIVE_ROWS=1_000_000;
 export const MAX_ARCHIVE_BYTES=256*1024*1024;
-const MAX_LINE=Math.ceil((MAX_FRAME_BYTES+28)/3)*4+256;
+export const MAX_ARCHIVE_LINE=Math.ceil((MAX_FRAME_BYTES+28)/3)*4+256;
 const MAX_FRAMES=MAX_ARCHIVE_ROWS+1;
 const encoder=new TextEncoder();
 type FrameKind='rows'|'end';
@@ -22,7 +22,7 @@ function json(line:string):unknown{try{return JSON.parse(line);}catch{return fai
 function checkId(id:string){if(!/^[0-9a-f]{32}$/.test(id))fail();}
 function aad(id:string,index:number,kind:FrameKind){return encoder.encode(JSON.stringify([ARCHIVE_FORMAT,id,index,kind]));}
 function checkCombined(value:unknown):asserts value is string{
- if(typeof value!=='string'||value.length<40||value.length>MAX_LINE||value.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))fail();
+ if(typeof value!=='string'||value.length<40||value.length>MAX_ARCHIVE_LINE||value.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(value))fail();
  const bytes=value.length/4*3-(value.endsWith('==')?2:value.endsWith('=')?1:0);
  if(bytes<29||bytes>MAX_FRAME_BYTES+28)fail();
 }
@@ -78,7 +78,7 @@ export async function readArchive(lines:AsyncIterable<string>,crypto:ArchiveCryp
  let id:string|null=null,index=0,bytes=0,finished=false;
  const state=tracker();
  for await(const line of lines){
-  if(finished||line.length>MAX_LINE)fail();
+  if(finished||line.length>MAX_ARCHIVE_LINE)fail();
   const frame=json(line);
   if(!object(frame))fail();
   if(id===null){
