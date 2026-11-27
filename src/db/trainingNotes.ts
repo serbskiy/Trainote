@@ -6,7 +6,7 @@ import {validCatalogId} from '@/utils/exerciseIdentity';
 import {loadUnit,type LoadUnit} from '@/utils/loadUnits';
 import {generateId} from '@/utils/id';
 import {matchClientName} from '@/utils/clientMatch';
-import {sessionFingerprint,type NoteSession,type NoteExercise,type NoteSet} from '@/utils/trainingNotes';
+import {sessionFingerprint,validateNotePreview,type NoteSession,type NoteExercise,type NoteSet} from '@/utils/trainingNotes';
 export type JournalSession=NoteSession&{id:string;clientId:string;clientName:string};
 async function insertExercises(tx:SQLiteDatabase,id:string,exercises:NoteExercise[]){
  for(const [i,e] of exercises.entries()){
@@ -15,7 +15,9 @@ async function insertExercises(tx:SQLiteDatabase,id:string,exercises:NoteExercis
   for(const [position,set] of (e.setDetails??[]).entries())await tx.runAsync('INSERT INTO journal_sets(exercise_id,position,load,reps) VALUES(?,?,?,?)',[exerciseId,position,set.load,set.reps]);
  }
 }
+function assertValidSessions(sessions:NoteSession[]){const errors=validateNotePreview(sessions);if(errors.length)throw Error(errors[0]);}
 export async function importTrainingNotes(clientId:string,sessions:NoteSession[],newClientName?:string,newFormat?:'online'|'offline',draftKey?:DraftKey){
+ assertValidSessions(sessions);
  const db=await getDatabase(),now=new Date().toISOString();
  let inserted=0,duplicates=0;
  await db.withExclusiveTransactionAsync(async tx=>{
@@ -75,6 +77,7 @@ export async function getJournalPage(clientId:string,page=0){
 }
 // Journal editing is independent from timed schedule events.
 export async function updateJournal(id:string,clientId:string,s:NoteSession,draftKey?:DraftKey){
+ assertValidSessions([s]);
  const db=await getDatabase();
  await db.withExclusiveTransactionAsync(async tx=>{
   const client=await tx.getFirstAsync<{id:string}>('SELECT id FROM clients WHERE id=?',[clientId]);

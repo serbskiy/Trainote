@@ -1,5 +1,6 @@
-import {loadUnit,type LoadUnit} from './loadUnits.ts';
+import {loadUnit,isLoadUnit,type LoadUnit} from './loadUnits.ts';
 import {validDate} from './schedule.ts';
+import {validCatalogId} from './exerciseIdentity.ts';
 export type NoteSet={load:number;reps:number};
 export type NoteExercise={raw:string;name:string;load:number|null;sets:number|null;reps:number|null;ambiguous:boolean;catalogId?:string;unit?:LoadUnit;setDetails?:NoteSet[]};
 export type NoteSession={date:string;title:string;exercises:NoteExercise[]};
@@ -59,6 +60,14 @@ export function validateNotePreview(sessions:NoteSession[]):string[]{
   if(!s.title.trim())errors.push(prefix+'введите название');
   if(!s.exercises.length)errors.push(prefix+'добавьте упражнения');
   if(s.exercises.some(e=>!e.raw.trim()||!e.name.trim()))errors.push(prefix+'есть пустые упражнения');
+  for(const [j,e] of s.exercises.entries()){
+   const validLoad=(v:unknown)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&(e.unit!=='bodyweight'||v===0);
+   const positive=(v:unknown)=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=1;
+   const details=e.setDetails;
+   const invalidIdentity=e.unit!==undefined&&!isLoadUnit(e.unit)||e.catalogId!==undefined&&!validCatalogId(e.catalogId);
+   const invalidNumbers=typeof e.ambiguous!=='boolean'||(e.ambiguous?(e.load!==null||e.sets!==null||e.reps!==null||details!==undefined):details!==undefined?(!Array.isArray(details)||!details.length||details.length>100||e.sets!==details.length||e.load!==null||e.reps!==null||details.some(x=>!validLoad(x.load)||!positive(x.reps))):!validLoad(e.load)||!positive(e.sets)||!positive(e.reps));
+   if(invalidIdentity||invalidNumbers)errors.push(prefix+'упражнение '+(j+1)+': неверная нагрузка, единицы или подходы');
+  }
  });
  return errors;
 }

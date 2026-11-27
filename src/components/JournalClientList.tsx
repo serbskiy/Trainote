@@ -10,7 +10,7 @@ import type {JournalSummary} from '@/db/trainingNotes';
 export function ClientFormat({client}:{client:Client}){
  return <Text variant="caption" color={client.trainingFormat==='online'?'accent':client.trainingFormat==='offline'?'success':'secondary'}>{client.trainingFormat==='online'?'Онлайн':client.trainingFormat==='offline'?'Офлайн':'Формат не указан'}</Text>;
 }
-export function JournalClientList({clients,summaries,onChoose}:{clients:Client[];summaries:JournalSummary[];onChoose:(id:string)=>void}){
+export function JournalClientList({clients,summaries,onChoose,summaryState='ready'}:{clients:Client[];summaries:JournalSummary[];onChoose:(id:string)=>void;summaryState?:'ready'|'loading'|'error'}){
  const {colors}=useTheme(),[query,setQuery]=useState(''),[format,setFormat]=useState('all');
  const byClient=new Map(summaries.map(s=>[s.clientId,s]));
  const filtered=clients.filter(c=>c.name.toLowerCase().includes(query.trim().toLowerCase())&&(format==='all'||(c.trainingFormat??'unspecified')===format));
@@ -20,7 +20,7 @@ export function JournalClientList({clients,summaries,onChoose}:{clients:Client[]
   {filtered.map(c=>{
    const history=byClient.get(c.id);
    return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={c.name} onPress={()=>onChoose(c.id)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:14,backgroundColor:colors.surface,borderRadius:14}}>
-    <View style={{flex:1,gap:4}}><Text weight="semibold">{c.name}{c.archived?' · Архив':''}</Text><ClientFormat client={c}/><Text color="secondary" variant="caption">Тренировок: {history?.count??0}{history?' · Последняя: '+history.lastDate:''}</Text></View>
+    <View style={{flex:1,gap:4}}><Text weight="semibold">{c.name}{c.archived?' · Архив':''}</Text><ClientFormat client={c}/><Text color="secondary" variant="caption">{summaryState==='ready'?'Тренировок: '+(history?.count??0)+(history?' · Последняя: '+history.lastDate:''):summaryState==='loading'?'Загрузка истории…':'История недоступна'}</Text></View>
     <MaterialCommunityIcons name="chevron-right" size={24} color={colors.accent}/>
    </TouchableOpacity>;
   })}

@@ -20,13 +20,14 @@ import {getCustomExercises} from '@/db/customExercises';
 import type {CatalogExercise} from '@/data/exerciseCatalog';
 import {exerciseSeries,bestRecordedSet,exerciseVolumeSeries} from '@/utils/journalEntry';
 export default function ProgressScreen(){
- const {colors,spacing}=useTheme(),router=useRouter(),{clients,archivedClients}=useClients();
+ const {colors,spacing}=useTheme(),router=useRouter(),{clients,archivedClients,error:clientsError,refresh:refreshClients}=useClients();
  const [period,setPeriod]=useState<0|30|90|365>(0);
  const [custom,setCustom]=useState<CatalogExercise[]>([]);
  const [summaries,setSummaries]=useState<JournalSummary[]>([]),[loadedScope,setLoadedScope]=useState<string|null>(null);
  const [sessions,setSessions]=useState<JournalSession[]>([]),[selected,setSelected]=useState(''),[exercise,setExercise]=useState(''),[unit,setUnit]=useState<LoadUnit>('unspecified'),[error,setError]=useState('');
  const scopeKey=selected+'|'+period;
- useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{if(selected){const today=localDateKey(new Date());const v=await getJournal({clientId:selected,...(period?{from:shiftLocalDate(today,1-period),to:today}:{})});const c=await getCustomExercises();if(active){setSessions(v);setCustom(c);}}else{const v=await getJournalSummaries();if(active)setSummaries(v);}if(active){setError('');setLoadedScope(scopeKey);}}catch{if(active){setError('Не удалось загрузить историю');setLoadedScope(scopeKey);}}};void load();return()=>{active=false;};},[selected,period,scopeKey]));
+ const [retry,setRetry]=useState(0);
+ useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{if(selected){const today=localDateKey(new Date());const v=await getJournal({clientId:selected,...(period?{from:shiftLocalDate(today,1-period),to:today}:{})});const c=await getCustomExercises();if(active){setSessions(v);setCustom(c);}}else{const v=await getJournalSummaries();if(active)setSummaries(v);}if(active){setError('');setLoadedScope(scopeKey);}}catch{if(active){setError('Не удалось загрузить историю');setLoadedScope(scopeKey);}}};void load();return()=>{active=false;};},[selected,period,scopeKey,retry]));
  const person=[...clients,...archivedClients].find(c=>c.id===selected);
  const subset=useMemo(()=>(loadedScope===scopeKey&&!error?sessions:[]).filter(s=>s.clientId===selected),[loadedScope,scopeKey,error,sessions,selected]);
  const names=useMemo(()=>exerciseChoices(subset.flatMap(s=>s.exercises.filter(e=>!!bestRecordedSet(e))),[...FULL_CATALOG,...custom]),[subset,custom]);
@@ -43,7 +44,7 @@ export default function ProgressScreen(){
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['top','bottom']}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md,width:'100%',maxWidth:1100,alignSelf:'center'}}>
    <View style={{flexDirection:'row',alignItems:'center'}}><Text variant="h2" style={{flex:1}}>Прогресс</Text><HelpButton topic="progress"/></View>
-   {!person?<><TourAnchor id="journal"><Text variant="labelLarge">Выберите подопечного</Text></TourAnchor><JournalClientList clients={[...clients,...archivedClients]} summaries={summaries} onChoose={id=>{setSelected(id);setExercise('');}}/></>:<>
+   {!person?<><TourAnchor id="journal"><Text variant="labelLarge">Выберите подопечного</Text></TourAnchor><JournalClientList clients={[...clients,...archivedClients]} summaries={summaries} summaryState={loadedScope!==scopeKey?'loading':error?'error':'ready'} onChoose={id=>{setSelected(id);setExercise('');}}/></>:<>
    <Button title="← Все подопечные" variant="ghost" onPress={()=>{setSelected('');setExercise('');}}/>
    <Text variant="h3">{person.name}</Text><ClientFormat client={person}/>
    <Button title="Тренировочный дневник" onPress={()=>router.push({pathname:'/training-notes',params:{clientId:person.id}})}/>
@@ -65,7 +66,7 @@ export default function ProgressScreen(){
     </View>:null}
    </>}
    </>}
-   {error?<Text color="error">{error}</Text>:null}
+   {error||clientsError?<><Text color="error">{clientsError?'Не удалось загрузить подопечных':error}</Text><Button title="Повторить загрузку" variant="secondary" onPress={()=>{void refreshClients();setRetry(n=>n+1);}}/></>:null}
    {selected&&loadedScope===scopeKey&&!error&&!subset.length&&<Text color="secondary">Нет тренировок за выбранный период. Измените период или добавьте тренировку.</Text>}
   </FormScroll></KeyboardAvoidingView>
  </SafeAreaView>;

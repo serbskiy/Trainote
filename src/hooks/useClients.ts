@@ -6,7 +6,9 @@
 import React, { createContext, useContext, type ReactNode, useState, useEffect, useCallback, useRef } from 'react';
 import { getClients, createClient, updateClient, archiveClient, deleteClient, type Client } from '@/db/database';
 
+import {createSerialQueue} from '@/utils/serialQueue';
 const useClientsState = () => {
+  const [enqueue]=useState(()=>createSerialQueue());
   const [allClients, setClients] = useState<Client[]>([]);
   const clients = allClients.filter(c => !c.archived).sort((a,b)=>(b.pinned??0)-(a.pinned??0));
   const archivedClients = allClients.filter(c => !!c.archived);
@@ -14,7 +16,7 @@ const useClientsState = () => {
   const [error, setError] = useState<string | null>(null);
   const initialized = useRef(false);
 
-  const loadClients = useCallback(async () => {
+  const loadClients = useCallback(() => enqueue(async () => {
     try {
       setLoading(true);
       const data = await getClients(true); // Keep archived cards available for restoration.
@@ -25,7 +27,7 @@ const useClientsState = () => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }), [enqueue]);
 
   useEffect(() => {
     if (!initialized.current) {
@@ -34,7 +36,7 @@ const useClientsState = () => {
     }
   }, [loadClients]);
 
-  const addClient = useCallback(async (clientData: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>) => {
+  const addClient = useCallback((clientData: Omit<Client, 'id' | 'createdAt' | 'updatedAt'>) => enqueue(async () => {
     try {
       const newClient = await createClient(clientData);
       setClients(prev => [newClient, ...prev]);
@@ -42,9 +44,9 @@ const useClientsState = () => {
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to create client');
     }
-  }, []);
+  }), [enqueue]);
 
-  const editClient = useCallback(async (id: string, updates: Partial<Omit<Client, 'id' | 'createdAt'>>) => {
+  const editClient = useCallback((id: string, updates: Partial<Omit<Client, 'id' | 'createdAt'>>) => enqueue(async () => {
     try {
       const updated = await updateClient(id, updates);
       if (updated) {
@@ -54,9 +56,9 @@ const useClientsState = () => {
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to update client');
     }
-  }, []);
+  }), [enqueue]);
 
-  const archive = useCallback(async (id: string, archived = true) => {
+  const archive = useCallback((id: string, archived = true) => enqueue(async () => {
     try {
       const updated = await archiveClient(id, archived);
       if (updated) {
@@ -66,9 +68,9 @@ const useClientsState = () => {
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to archive client');
     }
-  }, []);
+  }), [enqueue]);
 
-  const removeClient = useCallback(async (id: string) => {
+  const removeClient = useCallback((id: string) => enqueue(async () => {
     try {
       const success = await deleteClient(id);
       if (success) {
@@ -78,7 +80,7 @@ const useClientsState = () => {
     } catch (err) {
       throw new Error(err instanceof Error ? err.message : 'Failed to delete client');
     }
-  }, []);
+  }), [enqueue]);
 
   return {
     clients,
