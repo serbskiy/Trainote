@@ -132,7 +132,7 @@ export default function CalendarScreen(){
    {desktop&&mode!=='day'?null:mode==='month'?<CalendarMonth date={date} events={events} onSelect={setDate}/>:<View style={{flexDirection:'row',gap:4}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);setMode('day');}} style={{flex:1,minWidth:0,alignItems:'center',paddingVertical:8,borderRadius:10,backgroundColor:selected?colors.accent:colors.surface}}><Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text><Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{events.some(e=>e.date===d)?String(events.filter(e=>e.date===d).length):' '}</Text></TouchableOpacity>;})}</View>}
    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap'}}>
     <Button size="sm" variant="ghost" title={jumpOpen?'Закрыть выбор даты':'К дате'} leftIcon={<MaterialCommunityIcons name="calendar-search" size={19} color={colors.accent}/>} onPress={()=>setJumpOpen(v=>!v)}/>
-    {mode==='day'?<Button size="sm" variant="secondary" title={timeline?'Список':'Временная сетка'} onPress={()=>setTimeline(v=>!v)}/>:null}
+    {mode==='day'?<Button size="sm" variant="secondary" title={timeline?'Список занятий':'Временная сетка'} onPress={()=>setTimeline(v=>!v)}/>:null}
    </View>
 
   </View>

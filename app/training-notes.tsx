@@ -13,13 +13,17 @@ import {Input} from '@/components/Input';
 import {matchClientName} from '@/utils/clientMatch';
 import {HelpButton} from '@/components/HelpButton';
 import {Button} from '@/components/Button';
+import {Avatar} from '@/components/Avatar';
+import {Badge} from '@/components/Badge';
+import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {pickImportFile} from '@/utils/importFiles';
 import {LOAD_LABELS,loadUnit} from '@/utils/loadUnits';
 import {parseTrainingNote,parseExercise,validateNotePreview,type ParsedNote,type NoteExercise,type NoteSession} from '@/utils/trainingNotes';
 import {getJournalPage,getJournalSummaries,importTrainingNotes,type JournalSummary,type JournalSession} from '@/db/trainingNotes';
 function Exercise({exercise:e}:{exercise:NoteExercise}){
- return <View style={{gap:3}}>
-  <Text variant="bodySmall">{e.raw}</Text>
+ const {colors}=useTheme();
+ return <View style={{gap:5,padding:10,borderRadius:10,backgroundColor:colors.surfaceElevated}}>
+  <Text variant="bodySmall" weight="medium">{e.raw}</Text>
   {!e.ambiguous?<Text variant="caption" color="secondary">Единицы: {LOAD_LABELS[loadUnit(e.unit)]}</Text>:null}
   {e.setDetails?.length?<View style={{gap:4}}>{e.setDetails.map((set,i)=><Text key={i} variant="caption" color="secondary">Подход {i+1}: {set.load} × {set.reps}</Text>)}</View>:e.ambiguous?<Text variant="caption" color="warning">Исходная запись сохранится без числовой интерпретации</Text>:<Text variant="caption" color="secondary">Нагрузка: {e.load} · Подходы: {e.sets} · Повторы: {e.reps}</Text>}
  </View>;
@@ -61,10 +65,10 @@ export default function TrainingNotes(){
  const canSave=!clientsLoading&&!clientsError&&(createNew?!!newName.trim()&&!nameConflict&&!!newFormat:!!client);
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-   <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h2" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><HelpButton topic="notes"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={()=>router.back()}/></View>
+   <View style={{paddingHorizontal:spacing.md,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:8,backgroundColor:colors.surface,borderBottomWidth:1,borderBottomColor:colors.border}}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" disabled={busy} onPress={()=>router.canGoBack()?router.back():router.replace('/(tabs)/progress')} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/></TouchableOpacity><Text variant="h4" style={{flex:1,minWidth:0}}>Тренировочный дневник</Text><HelpButton topic="notes"/></View>
    <FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md}}>
-    {person?<><Button title="← Все подопечные" variant="ghost" disabled={busy||pageBusy} onPress={()=>{setScope('');setSelected('');setPreview(null);setMode('history');}}/><Text variant="h3">{person.name}</Text><ClientFormat client={person}/></>:null}
-    <View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('Импорт заметки',mode==='import',()=>{Keyboard.dismiss();setMode('import');})}{chip('История',mode==='history',()=>{Keyboard.dismiss();setMode('history');})}</View>
+    {person?<><Button title="← Все подопечные" variant="ghost" disabled={busy||pageBusy} onPress={()=>{setScope('');setSelected('');setPreview(null);setMode('history');}}/><View style={{flexDirection:'row',alignItems:'center',gap:12,padding:14,borderRadius:16,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><Avatar name={person.name} color={person.avatarColor} size="lg"/><View style={{flex:1,minWidth:0,gap:4}}><Text variant="h3">{person.name}</Text><ClientFormat client={person}/>{person.archived?<Badge>Архив</Badge>:null}</View></View></>:null}
+    <View style={{flexDirection:'row',gap:3,padding:3,borderRadius:12,backgroundColor:colors.surfaceElevated}}>{([['history','История'],['import','Импорт заметки']] as const).map(([key,label])=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:mode===key}} disabled={busy} onPress={()=>{Keyboard.dismiss();setMode(key);}} style={{flex:1,minHeight:44,borderRadius:9,alignItems:'center',justifyContent:'center',backgroundColor:mode===key?colors.accent:'transparent'}}><Text variant="bodySmall" weight="medium" color={mode===key?'inverse':'secondary'}>{label}</Text></TouchableOpacity>)}</View>
     {result?<Text color="success">{result}</Text>:null}
     {mode==='import'?<>
      <Text color="secondary">Вставьте историю одного подопечного. Заголовки тренировок должны содержать даты. Остальные строки сохраняются как исходные записи.</Text>
@@ -86,7 +90,7 @@ export default function TrainingNotes(){
       </>:null}
       </>}
       {preview.errors.map((e,i)=><Text key={i} color="error">{e}</Text>)}
-      {preview.sessions.map((s,i)=><View key={i} style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:10}}>
+      {preview.sessions.map((s,i)=><View key={i} style={{backgroundColor:colors.surface,padding:14,borderRadius:16,borderWidth:1,borderColor:colors.border,gap:10}}>
        <Text weight="semibold">{s.date} · {s.title}</Text>
        {editPreview===i?<><Input label="Дата тренировки" value={s.date} disabled={busy} onChangeText={date=>changeSession(i,x=>({...x,date}))}/><Input label="Название тренировки" value={s.title} disabled={busy} onChangeText={title=>changeSession(i,x=>({...x,title}))}/>
        {s.exercises.map((e,j)=><View key={j} style={{gap:4}}><Input label={'Запись упражнения '+(j+1)} value={e.raw} disabled={busy} onChangeText={v=>changeSession(i,x=>({...x,exercises:x.exercises.map((item,k)=>k===j?parseExercise(v,confirmed):item)}))}/><Exercise exercise={e}/><Button title="Убрать строку" size="sm" variant="ghost" disabled={busy||s.exercises.length<=1} onPress={()=>changeSession(i,x=>({...x,exercises:x.exercises.filter((_,k)=>k!==j)}))}/></View>)}
@@ -99,7 +103,7 @@ export default function TrainingNotes(){
     </>:<>
      {!person?<><JournalClientList clients={[...clients,...archivedClients]} summaries={summaries} summaryState={loadedScope!==scope?'loading':historyError?'error':'ready'} onChoose={id=>{setScope(id);setSelected(id);}}/>{clientsError||historyError?<><Text color="error">{clientsError?'Не удалось загрузить подопечных':historyError}</Text><Button title="Повторить загрузку" variant="secondary" onPress={()=>{void refreshClients();setRetry(n=>n+1);}}/></>:null}</>:<>
      {!person.archived?<><Button testID="journal-record-workout" title="+ Записать тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id}})}/><Button title="Вставить заметку" variant="secondary" onPress={()=>setMode('import')}/></>:null}
-     {loadedScope!==scope?<Text color="secondary">Загрузка истории…</Text>:historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:10}}><Text variant="label" color="accent">{s.clientName}</Text><Text weight="semibold">{s.date} · {s.title}</Text>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/>{!person.archived?<Button size="sm" variant="ghost" title="Повторить тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id,copyFrom:s.id}})}/>:null}</View>)}
+     {loadedScope!==scope?<Text color="secondary">Загрузка истории…</Text>:historyError?<Text color="error">{historyError}</Text>:scopedHistory.length===0?<Text color="secondary">История пока пуста</Text>:scopedHistory.map(s=><View key={s.id} style={{padding:14,backgroundColor:colors.surface,borderRadius:16,borderWidth:1,borderColor:colors.border,gap:10}}><View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{flex:1,minWidth:0,gap:4}}><Text variant="caption" color="accent">{s.date}</Text><Text variant="h4">{s.title}</Text></View><Badge>{s.exercises.length} упр.</Badge></View>{s.exercises.map((e,j)=><Exercise key={j} exercise={e}/>)}<Button size="sm" variant="secondary" title="Редактировать" onPress={()=>router.push({pathname:'/journal-edit',params:{id:s.id}})}/>{!person.archived?<Button size="sm" variant="ghost" title="Повторить тренировку" onPress={()=>router.push({pathname:'/journal-edit',params:{clientId:person.id,copyFrom:s.id}})}/>:null}</View>)}
      {loadedScope===scope&&!historyError&&scopedHistory.length>0?<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><Button title="← Новее" size="sm" variant="secondary" disabled={page===0||pageBusy||busy} onPress={()=>void loadPage(page-1)}/><Text variant="caption">Страница {page+1}</Text><Button title="Старее →" size="sm" variant="secondary" disabled={!hasMore||pageBusy||busy} onPress={()=>void loadPage(page+1)}/></View>:null}
      {historyError&&loadedScope===scope?<Button title="Повторить загрузку" variant="secondary" disabled={pageBusy} onPress={()=>void loadPage(page)}/>:null}
      </>}
