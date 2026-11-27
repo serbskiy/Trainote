@@ -7,6 +7,8 @@ import {Button} from '@/components/Button';
 import {maintenanceStorage} from './maintenanceStorage';
 import {parseMaintenanceIntent} from './maintenanceStartup';
 import {createNativeMaintenanceRuntime} from './maintenanceRuntime';
+import {MaintenanceRestoreScreen} from './MaintenanceRestoreScreen';
+import {Alert} from '@/utils/platformAlert';
 import type {MaintenanceLease} from '../db/workspace';
 type Runtime=ReturnType<typeof createNativeMaintenanceRuntime>;
 type State='loading'|'normal'|'maintenance'|'blocked'|'restart';
@@ -16,10 +18,13 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
  const {colors}=useTheme();
  const [state,setState]=useState<State>(()=>Platform.OS==='web'?'normal':'loading');
  const [busy,setBusy]=useState(false);
+ const settling=useRef(false),canceling=useRef(false);
+ const enabled=__DEV__&&process.env.EXPO_PUBLIC_ENABLE_NATIVE_ARCHIVE_RESTORE==='true';
  const active=useRef<{runtime:Runtime;lease:MaintenanceLease}|null>(null);
  useEffect(()=>{
   if(Platform.OS==='web')return;
   let alive=true,revoked=false;
+  settling.current=true;
   let runtime:Runtime|null=null;
   void (async()=>{
    try{
@@ -32,7 +37,7 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
     if(result.kind!=='maintenance')throw Error('Maintenance marker changed');
     active.current={runtime,lease:result.lease};
     setState('maintenance');
-   }catch{if(alive)setState('blocked');}
+   }catch{if(alive)setState('blocked');}finally{settling.current=false;}
   })();
   return ()=>{alive=false;runtime?.dispose();active.current=null;};
  },[]);
@@ -45,12 +50,19 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
   }catch{setState('blocked');}
   finally{setBusy(false);}
  }
+ async function discardIntent(){
+  if(settling.current||canceling.current||active.current)return;
+  canceling.current=true;setBusy(true);
+  try{await maintenanceStorage.clear();setState('restart');}catch{setState('blocked');}finally{canceling.current=false;setBusy(false);}
+ }
  if(state==='normal')return <>{children}</>;
+ if(enabled&&state==='maintenance'&&active.current)return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}><MaintenanceRestoreScreen runtime={active.current.runtime} lease={active.current.lease} onExit={()=>{active.current=null;setState('restart');}}/></SafeAreaView>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{flex:1,justifyContent:'center',padding:24,gap:16}}>
    <Text variant="h2" align="center">{state==='loading'?'Проверяем рабочее пространство…':state==='maintenance'?'Режим обслуживания':state==='restart'?'Перезапустите приложение':'Обслуживание приостановлено'}</Text>
    <Text color="secondary" align="center">{state==='loading'?'Рабочая база ещё не открыта.':state==='maintenance'?'Аккаунт проверен. Обычная рабочая база заблокирована. Восстановление больших архивов пока не активировано.':state==='restart'?'Полностью закройте приложение и откройте снова. Данные не изменены.':'Не удалось подтвердить доступ. Не очищайте хранилище. Проверьте подключение и перезапустите приложение.'}</Text>
    {state==='maintenance'?<Button title="Выйти из обслуживания" loading={busy} onPress={()=>void exit()}/>:null}
+   {state==='blocked'&&!active.current?<Button title="Отменить запрос обслуживания" variant="secondary" loading={busy} onPress={()=>Alert.alert('Отменить обслуживание?','Удаляется только запрос на обслуживание. Рабочая база и состояние удаления аккаунта не меняются.',[{text:'Назад',style:'cancel'},{text:'Отменить запрос',onPress:()=>void discardIntent()}])}/>:null}
   </View>
  </SafeAreaView>;
 }
