@@ -25,6 +25,8 @@ jobs:
       - name: Exercise parsers with synthetic data
         run: |
           node --input-type=module -e "import * as XLSX from 'xlsx'; import ICAL from 'ical.js'; const w=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(w,XLSX.utils.aoa_to_sheet([['Имя'],['Тест']]),'Clients'); const r=XLSX.read(XLSX.write(w,{type:'array',bookType:'xlsx'}),{type:'array'}); if(XLSX.utils.sheet_to_json(r.Sheets.Clients,{header:1})[1][0]!=='Тест')throw Error('XLSX round trip'); const c=new ICAL.Component(ICAL.parse('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:test\r\nDTSTART:20261127T100000Z\r\nDTEND:20261127T110000Z\r\nSUMMARY:Test\r\nEND:VEVENT\r\nEND:VCALENDAR')); if(c.getAllSubcomponents('vevent').length!==1)throw Error('ICS parse');"
+      - name: Resolve all SDK-compatible versions in disposable CI
+        run: npx expo install --fix --npm
       - run: npx expo install --check
       - run: npx expo export --platform ios --output-dir dist/mobile-dependency-preview
       - name: Manifest delta
