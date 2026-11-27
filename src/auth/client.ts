@@ -19,3 +19,6 @@ export async function checkAuthConnection(){
  const response=await boundedFetch(url!.replace(/\/$/,'')+'/auth/v1/health',{headers:{apikey:key!}},8000);
  if(!response.ok)throw Error('Health HTTP '+response.status);
 }
+
+// Separate in-memory client for reauthentication: never replace persisted session.
+export function createDeletionReauthClient(){if(!authConfigured)throw Error('Auth unavailable');return createClient(url!,key!,{global:{fetch:boundedFetch},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});}

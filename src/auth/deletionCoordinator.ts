@@ -1,7 +1,7 @@
 // Staged deletion coordinator. No production adapter or destructive UI is enabled.
 // Only an authoritative server confirmation permits local erasure.
 import {workspaceFileName} from '../db/workspace.ts';
-export type DeletionRecord={version:2;owner:string;issuer:string;receipt:string;phase:'pending'|'confirmed'};
+export type DeletionRecord={version:2;owner:string;issuer:string;receipt:string;phase:'queued'|'pending'|'confirmed'};
 type DeletionDeps={
  issuer:string;
  generateReceipt:()=>Promise<string>;
@@ -25,7 +25,7 @@ export function parseDeletionRecord(raw:string|null):DeletionRecord|null{
  const v:unknown=JSON.parse(raw);
  if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Invalid deletion record');
  const x=v as Record<string,unknown>;
- if(Object.keys(x).length!==5||x.version!==2||typeof x.owner!=='string'||typeof x.issuer!=='string'||!x.issuer||typeof x.receipt!=='string'||!receiptPattern.test(x.receipt)||(x.phase!=='pending'&&x.phase!=='confirmed'))throw Error('Invalid deletion record');
+ if(Object.keys(x).length!==5||x.version!==2||typeof x.owner!=='string'||typeof x.issuer!=='string'||!x.issuer||typeof x.receipt!=='string'||!receiptPattern.test(x.receipt)||(x.phase!=='queued'&&x.phase!=='pending'&&x.phase!=='confirmed'))throw Error('Invalid deletion record');
  return {version:2,owner:ownerId(x.owner),issuer:x.issuer,receipt:x.receipt,phase:x.phase};
 }
 export function createDeletionCoordinator(deps:DeletionDeps){
@@ -73,6 +73,7 @@ export function createDeletionCoordinator(deps:DeletionDeps){
    const record=parseDeletionRecord(await deps.read());
    if(!record)return 'none' as const;
    assertIssuer(record);
+   if(record.phase==='queued')throw Error('Cold deletion confirmation required');
    await assertOwner(record.owner,true);
    if(record.phase==='confirmed')return cleanup(record);
    await deps.quiesce(record.owner);

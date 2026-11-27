@@ -10,6 +10,9 @@ import {Text} from '@/components/Text';
 import {Input} from '@/components/Input';
 import {Button} from '@/components/Button';
 import {supabase,checkAuthConnection} from '@/auth/client';
+import {nativeDeletionEnabled} from '@/auth/deletionFeature';
+import {nativeDeletion} from '@/auth/nativeDeletion';
+import {Alert} from '@/utils/platformAlert';
 import {beginRecovery,finishRecovery} from '@/auth/recoveryState';
 import {authMessage,validEmail,validOtp,validPassword} from '@/auth/validation';
 type Mode='login'|'register'|'confirm'|'recover'|'recoverCode'|'newPassword';
@@ -73,6 +76,13 @@ export default function AccountScreen({standalone=false,recoveryRequired=false,o
    }
   }catch(e){if(alive.current)setError(authMessage(e));}finally{clearTimeout(watchdog);pendingAuth=false;if(alive.current){setBusy(false);setStalled(false);}}
  }
+ async function queueDeletion(){
+  if(!alive.current||pendingAuth||busy)return;
+  pendingAuth=true;setBusy(true);setError('');setNotice('');
+  try{await nativeDeletion().queue();if(alive.current)setNotice('Запрос сохранён. Полностью закройте приложение и откройте снова для подтверждения. Аккаунт ещё не удалён.');}
+  catch{if(alive.current)setError('Не удалось подготовить удаление. Проверьте аккаунт, связь и отсутствие незавершённого обслуживания.');}
+  finally{pendingAuth=false;if(alive.current)setBusy(false);}
+ }
  const signedIn=Boolean(session)&&!recovering&&mode!=='newPassword'&&mode!=='recoverCode';
  const headings:Record<Mode,string>={login:'Вход',register:'Создание аккаунта',confirm:'Подтверждение почты',recover:'Восстановление пароля',recoverCode:'Код восстановления',newPassword:'Новый пароль'};
  const codeMode=mode==='confirm'||mode==='recoverCode';
@@ -84,7 +94,7 @@ export default function AccountScreen({standalone=false,recoveryRequired=false,o
   <FormScroll style={{flex:1}} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS==='ios'?'interactive':'on-drag'} contentContainerStyle={{padding:20,paddingBottom:36,gap:12,width:'100%',maxWidth:520,alignSelf:'center',flexGrow:1}}>
    <View style={{alignItems:'center',gap:8,paddingVertical:8}}><View style={{backgroundColor:colors.accent,borderRadius:18,padding:14}}><MaterialCommunityIcons name="dumbbell" size={34} color={colors.textInverse}/></View><Text variant="h1">Trainote</Text><Text color="secondary">Аккаунт тренера</Text></View>
    <View style={{padding:20,borderRadius:20,borderWidth:1,borderColor:colors.border,backgroundColor:colors.surface,gap:14}}>
-    {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Рабочее пространство аккаунта хранится отдельно на этом устройстве. Синхронизация ещё не подключена.</Text>{standalone&&session&&onOpenWorkspace?<Button title="Открыть планер" disabled={busy||stalled} onPress={()=>onOpenWorkspace(session)}/>:null}<Button title="Изменить пароль" variant="secondary" disabled={busy||stalled} onPress={()=>change('newPassword')}/>{!standalone?<Button title="Перенос и резервные копии" variant="secondary" disabled={busy} onPress={()=>router.push('/backup')}/>:null}<Button title="Выйти из аккаунта" variant="secondary" loading={busy} disabled={stalled} onPress={()=>void run('logout')}/></>:<>
+    {!supabase?<><Text variant="h3">Сервер не настроен</Text><Text color="secondary">Укажите адрес и публичный ключ в локальной конфигурации. Планер продолжает работать без аккаунта.</Text></>:!ready?<Text>Загрузка сессии…</Text>:signedIn?<><Text variant="h2">Аккаунт</Text><Text>{session?.user.email??'Электронная почта подтверждена'}</Text><Text color="secondary">Вход выполнен. Рабочее пространство аккаунта хранится отдельно на этом устройстве. Синхронизация ещё не подключена.</Text>{standalone&&session&&onOpenWorkspace?<Button title="Открыть планер" disabled={busy||stalled} onPress={()=>onOpenWorkspace(session)}/>:null}<Button title="Изменить пароль" variant="secondary" disabled={busy||stalled} onPress={()=>change('newPassword')}/>{!standalone?<Button title="Перенос и резервные копии" variant="secondary" disabled={busy} onPress={()=>router.push('/backup')}/>:null}<Button title="Выйти из аккаунта" variant="secondary" loading={busy} disabled={stalled} onPress={()=>void run('logout')}/>{nativeDeletionEnabled&&!standalone?<Button title="Удалить тестовый аккаунт" variant="danger" disabled={busy||stalled} onPress={()=>Alert.alert('Подготовить удаление?','Сначала сохраните нужные данные. Удаление потребует перезапуска и повторного ввода пароля.',[{text:'Отмена',style:'cancel'},{text:'Продолжить',style:'destructive',onPress:()=>void queueDeletion()}])}/>:null}</>:<>
      <Text variant="h2">{headings[mode]}</Text>
      {mode==='register'?<Input label="Имя" value={name} onChangeText={setName} disabled={busy}/>:null}
      {mode!=='newPassword'?<Input label="Электронная почта" placeholder="trainer@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} disabled={busy||stalled}/>:null}

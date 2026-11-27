@@ -5,6 +5,8 @@ import {useTheme} from '@/hooks/useTheme';
 import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {deletionStorage} from './deletionStorage';
+import {nativeDeletionEnabled} from './deletionFeature';
+import {ColdDeletionScreen} from './ColdDeletionScreen';
 import {inspectDeletionStartup,type DeletionStartupState} from './deletionStartupState';
 
 // Mounted outside the account/workspace gate so no SQLite consumer is mounted
@@ -20,6 +22,7 @@ export function DeletionStartupGate({children}:{children:ReactNode}){
   return ()=>{alive=false;};
  },[attempt]);
  if(state==='ready')return <>{children}</>;
+ if(state==='pending'&&nativeDeletionEnabled)return <ColdDeletionScreen/>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{flex:1,justifyContent:'center',padding:24,gap:16}}>
    <Text variant="h2" align="center">{state==='loading'?'Проверяем локальные данные…':state==='pending'?'Удаление аккаунта не завершено':'Не удалось проверить состояние аккаунта'}</Text>
