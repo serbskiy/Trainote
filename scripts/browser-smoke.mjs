@@ -198,11 +198,17 @@ try{
  await page.getByLabel('Название упражнения',{exact:true}).waitFor();
  await shot('390-dark-editor');
  await visit('/settings','Настройки');
- await page.getByRole('radio').filter({hasText:'Всегда светлая тема'}).click();
- await page.getByRole('radio').filter({hasText:'Всегда светлая тема'}).waitFor();
- await page.waitForFunction(()=>document.querySelector('[role="radio"][aria-checked="true"]')?.textContent?.includes('Светлая'));
+ const lightRadio=page.getByTestId('theme-option-light');
+ await lightRadio.click();
+ await page.getByRole('radio',{name:'Светлая',exact:true,checked:true}).waitFor().catch(async e=>{
+  console.log('Theme selection diagnostic:',await page.getByRole('radio').evaluateAll(nodes=>nodes.map(el=>({label:el.getAttribute('aria-label'),checked:el.getAttribute('aria-checked'),text:el.textContent}))));
+  throw e;
+ });
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-testid="settings-heading"]')).color==='rgb(24, 25, 35)');
  await shot('390-light-settings');
+ // Reload from persistent storage, not merely an in-memory selection.
  await visit('/home','Рабочий день');await checkHeader();
+ await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="brand-wordmark"]');return el&&getComputedStyle(el).color==='rgb(24, 25, 35)';});
  assert.equal(await page.getByTestId('brand-wordmark').evaluate(el=>getComputedStyle(el).color),'rgb(24, 25, 35)','light theme persisted');
  await shot('390-light-home');
  await visit('/analytics','Аналитика тренера');await shot('390-light-analytics');

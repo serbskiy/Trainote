@@ -35,15 +35,18 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [isLoaded, setIsLoaded] = useState(false);
   const systemColorScheme = useColorScheme();
   const isMountedRef = React.useRef(true);
+  const userChoiceRevision = React.useRef(0);
+  const themeWrites = React.useRef<Promise<void>>(Promise.resolve());
 
   // Load persisted theme on mount
   useEffect(() => {
     isMountedRef.current = true;
+    const revision = userChoiceRevision.current;
     const loadTheme = async () => {
       try {
         const stored = await AsyncStorage.getItem(THEME_STORAGE_KEY);
         if (stored && (stored === 'light' || stored === 'dark' || stored === 'system')) {
-          if (isMountedRef.current) setThemeModeState(stored as ThemeModeExtended);
+          if (isMountedRef.current && userChoiceRevision.current === revision) setThemeModeState(stored as ThemeModeExtended);
         }
       } catch (e) {
         console.warn('Failed to load theme from storage:', e);
@@ -67,13 +70,28 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   }, [themeMode, systemColorScheme, isLoaded]);
 
   // Persist theme mode when changed
-  const setThemeMode = useCallback(async (mode: ThemeModeExtended) => {
-    try {
-      await AsyncStorage.setItem(THEME_STORAGE_KEY, mode);
-      setThemeModeState(mode);
-    } catch (e) {
-      console.warn('Failed to save theme to storage:', e);
-    }
+  const setThemeMode = useCallback((mode: ThemeModeExtended) => {
+    const revision = ++userChoiceRevision.current;
+    // Reflect the choice immediately and keep persisted writes in selection order.
+    setThemeModeState(mode);
+    themeWrites.current = themeWrites.current.then(async () => {
+      try {
+        await AsyncStorage.setItem(THEME_STORAGE_KEY, mode);
+      } catch (e) {
+        console.warn('Failed to save theme to storage:', e);
+        // Do not roll back a later choice.
+        if (isMountedRef.current && userChoiceRevision.current === revision) {
+          try {
+            const stored = await AsyncStorage.getItem(THEME_STORAGE_KEY);
+            if (isMountedRef.current && userChoiceRevision.current === revision) {
+              setThemeModeState(stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'dark');
+            }
+          } catch (readError) {
+            console.warn('Failed to recover persisted theme:', readError);
+          }
+        }
+      }
+    });
   }, []);
 
   const toggleTheme = useCallback(() => {

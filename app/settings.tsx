@@ -122,7 +122,10 @@ const SettingsScreen: React.FC = () => {
         onPress={() => setThemeMode(option.value)}
         activeOpacity={0.8}
         accessibilityRole="radio"
+        accessibilityLabel={option.label}
         accessibilityState={{checked:isActive}}
+        aria-checked={isActive}
+        testID={'theme-option-'+option.value}
       >
         <View style={styles.themeOptionContent}>
           <View
@@ -146,7 +149,7 @@ const SettingsScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
       <View style={styles.header}>
-        <Text variant="h1" style={[styles.title,{flex:1,minWidth:0}]}>Настройки</Text><HelpButton topic="settings"/>
+        <Text testID="settings-heading" variant="h1" style={[styles.title,{flex:1,minWidth:0}]}>Настройки</Text><HelpButton topic="settings"/>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')} style={{ padding: spacing.sm }}><MaterialCommunityIcons name="close" size={26} color={colors.textPrimary} /></TouchableOpacity>
       </View>
 
