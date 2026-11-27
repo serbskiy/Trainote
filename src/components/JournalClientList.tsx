@@ -5,6 +5,7 @@ import {useTheme} from '@/hooks/useTheme';
 import {Text} from './Text';
 import {Input} from './Input';
 import {Button} from './Button';
+import {Avatar} from './Avatar';
 import type {Client} from '@/db/database';
 import type {JournalSummary} from '@/db/trainingNotes';
 export function ClientFormat({client}:{client:Client}){
@@ -19,8 +20,9 @@ export function JournalClientList({clients,summaries,onChoose,summaryState='read
   <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{[['all','Все'],['online','Онлайн'],['offline','Офлайн'],['unspecified','Не указан']].map(([key,label])=><Button key={key} title={label} size="sm" variant={format===key?'primary':'secondary'} onPress={()=>setFormat(key)}/>)}</View>
   {filtered.map(c=>{
    const history=byClient.get(c.id);
-   return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={c.name} onPress={()=>onChoose(c.id)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:14,backgroundColor:colors.surface,borderRadius:14}}>
-    <View style={{flex:1,gap:4}}><Text weight="semibold">{c.name}{c.archived?' · Архив':''}</Text><ClientFormat client={c}/><Text color="secondary" variant="caption">{summaryState==='ready'?'Тренировок: '+(history?.count??0)+(history?' · Последняя: '+history.lastDate:''):summaryState==='loading'?'Загрузка истории…':'История недоступна'}</Text></View>
+   return <TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={c.name} onPress={()=>onChoose(c.id)} style={{flexDirection:'row',alignItems:'center',gap:12,padding:14,backgroundColor:colors.surface,borderRadius:14,borderWidth:1,borderColor:colors.border}}>
+    <Avatar name={c.name} color={c.avatarColor} size="md"/>
+    <View style={{flex:1,minWidth:0,gap:4}}><Text weight="semibold">{c.name}{c.archived?' · Архив':''}</Text><ClientFormat client={c}/><Text color="secondary" variant="caption">{summaryState==='ready'?'Тренировок: '+(history?.count??0)+(history?' · Последняя: '+history.lastDate:''):summaryState==='loading'?'Загрузка истории…':'История недоступна'}</Text></View>
     <MaterialCommunityIcons name="chevron-right" size={24} color={colors.accent}/>
    </TouchableOpacity>;
   })}

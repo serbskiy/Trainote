@@ -14,19 +14,21 @@ export default function TabLayout() {
       screenOptions={{
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textSecondary,
-        tabBarActiveBackgroundColor: colors.accentLight,
+        tabBarActiveBackgroundColor: desktop ? colors.accentLight : colors.surface,
         tabBarInactiveBackgroundColor: colors.surface,
         headerShown: false,
+        tabBarHideOnKeyboard: true,
+        tabBarLabelStyle: {fontSize: desktop ? 14 : 10, fontWeight: '600'},
         tabBarPosition: desktop ? 'left' : 'bottom',
         tabBarStyle: {
           backgroundColor: colors.surface,
-          borderTopColor: colors.divider,
-          paddingBottom: 8,
-          paddingTop: 4,
-          ...(desktop ? { width: 216, paddingTop: 24, paddingHorizontal: 10, borderRightColor: colors.border } : {}),
+          borderTopColor: colors.border,
+          borderTopWidth: 1,
+          paddingTop: 6,
+          ...(desktop ? { width: 224, paddingTop: 24, paddingHorizontal: 10, borderRightColor: colors.border } : {}),
         },
         tabBarItemStyle: {
-          paddingBottom: 4,
+          paddingBottom: 3,
           ...(desktop ? { borderRadius: 10, marginBottom: 6 } : {}),
         },
       }}
@@ -38,7 +40,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
               name={focused ? 'home' : 'home-outline'}
-              size={26}
+              size={23}
               color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
@@ -51,7 +53,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
               name={focused ? 'calendar-month' : 'calendar-month-outline'}
-              size={26}
+              size={23}
               color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
@@ -64,7 +66,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
               name={focused ? 'account-group' : 'account-group-outline'}
-              size={26}
+              size={23}
               color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
@@ -77,7 +79,7 @@ export default function TabLayout() {
           tabBarIcon: ({ color, focused }) => (
             <MaterialCommunityIcons
               name={focused ? 'chart-line' : 'chart-line-variant'}
-              size={26}
+              size={23}
               color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)}
             />
           ),
@@ -88,7 +90,7 @@ export default function TabLayout() {
         options={{
           title: 'Аналитика',
           tabBarIcon: ({ color }) => (
-            <MaterialCommunityIcons name="chart-bar" size={26} color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)} />
+            <MaterialCommunityIcons name="chart-bar" size={23} color={typeof color === 'number' ? colors.textTertiary : (color ?? colors.textTertiary)} />
           ),
         }}
       />

@@ -64,6 +64,7 @@ const Badge: React.FC<BadgeProps> = ({
           {
             color: v.text,
             fontSize: s.fontSize,
+            lineHeight: Math.ceil(s.fontSize * 1.35),
             fontWeight: typography.fontWeights.semibold,
             fontFamily: typography.fonts.semibold,
           },
@@ -82,9 +83,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    alignSelf: 'flex-start',
   },
   text: {
-    lineHeight: 1,
+    flexShrink: 1,
   },
 });
 

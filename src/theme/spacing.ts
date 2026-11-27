@@ -43,12 +43,12 @@ export const spacing = {
   '3xl': 64,  // 64px
 
   // Component-specific
-  cardPadding: 20,
+  cardPadding: 16,
   cardPaddingSm: 16,
   screenPadding: 20,
   screenPaddingSm: 16,
-  sectionGap: 32,
-  itemGap: 16,
+  sectionGap: 24,
+  itemGap: 12,
   itemGapSm: 12,
   itemGapXs: 8,
   buttonPaddingVertical: 14,

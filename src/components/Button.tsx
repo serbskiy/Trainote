@@ -45,9 +45,9 @@ const Button: React.FC<ButtonProps> = ({
   };
 
   const sizeStyles: Record<ButtonSize, { px: number; py: number; fontSize: number; gap: number; borderRadius: number }> = {
-    sm: { px: 16, py: 10, fontSize: typography.fontSizes.sm, gap: 6, borderRadius: spacing.radius.md },
-    md: { px: 24, py: 14, fontSize: typography.fontSizes.base, gap: 8, borderRadius: spacing.radius.lg },
-    lg: { px: 32, py: 18, fontSize: typography.fontSizes.lg, gap: 10, borderRadius: spacing.radius.xl },
+    sm: { px: 12, py: 9, fontSize: typography.fontSizes.sm, gap: 6, borderRadius: spacing.radius.md },
+    md: { px: 18, py: 12, fontSize: typography.fontSizes.base, gap: 8, borderRadius: spacing.radius.lg },
+    lg: { px: 22, py: 16, fontSize: typography.fontSizes.lg, gap: 10, borderRadius: spacing.radius.xl },
   };
 
   const v = variantStyles[variant];
@@ -58,14 +58,15 @@ const Button: React.FC<ButtonProps> = ({
       style={[
         styles.container,
         {
-          backgroundColor: isDisabled ? colors.border : v.bg,
-          borderColor: isDisabled ? colors.border : v.border,
+          backgroundColor: disabled && !loading ? colors.surfaceElevated : v.bg,
+          borderColor: disabled && !loading ? colors.border : v.border,
           borderWidth: variant === 'outline' || variant === 'secondary' ? spacing.borderWidth.thin : 0,
           borderRadius: s.borderRadius,
           paddingHorizontal: s.px,
           paddingVertical: s.py,
           width: fullWidth ? '100%' : undefined,
-          opacity: isDisabled ? 0.6 : 1,
+          minHeight: size === 'lg' ? 54 : size === 'md' ? 48 : 44,
+          opacity: disabled && !loading ? 0.8 : 1,
         },
         style,
       ]}
@@ -73,14 +74,16 @@ const Button: React.FC<ButtonProps> = ({
       disabled={isDisabled}
       activeOpacity={0.85}
       testID={testID}
-      accessibilityState={{ disabled: isDisabled }}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
     >
       {loading ? (
         <View style={styles.loadingContainer}>
           <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? colors.textInverse : colors.accent} size="small" />
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s.gap }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: s.gap, flexShrink: 1 }}>
           {leftIcon && <View style={styles.icon}>{leftIcon}</View>}
           <Text
             style={[
@@ -112,6 +115,7 @@ const styles = StyleSheet.create({
   },
   text: {
     textAlign: 'center',
+    flexShrink: 1,
   },
   icon: {
     flexShrink: 0,

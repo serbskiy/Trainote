@@ -24,9 +24,9 @@ export const typography = {
 
   // Font sizes - iOS-style scale
   fontSizes: {
-    xs: 11,
-    sm: 13,
-    base: 15,
+    xs: 12,
+    sm: 14,
+    base: 16,
     md: 16,
     lg: 18,
     xl: 20,
@@ -65,15 +65,15 @@ export const typography = {
       letterSpacing: -0.2,
     },
     h3: {
-      fontSize: 24,
+      fontSize: 22,
       fontWeight: '600',
-      lineHeight: 30,
+      lineHeight: 28,
       letterSpacing: -0.1,
     },
     h4: {
-      fontSize: 20,
+      fontSize: 18,
       fontWeight: '600',
-      lineHeight: 26,
+      lineHeight: 24,
       letterSpacing: 0,
     },
 
@@ -111,9 +111,9 @@ export const typography = {
       letterSpacing: 0.1,
     },
     labelSmall: {
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '500',
-      lineHeight: 14,
+      lineHeight: 16,
       letterSpacing: 0.3,
     },
 

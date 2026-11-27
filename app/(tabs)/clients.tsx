@@ -7,6 +7,7 @@ import { isTelegramUsername, normalizeTelegram } from '@/utils/contacts';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
+import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import type { Client } from '@/db/database';
@@ -210,7 +211,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     width:'100%',maxWidth:1100,alignSelf:'center',
   },
   header: {
-    marginBottom: 24,
+    marginBottom: 16,
     paddingTop: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -231,8 +232,8 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
   card: {
     padding: 16,
     backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 0.5,
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: colors.border,
   },
   row: {
@@ -240,12 +241,13 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     alignItems: 'center',
   },
   info: {
-    marginLeft: 16,
+    marginLeft: 12,
     flex: 1,
+    minWidth: 0,
   },
   name: {
     fontSize: 16,
-    fontWeight: '400',
+    fontWeight: '600',
     lineHeight: 22,
     color: colors.textPrimary,
   },
@@ -374,20 +376,16 @@ const ClientsScreen: React.FC = () => {
       <View style={styles.row}>
         <Avatar name={item.name} size="md" color={item.avatarColor} />
         <View style={styles.info}>
-          <Text style={styles.name}>{item.name}{item.pinned?' · Закреплён':''}</Text>
-          <Text variant="caption" color="accent">{item.trainingFormat==='online'?'Онлайн':item.trainingFormat==='offline'?'Офлайн':'Формат не указан'}</Text>
+          <Text style={styles.name}>{item.name}</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginVertical:4}}><Badge variant={item.trainingFormat==='online'?'accent':item.trainingFormat==='offline'?'success':'default'}>{item.trainingFormat==='online'?'Онлайн':item.trainingFormat==='offline'?'Офлайн':'Формат не указан'}</Badge>{item.pinned?<Badge>Закреплён</Badge>:null}</View>
           <Text style={styles.goal} numberOfLines={1}>{item.goal || 'Цель не указана'}</Text>
           {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Дневник ${item.name}`} onPress={()=>router.push({pathname:'/training-notes',params:{clientId:item.id}})} style={{padding:8}}><MaterialCommunityIcons name="book-open-variant" size={22} color={colors.accent}/></TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.pinned?'Открепить':'Закрепить'} onPress={()=>void handlePin(item)} style={{padding:8}}><MaterialCommunityIcons name={item.pinned?'pin':'pin-outline'} size={21} color={item.pinned?colors.accent:colors.textSecondary}/></TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => { if (item.archived) void handleRestore(item.id); else handleArchive(item.id); }}
-          style={{ padding: spacing.sm }}
-          accessibilityLabel={`${item.archived ? 'Восстановить' : 'Архивировать'} ${item.name}`}
-        >
-          <Text variant="caption" color="tertiary">{item.archived ? 'Вернуть' : 'Архив'}</Text>
-        </TouchableOpacity>
+      </View>
+      <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6,marginTop:12,borderTopWidth:1,borderTopColor:colors.divider,paddingTop:8}}>
+       <Button title="Дневник" size="sm" variant="secondary" style={{flex:1}} onPress={()=>router.push({pathname:'/training-notes',params:{clientId:item.id}})}/>
+       <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.pinned?'Открепить':'Закрепить'} onPress={()=>void handlePin(item)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name={item.pinned?'pin':'pin-outline'} size={21} color={item.pinned?colors.accent:colors.textSecondary}/></TouchableOpacity>
+       <Button title={item.archived?'Вернуть':'Архив'} size="sm" variant="ghost" onPress={()=>{if(item.archived)void handleRestore(item.id);else handleArchive(item.id);}}/>
       </View>
     </TouchableOpacity></SwipeClientRow>
   );
