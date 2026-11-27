@@ -1,0 +1,52 @@
+// Staged iOS/Android adapter. Not exposed to UI until native acceptance and review.
+// Export only; restore is intentionally not connected to an unverified transaction adapter.
+import {Platform} from 'react-native';
+import {File,FileMode,Paths} from 'expo-file-system';
+import {getDatabase} from './database';
+import {archiveBatches} from './archiveSource';
+import {validateArchiveDatabase} from './archiveValidation';
+import {writeArchive,readArchive} from '../utils/archiveFraming';
+import {nativeArchiveCrypto,newArchiveCredentials} from '../utils/archiveCrypto';
+import {checkArchiveCancel,readArchiveFile,withArchiveFileWriter,type ArchiveCancel} from '../utils/archiveFileIO';
+import type {BackupConnection} from './backupEngine';
+import type {SQLiteDatabase} from 'expo-sqlite';
+const nativeOnly=()=>{if(Platform.OS==='web')throw Error('Native archive adapter unavailable on web');};
+function adapter(tx:SQLiteDatabase):BackupConnection{
+ return {all:<T>(sql:string,params:(string|number|null)[]=[])=>tx.getAllAsync<T>(sql,params),run:(sql,params=[])=>tx.runAsync(sql,params)};
+}
+// Caller must confirm the separately saved key before invoking the single-use export.
+export async function prepareNativeArchive(){
+ nativeOnly();
+ const credentials=await newArchiveCredentials();
+ let used=false;
+ return {...credentials,async exportFile(cancel?:ArchiveCancel){
+  if(used)throw Error('Archive credentials already used');used=true;
+  checkArchiveCancel(cancel);
+  const crypto=await nativeArchiveCrypto(credentials.recoveryKey);
+  const db=await getDatabase();
+  const file=new File(Paths.cache,'trainote-'+credentials.id+'.archive');
+  let created=false;
+  try{
+   file.create({overwrite:false});created=true;
+   await db.withExclusiveTransactionAsync(async tx=>{
+    const conn=adapter(tx);
+    await validateArchiveDatabase(conn);
+    await withArchiveFileWriter(()=>file.open(FileMode.WriteOnly),write=>writeArchive(credentials.id,archiveBatches(conn),crypto,write),cancel);
+   });
+   checkArchiveCancel(cancel);
+   // Only completed ciphertext file is returned. Caller must remove it after sharing.
+   return file;
+  }catch(error){
+   if(created)try{if(file.exists)file.delete();}catch{/* cache cleanup fallback */}
+   throw error;
+  }
+ }};
+}
+// Authentication/count preview only: does not establish database semantic validity.
+export async function inspectNativeArchive(file:File,recoveryKey:string,cancel?:ArchiveCancel){
+ nativeOnly();
+ const crypto=await nativeArchiveCrypto(recoveryKey);
+ const result=await readArchive(readArchiveFile(()=>file.open(FileMode.ReadOnly),cancel),crypto,async()=>{checkArchiveCancel(cancel);});
+ checkArchiveCancel(cancel);
+ return result;
+}
