@@ -8,6 +8,8 @@ import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
+import {Avatar} from '@/components/Avatar';
+import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {RestTimer} from '@/components/RestTimer';
 import {HelpButton} from '@/components/HelpButton';
 import {searchExercises} from '@/utils/exerciseSearch';
@@ -30,6 +32,7 @@ export default function JournalEdit(){
  const [clientId,setClientId]=useState(initialClient??''),[date,setDate]=useState(localDateKey(new Date())),[title,setTitle]=useState('Тренировка');
  const {scroll,anchor,reveal}=useErrorScroll();
  const [draftGeneration]=useState(()=>draftWriteGate.generation());
+ const [clientQuery,setClientQuery]=useState('');
  const [custom,setCustom]=useState<CatalogExercise[]>([]),[catalogError,setCatalogError]=useState('');
  useEffect(()=>{let active=true;void getCustomExercises().then(v=>{if(active)setCustom(v);},()=>{if(active)setCatalogError('Не удалось загрузить собственные упражнения');});return()=>{active=false;};},[]);
  const [suggest,setSuggest]=useState<number|null>(null);
@@ -96,6 +99,8 @@ export default function JournalEdit(){
   }else setClientId(next);
  };
  const people=[...clients,...archivedClients.filter(c=>id&&c.id===clientId)];
+ const visiblePeople=people.filter(c=>c.id===clientId||c.name.toLocaleLowerCase('ru-RU').includes(clientQuery.trim().toLocaleLowerCase('ru-RU')));
+ const selectedPerson=people.find(c=>c.id===clientId);
  const change=(i:number,k:keyof Omit<ExerciseInput,'setDetails'|'unit'|'catalogId'>,v:string)=>setRows(old=>old.map((e,j)=>j===i?{...e,[k]:v,...(k==='name'?{catalogId:undefined}:{})}:e));
  const chooseExercise=(i:number,item:CatalogExercise)=>setRows(old=>old.map((e,j)=>j===i?{...e,name:item.name,catalogId:item.id}:e));
  const changeUnit=(i:number,unit:LoadUnit)=>setRows(old=>old.map((e,j)=>j===i?{...e,unit,load:'',setDetails:e.setDetails?.map(x=>({...x,load:''}))}:e));
@@ -117,17 +122,21 @@ export default function JournalEdit(){
  };
  const remove=()=>{if(!id||busy||loading)return;Alert.alert('Удалить тренировку из дневника?','Расписание и блоки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{if(savedDraft.current)return;savedDraft.current=true;setBusy(true);try{await commitAfterDraftWrites(()=>deleteJournal(id),draftGeneration);leave();}catch(e){savedDraft.current=false;setError(e instanceof Error?e.message:'Не удалось удалить');}finally{setBusy(false);}}}]);};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
-  <View style={{padding:spacing.md,flexDirection:'row',alignItems:'center',gap:4}}><Text variant="h2" style={{flex:1,minWidth:0}}>{id?'Редактировать тренировку':'Новая тренировка'}</Text><HelpButton topic="journalEdit"/><Button title="Назад" size="sm" variant="ghost" disabled={busy} onPress={leave}/></View>
+  <View style={{paddingHorizontal:spacing.md,paddingVertical:8,flexDirection:'row',alignItems:'center',gap:8,borderBottomWidth:1,borderBottomColor:colors.border,backgroundColor:colors.surface}}><TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" disabled={busy} onPress={leave} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="chevron-left" size={28} color={colors.textPrimary}/></TouchableOpacity><View style={{flex:1,minWidth:0}}><Text variant="h4">{id?'Редактировать тренировку':'Новая тренировка'}</Text><Text variant="caption" color="secondary">Дневник тренировок</Text></View><HelpButton topic="journalEdit"/></View>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:12}}>
    {!draftReady?<Text color={draftError?'error':'secondary'}>{draftError||'Загрузка черновика…'}</Text>:loading?<Text>Загрузка…</Text>:loadFailed?<Text color="error">Не удалось открыть тренировку. Вернитесь в дневник.</Text>:<>
     {draftClient||inbox?<View style={{gap:4}}><Text variant="caption" color={draftError?'error':'secondary'}>{draftError||(draftRestored?'Восстановлен черновик.':inbox?'Черновик быстрой записи хранится отдельно от черновиков подопечных.':'Новая тренировка автоматически сохраняется в черновик на этом устройстве.')}</Text>{!draftError&&persistedDraft===draftSignature&&hasDraftContent({date,title,rows})?<Text variant="caption" color="success">Черновик сохранён</Text>:null}<Button title="Очистить черновик" size="sm" variant="ghost" disabled={busy} onPress={discardDraft}/></View>:null}
     {sessionKey?<View style={{gap:4}}><Text variant="caption" color={draftError?'error':'secondary'}>{draftError||(sessionRestored?'Восстановлен черновик изменений.':'Изменения автоматически сохраняются отдельно от исходной тренировки.')}</Text><Button title="Сбросить черновик" size="sm" variant="ghost" disabled={busy} onPress={discardSession}/></View>:null}
     {copyFrom&&!id?<Text color="secondary">Копия предыдущей тренировки. Укажите актуальные нагрузки и повторы перед сохранением. Исходная запись не изменится.</Text>:null}
-    <View onLayout={anchor('client')} style={{gap:8}}><Text variant="label">Подопечный</Text>
-    {initialClient&&people.some(c=>c.id===clientId)?<Text weight="semibold">{people.find(c=>c.id===clientId)?.name}</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>chooseClient(c.id)} style={{padding:10,borderRadius:10,backgroundColor:clientId===c.id?colors.accent:colors.surface}}><Text color={clientId===c.id?'inverse':'primary'}>{c.name}</Text></TouchableOpacity>)}</View>}
+    <View onLayout={anchor('client')} style={{gap:8,padding:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><Text variant="label">Подопечный</Text>
+    {initialClient&&selectedPerson?<View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={selectedPerson.name} color={selectedPerson.avatarColor} size="md"/><Text weight="semibold" style={{flex:1,minWidth:0}}>{selectedPerson.name}</Text></View>:<>
+     {people.length>5?<Input label="Поиск подопечного" value={clientQuery} onChangeText={setClientQuery} autoCorrect={false} placeholder="Имя" disabled={busy}/>:null}
+     <View style={{gap:5}}>{visiblePeople.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>chooseClient(c.id)} style={{minHeight:48,padding:8,borderRadius:10,flexDirection:'row',alignItems:'center',gap:8,borderWidth:1,borderColor:clientId===c.id?colors.accent:colors.border,backgroundColor:clientId===c.id?colors.accentLight:colors.surfaceElevated}}><Avatar name={c.name} color={c.avatarColor} size="sm"/><Text style={{flex:1,minWidth:0}} weight={clientId===c.id?'semibold':'regular'}>{c.name}</Text>{clientId===c.id?<MaterialCommunityIcons name="check-circle" size={21} color={colors.accent}/>:null}</TouchableOpacity>)}</View>
+     {people.length&&!visiblePeople.length?<Text color="secondary">Никого не найдено</Text>:null}
+    </>}
     {!people.length&&<Text color="warning">Добавьте подопечного перед созданием тренировки.</Text>}
     {error.includes('подопечного')?<Text color="error">{error}</Text>:null}</View>
-    <View onLayout={anchor('details')} style={{gap:8}}>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
+    <View onLayout={anchor('details')} style={{gap:8,padding:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><Text variant="labelLarge" weight="semibold">Данные тренировки</Text>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<Input label="Дата (ГГГГ-ММ-ДД)" value={date} onChangeText={setDate}/>
     <Input label="Название" value={title} onChangeText={setTitle}/></View>
     <Button title={templatesOpen?'Скрыть шаблоны':'Шаблоны тренировок'} variant="secondary" disabled={busy||templateBusy} onPress={()=>{if(!templatesOpen){setTemplateName(title);void reloadTemplates();}setTemplatesOpen(v=>!v);}}/>
     {templatesOpen?<View style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:8}}>
@@ -140,15 +149,16 @@ export default function JournalEdit(){
      {templatesError?<Text color="error">{templatesError}</Text>:null}
     </View>:null}
     {catalogError?<Text color="error">{catalogError}</Text>:null}
-    {rows.map((r,i)=><View key={i} onLayout={anchor('row'+i)} style={{padding:12,backgroundColor:colors.surface,borderRadius:12,gap:8}}>{error.startsWith('Упражнение '+(i+1)+':')?<Text color="error">{error}</Text>:null}
-     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="labelLarge" style={{flex:1}}>Упражнение {i+1}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setSuggest(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
+    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}><Text variant="h3">Упражнения</Text><Text variant="caption" color="secondary">{rows.length} / 100</Text></View>
+    {rows.map((r,i)=><View key={i} onLayout={anchor('row'+i)} style={{padding:12,backgroundColor:colors.surface,borderRadius:16,borderWidth:1,borderColor:colors.border,gap:10}}>{error.startsWith('Упражнение '+(i+1)+':')?<Text color="error">{error}</Text>:null}
+     <View style={{flexDirection:'row',alignItems:'center',gap:8}}><View style={{width:32,height:32,borderRadius:9,backgroundColor:colors.accentLight,alignItems:'center',justifyContent:'center'}}><Text color="accent" weight="bold">{i+1}</Text></View><Text variant="labelLarge" style={{flex:1,minWidth:0}} numberOfLines={2}>{r.name.trim()||'Упражнение'}</Text>{rows.length>1&&<Button size="sm" variant="ghost" title="Убрать" disabled={busy} onPress={()=>{setPicker(null);setSuggest(null);setRows(old=>old.filter((_,j)=>j!==i));}}/>}</View>
      <Input label="Название упражнения" value={r.name} onChangeText={v=>{change(i,'name',v);setSuggest(i);}} autoCorrect={false}/>
      {suggest===i&&r.name.trim().length>=2?<View style={{gap:4}}>{searchExercises(r.name,'Все',custom).filter(e=>e.id!==r.catalogId).slice(0,6).map(e=><TouchableOpacity key={e.id} accessibilityRole="button" onPress={()=>{chooseExercise(i,e);setSuggest(null);}} style={{padding:10,borderBottomWidth:1,borderColor:colors.border}}><Text>{e.name}</Text></TouchableOpacity>)}<Button title="Оставить своё название" variant="ghost" size="sm" onPress={()=>setSuggest(null)}/></View>:null}
      {r.catalogId?<Text variant="caption" color="secondary">Связано с каталогом. Изменение названия вручную снимет связь.</Text>:null}
-     <Button title="Выбрать из каталога упражнений" variant="secondary" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
+     <Button title="Каталог упражнений" size="sm" variant="secondary" disabled={busy} onPress={()=>setPicker(v=>v===i?null:i)}/>
      {picker===i&&<ExercisePicker custom={custom} onCustomChange={setCustom} onChoose={item=>{chooseExercise(i,item);setPicker(null);setSuggest(null);}} onClose={()=>setPicker(null)}/>}
      <Text variant="label">Единицы нагрузки</Text>
-     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{LOAD_UNITS.map(unit=><TouchableOpacity key={unit} accessibilityRole="button" accessibilityState={{selected:loadUnit(r.unit)===unit}} disabled={busy} onPress={()=>{if(loadUnit(r.unit)===unit)return;if(r.load.trim()||r.setDetails?.some(x=>x.load.trim()))Alert.alert('Изменить единицы?','Введённая нагрузка будет очищена. Повторы сохранятся.',[{text:'Отмена',style:'cancel'},{text:'Изменить',onPress:()=>changeUnit(i,unit)}]);else changeUnit(i,unit);}} style={{padding:8,borderRadius:8,backgroundColor:loadUnit(r.unit)===unit?colors.accent:colors.surfaceElevated}}><Text variant="caption" color={loadUnit(r.unit)===unit?'inverse':'primary'}>{LOAD_LABELS[unit]}</Text></TouchableOpacity>)}</View>
+     <View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{LOAD_UNITS.map(unit=><TouchableOpacity key={unit} accessibilityRole="button" accessibilityState={{selected:loadUnit(r.unit)===unit}} disabled={busy} onPress={()=>{if(loadUnit(r.unit)===unit)return;if(r.load.trim()||r.setDetails?.some(x=>x.load.trim()))Alert.alert('Изменить единицы?','Введённая нагрузка будет очищена. Повторы сохранятся.',[{text:'Отмена',style:'cancel'},{text:'Изменить',onPress:()=>changeUnit(i,unit)}]);else changeUnit(i,unit);}} style={{paddingHorizontal:10,paddingVertical:8,minHeight:38,justifyContent:'center',borderRadius:9,backgroundColor:loadUnit(r.unit)===unit?colors.accent:colors.surfaceElevated}}><Text variant="caption" color={loadUnit(r.unit)===unit?'inverse':'primary'}>{LOAD_LABELS[unit]}</Text></TouchableOpacity>)}</View>
      {r.setDetails!==undefined?<View style={{gap:8}}>
       <Text variant="label">Подходы отдельно</Text>
       {r.setDetails.map((set,j)=><View key={j} style={{flexDirection:'row',gap:8,alignItems:'center'}}>
@@ -170,10 +180,9 @@ export default function JournalEdit(){
      <Input label="Исходная запись / комментарий" value={r.raw} onChangeText={v=>change(i,'raw',v)}/>
     </View>)}
     <Button title="+ Упражнение" variant="secondary" disabled={busy||rows.length>=100} onPress={()=>setRows(old=>[...old,exerciseInput()])}/>
-    <Button title="Сохранить тренировку" loading={busy} onPress={()=>void save()}/>
     {id&&<Button title="Удалить тренировку" variant="danger" disabled={busy} onPress={remove}/>}
    </>}
    <View onLayout={anchor('error')}>{error?<Text color="error">{error}</Text>:null}</View>
-  </FormScroll>{!loading&&!loadFailed&&!id?<RestTimer disabled={busy}/>:null}</KeyboardAvoidingView>
+  </FormScroll>{draftReady&&!loading&&!loadFailed?<>{!id?<RestTimer disabled={busy}/>:null}<View style={{paddingHorizontal:spacing.md,paddingVertical:8,backgroundColor:colors.surface,borderTopWidth:1,borderTopColor:colors.border}}><Button title="Сохранить тренировку" fullWidth loading={busy} onPress={()=>void save()}/></View></>:null}</KeyboardAvoidingView>
  </SafeAreaView>;
 }
