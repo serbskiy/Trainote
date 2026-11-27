@@ -18,8 +18,9 @@ async function context(db:SQLite.SQLiteDatabase,input:ImportRow[],mode:ImportMod
  return {clients,events};
 }
 export async function previewImport(rows:ImportRow[],mode:ImportMode){
- const db=await getDatabase(),c=await context(db,rows,mode);
- return prepareImport(rows,mode,c.clients,c.events);
+ const db=await getDatabase();let result:ReturnType<typeof prepareImport>=[];
+ await db.withExclusiveTransactionAsync(async tx=>{const c=await context(tx,rows,mode);result=prepareImport(rows,mode,c.clients,c.events);});
+ return result;
 }
 export async function commitImport(rows:ImportRow[],mode:ImportMode,allowConflicts=false){
  const db=await getDatabase(),now=new Date().toISOString();

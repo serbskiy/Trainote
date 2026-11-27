@@ -42,9 +42,12 @@ export function parseRecords(input:string,mode:'clients'|'events'):ImportRow[]{
  const [headers,...body]=parseDelimited(input);
  const find=(k:string)=>headers.findIndex(h=>aliases[k].includes(textKey(h)));
  const required=mode==='clients'?['name']:['title','date','time','duration','kind'];
+ const fields=mode==='clients'?['name','phone','telegram','email','goal','notes']:['title','date','time','duration','kind','status','participants','notes'];
+ for(const field of fields)if(headers.filter(h=>aliases[field].includes(textKey(h))).length>1)throw Error('Повторяющийся столбец: '+field);
  for(const k of required)if(find(k)<0)throw new Error('Нет столбца: '+k);
  return body.flatMap((r,i)=>{
   if(!r.some(x=>x.trim()))return [];
+  if(r.slice(headers.length).some(x=>x.trim()))throw Error('Строка '+(i+2)+': данные за пределами заголовков');
   const get=(k:string)=>(r[find(k)]??'').trim();
   const data:ClientInput|EventInput=mode==='clients'?{name:get('name'),phone:get('phone'),telegram:get('telegram'),email:get('email'),goal:get('goal'),notes:get('notes')}:
    {title:get('title'),date:dateValue(get('date')),time:timeValue(get('time')),duration:get('duration'),kind:get('kind'),status:get('status')||'scheduled',participants:get('participants'),notes:get('notes')};
@@ -79,7 +82,7 @@ export function parseWeek(input:string,monday:string):ImportRow[]{
   const row=grid[i],day=days.indexOf(textKey(row[dayCol]??''));if(day<0)continue;
   for(let j=dayCol+1;j<row.length;j++){
    const raw=row[j]?.trim();if(!raw)continue;
-   const hm=(header[j]??'').match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);if(!hm)continue;
+   const hm=(header[j]??'').match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);if(!hm)throw Error('Строка '+(i+1)+', столбец '+(j+1)+': заполненная ячейка без времени в заголовке');
    const range=raw.match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);
    const single=raw.match(/(?:^|\s)(\d{1,2}:\d{2})(?:\s|$)/);
    const time=timeValue(range?.[1]??single?.[1]??hm[1]);

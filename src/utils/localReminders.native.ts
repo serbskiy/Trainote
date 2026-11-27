@@ -37,7 +37,7 @@ export function refreshLocalReminders(){
   const existing=(await Notifications.getAllScheduledNotificationsAsync()).filter(n=>n.identifier.startsWith(PREFIX));
   if(!p.enabled||!allowed(await Notifications.getPermissionsAsync())){
    for(const n of existing)await Notifications.cancelScheduledNotificationAsync(n.identifier);
-   if(!p.enabled)await Notifications.cancelScheduledNotificationAsync(REST);
+   await Notifications.cancelScheduledNotificationAsync(REST);
    return;
   }
   await channel();const now=Date.now(),{from,to}=reminderRange(now);

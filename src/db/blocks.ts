@@ -13,9 +13,11 @@ export async function syncTrainingBlocks(){
  await db.withExclusiveTransactionAsync(reconcileOnConnection);
 }
 export async function getTrainingBlocks(clientId?:string):Promise<TrainingBlock[]>{
- await syncTrainingBlocks();
- const db=await getDatabase();
- return db.getAllAsync<TrainingBlock>('SELECT b.*,c.name AS client_name,b.initial_used+(SELECT COUNT(*) FROM block_debits d WHERE d.block_id=b.id) AS used FROM training_blocks b JOIN clients c ON c.id=b.client_id'+(clientId?' WHERE b.client_id=?':'')+' ORDER BY b.closed,b.start_date DESC,b.id',clientId?[clientId]:[]);
+ const db=await getDatabase();let result:TrainingBlock[]=[];
+ await db.withExclusiveTransactionAsync(async tx=>{
+  await reconcileOnConnection(tx);
+  result=await tx.getAllAsync<TrainingBlock>('SELECT b.*,c.name AS client_name,b.initial_used+(SELECT COUNT(*) FROM block_debits d WHERE d.block_id=b.id) AS used FROM training_blocks b JOIN clients c ON c.id=b.client_id'+(clientId?' WHERE b.client_id=?':'')+' ORDER BY b.closed,b.start_date DESC,b.id',clientId?[clientId]:[]);
+ });return result;
 }
 export async function createTrainingBlock(clientId:string,draft:BlockDraft){
  validateBlock(draft);
