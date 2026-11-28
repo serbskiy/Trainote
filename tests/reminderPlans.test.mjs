@@ -16,11 +16,26 @@ test('reminders include only scheduled trainer sessions and active block expirie
 });
 test('past alerts are skipped, changes replace trigger, and pending count is bounded',()=>{
  const a=reminderPlans([event('a','scheduled','personal','2026-11-26','12:05')],[],prefs,now);
- assert.deepEqual(a,[]);
+ assert.equal(a.find(x=>x.key==='event:a').at,new Date(2026,10,26,12,4).getTime());
  const old=reminderPlans([event('a')],[],prefs,now).find(x=>x.key==='event:a');
  const changed=reminderPlans([event('a','scheduled','personal','2026-11-27','11:00')],[],prefs,now).find(x=>x.key==='event:a');
  assert.equal(old.key,changed.key);assert.notEqual(old.at,changed.at);
  const many=Array.from({length:100},(_,i)=>event(String(i)));
  assert.equal(reminderPlans(many,[],prefs,now).length,REMINDER_LIMIT);
- assert.deepEqual(reminderRange(now),{from:'2026-11-26',to:'2026-12-10'});
+ assert.deepEqual(reminderRange(now),{from:'2026-11-24',to:'2026-12-10'});
+});
+
+test('lead time is configurable, close booking receives stable fallback, ended sessions excluded',()=>{
+ const p={...prefs,upcomingMinutes:30,tomorrow:false};
+ assert.equal(reminderPlans([event('a')],[],p,now)[0].at,new Date(2026,10,27,9,30).getTime());
+ const close=event('b','scheduled','personal','2026-11-26','12:05');
+ const first=reminderPlans([close],[],p,now)[0],second=reminderPlans([close],[],p,now+30000)[0];assert.deepEqual(first,second);
+ assert.deepEqual(reminderPlans([close],[],p,now+6*60000),[]);
+});
+test('wellbeing deduplicates completed participant sessions by next morning and excludes cancellations and personal tasks',()=>{
+ const p={...prefs,upcoming:false,tomorrow:false,blocks:false,wellbeing:true};
+ const e={...event('a','completed','personal','2026-11-26','10:00'),clientIds:['private'],duration:60};
+ const plans=reminderPlans([e,{...e,id:'b'},{...e,id:'c',status:'cancelled'},{...e,id:'d',kind:'own_workout'},{...e,id:'e',clientIds:[]}],[],p,now);
+ assert.equal(plans.length,1);assert.equal(plans[0].at,new Date(2026,10,27,9,30).getTime());assert.ok(!JSON.stringify(plans).includes('private'));
+ assert.deepEqual(reminderPlans([e],[],{...p,wellbeing:false},now),[]);
 });

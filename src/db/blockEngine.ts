@@ -5,9 +5,9 @@ const end="datetime(e.date || ' ' || e.time, '+' || e.duration || ' minutes')";
 const start="datetime(e.date || ' ' || e.time)";
 const eligible="e.kind IN ('personal','split','group','online') AND COALESCE(r.counted, CASE WHEN e.kind IN ('personal','split') THEN 1 ELSE 0 END)=1";
 const window="e.date>=b.start_date AND (b.end_date IS NULL OR e.date<=b.end_date) AND "+start+">=b.created_local";
-export async function reconcileBlocks(db:BlockConnection,now:string){
+export async function reconcileBlocks(db:BlockConnection,now:string,autoComplete=true){
  // Only scheduled events can be auto-completed; manual cancelled/no_show are never changed.
- await db.run("UPDATE schedule_events AS e SET status='completed',updated_at=? WHERE status='scheduled' AND e.date<=substr(?,1,10) AND duration>0 AND "+end+"<=?",[now,now,now]);
+ if(autoComplete)await db.run("UPDATE schedule_events AS e SET status='completed',updated_at=? WHERE status='scheduled' AND e.date<=substr(?,1,10) AND duration>0 AND "+end+"<=?",[now,now,now]);
  // Explicit cleanup also works on SQLite connections with foreign_keys disabled.
  await db.run("DELETE FROM schedule_block_rules WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id=schedule_block_rules.event_id)");
  await db.run("DELETE FROM block_debits AS d WHERE NOT EXISTS (SELECT 1 FROM schedule_events e JOIN schedule_participants p ON p.event_id=e.id AND p.client_id=d.client_id JOIN training_blocks b ON b.id=d.block_id AND b.client_id=p.client_id LEFT JOIN schedule_block_rules r ON r.event_id=e.id WHERE e.id=d.event_id AND e.status='completed' AND "+eligible+" AND "+window+" AND e.date<=substr(?,1,10))",[now]);

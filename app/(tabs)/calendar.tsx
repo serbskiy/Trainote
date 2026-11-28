@@ -10,7 +10,7 @@ import {DesktopCalendar} from '@/components/DesktopCalendar';
 import {CalendarMonth,DailyTimeline} from '@/components/CalendarWidgets';
 import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
 import {monthDays,moveMonth,recurringDates,weeklyDates,shiftLocalDate} from '@/utils/calendarViews';
-import {saveSchedule,saveWeeklySchedule,saveRecurringSchedule,inspectScheduleSeries,deleteSchedule,type ScheduleEvent} from '@/db/schedule';
+import {saveSchedule,saveWeeklySchedule,saveRecurringSchedule,inspectScheduleSeries,deleteSchedule,setScheduleStatus,type ScheduleEvent} from '@/db/schedule';
 import {localDateKey,sessionCount} from '@/utils/calendarDate';
 import {EVENT_KINDS,EVENT_STATUSES,validateEvent,validDate,overlaps,endTime,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
 import {Text} from '@/components/Text';
@@ -78,7 +78,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      {editing&&<><Text variant="label">Статус</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).map(s=>chip(EVENT_STATUSES[s],draft.status===s,()=>setDraft(d=>({...d,status:s})),s))}</View></>}
      {editing&&<Button title="Удалить событие" variant="danger" disabled={saving} onPress={remove}/>}
      <View onLayout={anchor('problem')}>{problem?<Text color="error">{problem}</Text>:null}</View>
-     <Text variant="caption" color="secondary">Пересечения разрешены. Прошедшие события завершаются автоматически при открытии расписания. Отмена и неявка не списываются.</Text>
+     <Text variant="caption" color="secondary">Пересечения разрешены. Автозавершение можно отключить в настройках уведомлений. Отмена и неявка не списываются.</Text>
     </FormScroll>
     <View style={{padding:spacing.md,backgroundColor:colors.surface,borderTopWidth:1,borderTopColor:colors.border}}><Button fullWidth title="Сохранить" loading={saving} onPress={()=>void save()}/></View>
    </KeyboardAvoidingView>
@@ -97,11 +97,13 @@ export default function CalendarScreen(){
  const {events,loading,error,refresh}=useSchedule(start,end);
  const days=mode==='month'?monthGrid:Array.from({length:7},(_,i)=>shift(weekStart,i));
  const navigate=(direction:number)=>setDate(old=>mode==='month'?moveMonth(old,direction):shift(old,(mode==='day'?1:7)*direction));
+ const [statusOpen,setStatusOpen]=useState<string|null>(null),[statusBusy,setStatusBusy]=useState(false);
+ const quickStatus=async(id:string,status:EventStatus)=>{if(statusBusy)return;setStatusBusy(true);try{await setScheduleStatus(id,status);await refresh();setStatusOpen(null);}catch(e){Alert.alert('Не удалось изменить статус',e instanceof Error?e.message:'Попробуйте снова');}finally{setStatusBusy(false);}};
  const active=events.filter(e=>e.status!=='cancelled'&&e.status!=='no_show');
  const renderEvent=(e:ScheduleEvent)=>{
   const collision=active.some(a=>a.id===e.id)&&active.some(o=>o.id!==e.id&&overlaps(e,o));
   const statusTone=e.status==='cancelled'?'error':e.status==='completed'?'success':e.status==='no_show'?'warning':'accent';
-  return <TouchableOpacity key={e.id} accessibilityRole="button" accessibilityLabel={e.time+' '+e.title+' '+EVENT_STATUSES[e.status]} onPress={()=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})} activeOpacity={0.8} style={{flexDirection:'row',backgroundColor:colors.surface,borderRadius:14,padding:12,gap:12,borderWidth:1,borderColor:colors.border,borderLeftWidth:3,borderLeftColor:colors[statusTone]}}>
+  return <View key={e.id} style={{gap:6}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={e.time+' '+e.title+' '+EVENT_STATUSES[e.status]} onPress={()=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})} activeOpacity={0.8} style={{flexDirection:'row',backgroundColor:colors.surface,borderRadius:14,padding:12,gap:12,borderWidth:1,borderColor:colors.border,borderLeftWidth:3,borderLeftColor:colors[statusTone]}}>
    <View style={{width:58,gap:3}}><Text weight="bold" style={{fontVariant:['tabular-nums']}}>{e.time}</Text><Text variant="caption" color="secondary">{endTime(e.time,e.duration)}</Text><Text variant="caption" color="secondary">{e.duration} мин</Text></View>
    <View style={{flex:1,minWidth:0,gap:5}}>
     <Text weight="semibold">{e.title}</Text>
@@ -110,7 +112,9 @@ export default function CalendarScreen(){
     {collision&&<Text variant="caption" color="warning">Пересечение с другим событием</Text>}
    </View>
    <MaterialCommunityIcons name="chevron-right" size={20} color={colors.textSecondary}/>
-  </TouchableOpacity>;
+  </TouchableOpacity>
+  <Button title={statusOpen===e.id?'Скрыть статусы':'Изменить статус'} size="sm" variant="ghost" disabled={statusBusy} onPress={()=>setStatusOpen(v=>v===e.id?null:e.id)}/>
+  {statusOpen===e.id?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).filter(s=>s!==e.status&&!(s==='completed'&&e.date>today)).map(s=><Button key={s} title={EVENT_STATUSES[s]} size="sm" variant="secondary" disabled={statusBusy} onPress={()=>void quickStatus(e.id,s)}/>)}</View>:null}</View>;
  };
  const renderDay=(d:string)=>{const list=events.filter(e=>e.date===d);return <View key={d} style={{gap:8}}>
   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h4" style={{flex:1,minWidth:0}}>{pretty(d)}</Text><Text variant="body" weight="medium" color="secondary">{sessionCount(list.length)}</Text>{mode==='week'?<TouchableOpacity accessibilityRole="button" accessibilityLabel={'Добавить событие '+pretty(d)} onPress={()=>setForm({initial:blank(d)})} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="plus-circle-outline" size={25} color={colors.accent}/></TouchableOpacity>:null}</View>

@@ -8,6 +8,7 @@ import {readNotificationPreferences,NOTIFICATION_PREFERENCES_KEY} from './notifi
 import {reminderPlans,reminderRange} from './reminderPlans';
 const PREFIX='trainote.reminder.';
 const REST='trainote.rest';
+const TEST='trainote.test';
 let queue:Promise<unknown>=Promise.resolve();
 function serial<T>(fn:()=>Promise<T>):Promise<T>{const next=queue.then(fn,fn);queue=next.catch(()=>{});return next;}
 let revision=0;
@@ -20,6 +21,13 @@ export function installNotificationHandler(){
   catch{return {shouldShowBanner:false,shouldShowList:false,shouldPlaySound:false,shouldSetBadge:false};}
  }});
 }
+export async function getReminderPermission(){return allowed(await Notifications.getPermissionsAsync());}
+export async function getPendingReminderCount(){return (await Notifications.getAllScheduledNotificationsAsync()).filter(n=>n.identifier.startsWith(PREFIX)).length;}
+export function testReminder(){return serial(async()=>{
+ const p=await prefs();if(!p.enabled||!await getReminderPermission())return false;
+ await channel();await Notifications.cancelScheduledNotificationAsync(TEST);
+ await Notifications.scheduleNotificationAsync({identifier:TEST,content:{title:'Trainote',body:'Проверка системных уведомлений',sound:p.sound?'default':false},trigger:{type:Notifications.SchedulableTriggerInputTypes.DATE,date:Date.now()+5000,channelId:'trainote'}});return true;
+});}
 export async function requestReminderPermission(){
  await channel();const p=await Notifications.getPermissionsAsync();
  if(allowed(p))return true;if(!p.canAskAgain)return false;
@@ -27,7 +35,7 @@ export async function requestReminderPermission(){
 }
 export function clearLocalReminders(){
  ++revision;
- return serial(async()=>{for(const n of await Notifications.getAllScheduledNotificationsAsync())if(n.identifier.startsWith(PREFIX)||n.identifier===REST)await Notifications.cancelScheduledNotificationAsync(n.identifier);});
+ return serial(async()=>{for(const n of await Notifications.getAllScheduledNotificationsAsync())if(n.identifier.startsWith(PREFIX)||n.identifier===REST||n.identifier===TEST)await Notifications.cancelScheduledNotificationAsync(n.identifier);});
 }
 export function refreshLocalReminders(){
  const generation=++revision;
@@ -38,6 +46,7 @@ export function refreshLocalReminders(){
   if(!p.enabled||!allowed(await Notifications.getPermissionsAsync())){
    for(const n of existing)await Notifications.cancelScheduledNotificationAsync(n.identifier);
    await Notifications.cancelScheduledNotificationAsync(REST);
+   await Notifications.cancelScheduledNotificationAsync(TEST);
    return;
   }
   await channel();const now=Date.now(),{from,to}=reminderRange(now);

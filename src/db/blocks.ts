@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {readNotificationPreferences,NOTIFICATION_PREFERENCES_KEY} from '@/utils/notificationPreferences';
 import {remindersChanged} from '@/utils/reminderChanges';
 import type {SQLiteDatabase} from 'expo-sqlite';
 import {getDatabase} from './database';
@@ -6,7 +8,9 @@ import {localStamp,validateBlock,validateBlockEdit,type BlockDraft} from '@/util
 import {generateId} from '@/utils/id';
 export type TrainingBlock={id:string;client_id:string;client_name:string;name:string;total:number;initial_used:number;used:number;start_date:string;end_date:string|null;closed:number};
 export async function reconcileOnConnection(tx:SQLiteDatabase){
- await reconcileBlocks({all:<T>(sql:string,params:(string|number|null)[]=[])=>tx.getAllAsync<T>(sql,params),run:(sql,params=[])=>tx.runAsync(sql,params)},localStamp());
+ // If preferences cannot be read, preserve scheduled status instead of silently completing.
+ const autoComplete=await AsyncStorage.getItem(NOTIFICATION_PREFERENCES_KEY).then(raw=>readNotificationPreferences(raw).autoComplete,()=>false);
+ await reconcileBlocks({all:<T>(sql:string,params:(string|number|null)[]=[])=>tx.getAllAsync<T>(sql,params),run:(sql,params=[])=>tx.runAsync(sql,params)},localStamp(),autoComplete);
 }
 export async function syncTrainingBlocks(){
  const db=await getDatabase();

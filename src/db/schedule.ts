@@ -7,7 +7,7 @@ import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
 import {generateId} from '@/utils/id';
 import {localDateKey} from '@/utils/calendarDate';
 import {weeklyDates,recurringDates,type RepeatPattern} from '@/utils/calendarViews';
-import {validateEvent,scheduleConflicts,type EventDraft} from '@/utils/schedule';
+import {validateEvent,scheduleConflicts,EVENT_STATUSES,type EventStatus,type EventDraft} from '@/utils/schedule';
 export async function getSchedule(from:string,to:string):Promise<ScheduleEvent[]>{
  assertScheduleRange(from,to);
  const db=await getDatabase();
@@ -81,6 +81,20 @@ export async function deleteSchedule(id:string){
   await tx.runAsync('DELETE FROM schedule_participants WHERE event_id=?',[id]);
   const result=await tx.runAsync('DELETE FROM schedule_events WHERE id=?',[id]);
   if(!result.changes)throw new Error('Событие не найдено');
+  await reconcileOnConnection(tx);
+ });
+ remindersChanged();
+}
+
+// Quick status changes never replace participants, notes, or block rules.
+export async function setScheduleStatus(id:string,status:EventStatus){
+ if(!Object.prototype.hasOwnProperty.call(EVENT_STATUSES,status))throw Error('Неизвестный статус');
+ const db=await getDatabase();
+ await db.withExclusiveTransactionAsync(async tx=>{
+  const row=await tx.getFirstAsync<{date:string}>('SELECT date FROM schedule_events WHERE id=?',[id]);
+  if(!row)throw Error('Событие не найдено');
+  if(status==='completed'&&row.date>localDateKey(new Date()))throw Error('Нельзя завершить занятие будущей даты');
+  await tx.runAsync('UPDATE schedule_events SET status=?,updated_at=? WHERE id=?',[status,new Date().toISOString(),id]);
   await reconcileOnConnection(tx);
  });
  remindersChanged();
