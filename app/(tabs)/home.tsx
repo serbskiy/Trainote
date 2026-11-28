@@ -22,10 +22,10 @@ export default function HomeScreen(){
  const ready=!loading&&!error;
  const [refreshing,setRefreshing]=React.useState(false);
  async function onRefresh(){setRefreshing(true);try{await refresh();}finally{setRefreshing(false);}}
- const tile=(label:string,value:string)=><View key={label} style={{flex:1,minWidth:0,padding:width<360?8:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,gap:5}}><Text variant="caption" color="secondary">{label}</Text><Text variant="numberLarge" style={{...(width<360?{fontSize:20}:{}),fontVariant:['tabular-nums']}}>{ready?value:'—'}</Text></View>;
+ const tile=(label:string,value:string,unit?:string)=><View key={label} style={{flex:1,minWidth:0,padding:width<360?8:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,gap:5}}><Text variant="caption" color="secondary">{label}</Text><View style={{flexDirection:'row',alignItems:'baseline',gap:3,flexWrap:'wrap'}}><Text variant="numberLarge" style={{fontSize:width<360?20:24,lineHeight:30,fontVariant:['tabular-nums']}}>{ready?value:'—'}</Text>{ready&&unit?<Text variant="caption" color="secondary">{unit}</Text>:null}</View></View>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <ScrollView contentContainerStyle={{padding:desktop?28:spacing.md,paddingBottom:32,gap:18,width:'100%',maxWidth:1200,alignSelf:'center'}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>void onRefresh()} tintColor={colors.accent}/>}>
-   <Text variant="caption" color="secondary">{new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</Text>
+   <Text variant="bodySmall" weight="medium" color="secondary">{new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</Text>
    <TourAnchor id="workday" style={{gap:10}}>
     <Text variant="h2">Сегодня</Text>
     <View style={{padding:16,borderRadius:18,backgroundColor:colors.accentLight,borderWidth:1,borderColor:colors.accentMuted,gap:10}}>
@@ -34,7 +34,7 @@ export default function HomeScreen(){
      <View style={{height:6,borderRadius:3,backgroundColor:colors.border,overflow:'hidden'}}><View style={{height:6,backgroundColor:colors.accent,borderRadius:3,width:(ready&&active.length?completed/active.length*100:0)+'%' as `${number}%`}}/></View>
      <Text variant="caption" color="secondary">{ready?completed+' из '+active.length+' завершено':loading?'Загрузка расписания…':'Расписание недоступно'}</Text>
     </View>
-    <View style={{flexDirection:'row',gap:8}}>{tile('Всего событий',String(active.length))}{tile(width<360?'Готово':'Завершено',String(completed))}{tile('Нагрузка',duration+' мин')}</View>
+    <View style={{flexDirection:'row',gap:8}}>{tile('Всего событий',String(active.length))}{tile(width<360?'Готово':'Завершено',String(completed))}{tile('Нагрузка',String(duration),'мин')}</View>
    </TourAnchor>
    <View style={{gap:8}}>
     <Button title="Записать тренировку" leftIcon={<MaterialCommunityIcons name="notebook-outline" color={colors.textInverse} size={20}/>} fullWidth onPress={()=>router.push('/journal-edit')}/>

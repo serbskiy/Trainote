@@ -10,7 +10,7 @@ export async function reconcileBlocks(db:BlockConnection,now:string){
  await db.run("UPDATE schedule_events AS e SET status='completed',updated_at=? WHERE status='scheduled' AND e.date<=substr(?,1,10) AND duration>0 AND "+end+"<=?",[now,now,now]);
  // Explicit cleanup also works on SQLite connections with foreign_keys disabled.
  await db.run("DELETE FROM schedule_block_rules WHERE NOT EXISTS (SELECT 1 FROM schedule_events e WHERE e.id=schedule_block_rules.event_id)");
- await db.run("DELETE FROM block_debits AS d WHERE NOT EXISTS (SELECT 1 FROM schedule_events e JOIN schedule_participants p ON p.event_id=e.id AND p.client_id=d.client_id JOIN training_blocks b ON b.id=d.block_id AND b.client_id=p.client_id LEFT JOIN schedule_block_rules r ON r.event_id=e.id WHERE e.id=d.event_id AND e.status='completed' AND "+eligible+" AND "+window+" AND "+end+"<=?)",[now]);
+ await db.run("DELETE FROM block_debits AS d WHERE NOT EXISTS (SELECT 1 FROM schedule_events e JOIN schedule_participants p ON p.event_id=e.id AND p.client_id=d.client_id JOIN training_blocks b ON b.id=d.block_id AND b.client_id=p.client_id LEFT JOIN schedule_block_rules r ON r.event_id=e.id WHERE e.id=d.event_id AND e.status='completed' AND "+eligible+" AND "+window+" AND e.date<=substr(?,1,10))",[now]);
  // Every event uses the same block priority: earliest expiry, then creation order.
  // Fill higher-priority blocks with their earliest eligible unassigned events first.
  // Keep existing valid debits untouched, and bound database calls by blocks, not events.
@@ -30,9 +30,9 @@ export async function reconcileBlocks(db:BlockConnection,now:string){
    JOIN schedule_events e ON e.id=p.event_id
    LEFT JOIN schedule_block_rules r ON r.event_id=e.id
    WHERE p.client_id=? AND e.status='completed' AND ${eligible}
-    AND e.date BETWEEN ? AND ? AND ${start}>=? AND ${end}<=?
+    AND e.date BETWEEN ? AND ? AND ${start}>=?
     AND NOT EXISTS (SELECT 1 FROM block_debits d WHERE d.event_id=e.id AND d.client_id=p.client_id)
    ORDER BY e.date,e.time,e.id LIMIT ?`,
-   [block.id,block.client_id,block.start_date,lastDate,block.created_local,now,block.remaining]);
+   [block.id,block.client_id,block.start_date,lastDate,block.created_local,block.remaining]);
  }
 }

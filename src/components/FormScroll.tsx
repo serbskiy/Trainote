@@ -32,7 +32,7 @@ export const FormScroll=forwardRef<ScrollViewRef,ScrollViewProps>(function FormS
   const hide=Keyboard.addListener('keyboardDidHide',()=>{if(timer.current)clearTimeout(timer.current);});
   return()=>{sub.remove();hide.remove();if(timer.current)clearTimeout(timer.current);};
  },[reveal]);
- return <FocusContext.Provider value={focus}><ScrollView ref={inner} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" {...props}/></FocusContext.Provider>;
+ return <FocusContext.Provider value={focus}><ScrollView ref={inner} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" {...props} style={[{flex:1},props.style]}/></FocusContext.Provider>;
 });
 export function useErrorScroll(){
  const scroll=useRef<ScrollViewRef>(null),positions=useRef<Record<string,number>>({});

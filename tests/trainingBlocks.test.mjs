@@ -57,3 +57,15 @@ test('historical events with no eligible block do not trigger individual debit l
   reads=0;await reconcileBlocks(c,'2026-11-26 13:00:00');assert.equal(reads,1);
  }finally{db.close();}
 });
+
+test('explicit completion debits immediately on the event date and cancellation reverses it',async()=>{
+ const db=new DatabaseSync(':memory:');try{
+  db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+  db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'),('b','B','x','x'); INSERT INTO training_blocks VALUES('ba','a','8',8,0,'2026-11-25',NULL,'2026-11-25 09:00:00',0),('bb','b','8',8,0,'2026-11-25',NULL,'2026-11-25 09:00:00',0);");
+  db.exec("INSERT INTO schedule_events(id,title,kind,date,time,duration,status,created_at,updated_at) VALUES('s','Split','split','2026-11-25','12:00',60,'scheduled','x','x'),('f','Future','personal','2026-11-26','12:00',60,'completed','x','x'); INSERT INTO schedule_participants VALUES('s','a'),('s','b'),('f','a');");
+  const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+  const sync=()=>reconcileBlocks(c,'2026-11-25 12:15:00');const count=()=>db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n;
+  await sync();assert.equal(count(),0);db.exec("UPDATE schedule_events SET status='completed' WHERE id='s'");await sync();await sync();assert.equal(count(),2);
+  db.exec("UPDATE schedule_events SET status='cancelled' WHERE id='s'");await sync();assert.equal(count(),0);
+ }finally{db.close();}
+});
