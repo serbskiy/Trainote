@@ -79,3 +79,13 @@ test('manual completion mode preserves overdue scheduled sessions and still debi
  db.exec("UPDATE schedule_events SET status='scheduled'");await reconcileBlocks(c,'2026-11-25 12:00:00',true);assert.equal(db.prepare("SELECT status FROM schedule_events").get().status,'completed');assert.equal(db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n,1);
  }finally{db.close();}
 });
+
+test('overnight training auto-completes after midnight and debits only once',async()=>{
+ const db=new DatabaseSync(':memory:');try{db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);
+ db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'); INSERT INTO training_blocks VALUES('b','a','8',8,0,'2026-11-25','2026-11-25','2026-11-25 08:00:00',0); INSERT INTO schedule_events(id,title,kind,date,time,duration,status,created_at,updated_at) VALUES('e','Night','personal','2026-11-25','23:30',90,'scheduled','x','x'); INSERT INTO schedule_participants VALUES('e','a');");
+ const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+ await reconcileBlocks(c,'2026-11-26 00:30:00');assert.equal(db.prepare('SELECT status FROM schedule_events').get().status,'scheduled');assert.equal(db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n,0);
+ await reconcileBlocks(c,'2026-11-26 01:00:00');await reconcileBlocks(c,'2026-11-26 01:01:00');assert.equal(db.prepare('SELECT status FROM schedule_events').get().status,'completed');assert.equal(db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n,1);
+ db.exec("UPDATE schedule_events SET status='cancelled'");await reconcileBlocks(c,'2026-11-26 01:02:00');assert.equal(db.prepare('SELECT COUNT(*) AS n FROM block_debits').get().n,0);
+ }finally{db.close();}
+});

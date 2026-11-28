@@ -12,12 +12,13 @@ import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
 import {monthDays,moveMonth,recurringDates,weeklyDates,shiftLocalDate} from '@/utils/calendarViews';
 import {saveSchedule,saveWeeklySchedule,saveRecurringSchedule,inspectScheduleSeries,deleteSchedule,setScheduleStatus,type ScheduleEvent} from '@/db/schedule';
 import {localDateKey,sessionCount} from '@/utils/calendarDate';
-import {EVENT_KINDS,EVENT_STATUSES,validateEvent,validDate,overlaps,endTime,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
+import {EVENT_KINDS,EVENT_STATUSES,validateEvent,validDate,overlaps,endTime,eventDaySegment,eventsOnDay,clockLabel,type EventDraft,type EventKind,type EventStatus} from '@/utils/schedule';
 import {Text} from '@/components/Text';
 import {HelpButton} from '@/components/HelpButton';
 import {TourAnchor} from '@/components/GuidedTour';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
+import {DateField,TimeField} from '@/components/ScheduleFields';
 import {Badge} from '@/components/Badge';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 
@@ -69,12 +70,12 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
      {!['personal_task','own_workout','study','routine','duty'].includes(draft.kind)&&<View onLayout={anchor('participants')} style={{gap:8}}><Text variant="label">Участники</Text>{/подопечн|Участники/.test(problem)?<Text color="error">{problem}</Text>:null}
       {loading?<Text color="secondary">Загрузка…</Text>:error?<Text color="error">Не удалось загрузить подопечных</Text>:people.length===0?<Text color="secondary">Подопечных пока нет. События без участников доступны.</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{people.map(p=>chip(p.name,draft.clientIds.includes(p.id),()=>toggle(p.id),p.id))}</View>}
      </View>}
-     <View onLayout={anchor('date')}><Input error={problem.includes('дату')?problem:undefined} label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>reschedule({date})} autoCapitalize="none"/></View>
-     <View onLayout={anchor('time')}><Input error={problem.includes('время')?problem:undefined} label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>reschedule({time})}/></View>
-     <View onLayout={anchor('duration')}><Input error={/Длительность|полночь/.test(problem)?problem:undefined} label="Длительность, минут" value={duration} onChangeText={v=>{setDuration(v);if(v!==duration)reschedule({});}} keyboardType="number-pad"/></View>
+     <View onLayout={anchor('date')}><DateField disabled={saving} error={problem.includes('дату')?problem:undefined} label="Дата (ГГГГ-ММ-ДД)" value={draft.date} onChangeText={date=>reschedule({date})}/></View>
+     <View onLayout={anchor('time')}><TimeField disabled={saving} error={problem.includes('время')?problem:undefined} label="Время (ЧЧ:ММ)" value={draft.time} onChangeText={time=>reschedule({time})}/></View>
+     <View onLayout={anchor('duration')}><TimeField duration disabled={saving} error={/Длительность/.test(problem)?problem:undefined} label="Длительность, минут" value={duration} onChangeText={v=>{setDuration(v);if(v!==duration)reschedule({});}}/></View>
      <Input label="Заметки" value={draft.notes} onChangeText={notes=>setDraft(d=>({...d,notes}))}/>
      {eligibleBlockKind(draft.kind)&&<TouchableOpacity accessibilityRole="checkbox" accessibilityState={{checked:!!draft.countBlock}} onPress={()=>setDraft(d=>({...d,countBlock:!d.countBlock}))} style={{padding:12,borderRadius:12,backgroundColor:colors.surface,gap:4}}><Text>{draft.countBlock?'☑':'☐'} Учитывать в блоке тренировок</Text><Text color="secondary" variant="caption">При завершении по одному занятию на участника, если есть подходящий блок.</Text></TouchableOpacity>}
-     {!editing&&<><Text variant="label">Повторения</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('По количеству',repeatMode==='count',()=>setRepeatMode('count'))}{chip('По дням недели',repeatMode==='days',()=>setRepeatMode('days'))}</View>{repeatMode==='count'?<Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/>:<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>chip(day,weekdays.includes(i),()=>setWeekdays(old=>old.includes(i)?old.filter(d=>d!==i):[...old,i])))}</View><Input label="Интервал недель (1–4)" value={interval} onChangeText={setInterval} keyboardType="number-pad"/><Input label="Повторять до (ГГГГ-ММ-ДД)" value={until} onChangeText={setUntil}/></>}<Text variant="caption" color="secondary">1 — только выбранный день. В серии до 120 отдельных событий. После создания каждое можно переносить или отменять независимо.</Text></>}
+     {!editing&&<><Text variant="label">Повторения</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{chip('По количеству',repeatMode==='count',()=>setRepeatMode('count'))}{chip('По дням недели',repeatMode==='days',()=>setRepeatMode('days'))}</View>{repeatMode==='count'?<Input label="Повторить каждую неделю (количество событий, 1–12)" value={repeat} onChangeText={setRepeat} keyboardType="number-pad"/>:<><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((day,i)=>chip(day,weekdays.includes(i),()=>setWeekdays(old=>old.includes(i)?old.filter(d=>d!==i):[...old,i])))}</View><Input label="Интервал недель (1–4)" value={interval} onChangeText={setInterval} keyboardType="number-pad"/><DateField disabled={saving} label="Повторять до (ГГГГ-ММ-ДД)" value={until} onChangeText={setUntil}/></>}<Text variant="caption" color="secondary">1 — только выбранный день. В серии до 120 отдельных событий. После создания каждое можно переносить или отменять независимо.</Text></>}
      {editing&&<><Text variant="label">Статус</Text><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).map(s=>chip(EVENT_STATUSES[s],draft.status===s,()=>setDraft(d=>({...d,status:s})),s))}</View></>}
      {editing&&<Button title="Удалить событие" variant="danger" disabled={saving} onPress={remove}/>}
      <View onLayout={anchor('problem')}>{problem?<Text color="error">{problem}</Text>:null}</View>
@@ -94,19 +95,20 @@ export default function CalendarScreen(){
  const [form,setForm]=useState<{initial:EventDraft;editing?:ScheduleEvent}|null>(null);
  const weekStart=monday(date),monthGrid=monthDays(date);
  const start=mode==='month'?monthGrid[0]:weekStart,end=mode==='month'?monthGrid[41]:shift(weekStart,6);
- const {events,loading,error,refresh}=useSchedule(start,end);
+ const {events,loading,error,refresh}=useSchedule(shiftLocalDate(start,-1),shiftLocalDate(end,1));
  const days=mode==='month'?monthGrid:Array.from({length:7},(_,i)=>shift(weekStart,i));
  const navigate=(direction:number)=>setDate(old=>mode==='month'?moveMonth(old,direction):shift(old,(mode==='day'?1:7)*direction));
  const [statusOpen,setStatusOpen]=useState<string|null>(null),[statusBusy,setStatusBusy]=useState(false);
  const quickStatus=async(id:string,status:EventStatus)=>{if(statusBusy)return;setStatusBusy(true);try{await setScheduleStatus(id,status);await refresh();setStatusOpen(null);}catch(e){Alert.alert('Не удалось изменить статус',e instanceof Error?e.message:'Попробуйте снова');}finally{setStatusBusy(false);}};
  const active=events.filter(e=>e.status!=='cancelled'&&e.status!=='no_show');
- const renderEvent=(e:ScheduleEvent)=>{
+ const renderEvent=(e:ScheduleEvent,d:string)=>{
+  const segment=eventDaySegment(e,d)!;
   const collision=active.some(a=>a.id===e.id)&&active.some(o=>o.id!==e.id&&overlaps(e,o));
   const statusTone=e.status==='cancelled'?'error':e.status==='completed'?'success':e.status==='no_show'?'warning':'accent';
   return <View key={e.id} style={{gap:6}}><TouchableOpacity accessibilityRole="button" accessibilityLabel={e.time+' '+e.title+' '+EVENT_STATUSES[e.status]} onPress={()=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})} activeOpacity={0.8} style={{flexDirection:'row',backgroundColor:colors.surface,borderRadius:14,padding:12,gap:12,borderWidth:1,borderColor:colors.border,borderLeftWidth:3,borderLeftColor:colors[statusTone]}}>
-   <View style={{width:58,gap:3}}><Text weight="bold" style={{fontVariant:['tabular-nums']}}>{e.time}</Text><Text variant="caption" color="secondary">{endTime(e.time,e.duration)}</Text><Text variant="caption" color="secondary">{e.duration} мин</Text></View>
+   <View style={{width:58,gap:3}}><Text weight="bold" style={{fontVariant:['tabular-nums']}}>{clockLabel(segment.start)}</Text><Text variant="caption" color="secondary">{clockLabel(segment.end)}</Text><Text variant="caption" color="secondary">{segment.end-segment.start} мин</Text></View>
    <View style={{flex:1,minWidth:0,gap:5}}>
-    <Text weight="semibold">{e.title}</Text>
+    <Text weight="semibold">{e.title}</Text>{segment.continuation||segment.continues?<Text variant="caption" color="accent">{segment.continuation?'Продолжение с предыдущего дня':'До '+endTime(e.time,e.duration)}</Text>:null}
     <Text variant="caption" color="secondary">{EVENT_KINDS[e.kind]}{e.participants.length?' · '+e.participants.map(p=>p.name).join(', '):''}</Text>
     <Badge variant={statusTone}>{EVENT_STATUSES[e.status]}</Badge>
     {collision&&<Text variant="caption" color="warning">Пересечение с другим событием</Text>}
@@ -116,9 +118,9 @@ export default function CalendarScreen(){
   <Button title={statusOpen===e.id?'Скрыть статусы':'Изменить статус'} size="sm" variant="ghost" disabled={statusBusy} onPress={()=>setStatusOpen(v=>v===e.id?null:e.id)}/>
   {statusOpen===e.id?<View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>{(Object.keys(EVENT_STATUSES) as EventStatus[]).filter(s=>s!==e.status&&!(s==='completed'&&e.date>today)).map(s=><Button key={s} title={EVENT_STATUSES[s]} size="sm" variant="secondary" disabled={statusBusy} onPress={()=>void quickStatus(e.id,s)}/>)}</View>:null}</View>;
  };
- const renderDay=(d:string)=>{const list=events.filter(e=>e.date===d);return <View key={d} style={{gap:8}}>
+ const renderDay=(d:string)=>{const list=eventsOnDay(events,d);return <View key={d} style={{gap:8}}>
   <View style={{flexDirection:'row',alignItems:'center',gap:8}}><Text variant="h4" style={{flex:1,minWidth:0}}>{pretty(d)}</Text><Text variant="body" weight="medium" color="secondary">{sessionCount(list.length)}</Text>{mode==='week'?<TouchableOpacity accessibilityRole="button" accessibilityLabel={'Добавить событие '+pretty(d)} onPress={()=>setForm({initial:blank(d)})} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="plus-circle-outline" size={25} color={colors.accent}/></TouchableOpacity>:null}</View>
-  {list.length?list.map(renderEvent):<Text color="secondary" variant="bodySmall">Нет событий</Text>}
+  {list.length?list.map(e=>renderEvent(e,d)):<Text color="secondary" variant="bodySmall">Нет событий</Text>}
  </View>};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <View style={{paddingHorizontal:desktop?20:spacing.md,paddingVertical:12,gap:10}}>
@@ -132,15 +134,15 @@ export default function CalendarScreen(){
     <Text variant="labelLarge" align="center" style={{flex:1,minWidth:0}}>{mode==='month'?new Date(date+'T12:00:00').toLocaleDateString('ru-RU',{month:'long',year:'numeric'}):mode==='day'?pretty(date)+' '+date.slice(0,4):pretty(start)+' – '+pretty(end)+' '+date.slice(0,4)}</Text>
     <TouchableOpacity accessibilityRole="button" accessibilityLabel="Следующий период" style={{width:44,height:44,alignItems:'center',justifyContent:'center'}} onPress={()=>navigate(1)}><MaterialCommunityIcons name="chevron-right" size={28} color={colors.textPrimary}/></TouchableOpacity>
    </View>
-   {jumpOpen?<View style={{gap:6,padding:10,backgroundColor:colors.surface,borderRadius:12}}><View style={{flexDirection:'row',alignItems:'flex-end',gap:8,flexWrap:'wrap'}}><View style={{flex:1,minWidth:140}}><Input label="Перейти к дате" value={jump} placeholder="ГГГГ-ММ-ДД" onChangeText={v=>{setJump(v);setJumpError('');}}/></View><Button size="sm" title="Перейти" variant="secondary" onPress={()=>{if(!validDate(jump)||jump<'1900-01-01'||jump>'2199-12-31'){setJumpError('Введите дату 1900–2199 в формате ГГГГ-ММ-ДД');return;}setDate(jump);setJumpError('');setJumpOpen(false);}}/></View>{jumpError?<Text color="error" variant="caption">{jumpError}</Text>:null}</View>:null}
-   {desktop&&mode!=='day'?null:mode==='month'?<CalendarMonth date={date} events={events} onSelect={setDate}/>:<View style={{flexDirection:'row',gap:4}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);setMode('day');}} style={{flex:1,minWidth:0,alignItems:'center',paddingVertical:8,borderRadius:10,backgroundColor:selected?colors.accent:colors.surface}}><Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text><Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{events.some(e=>e.date===d)?String(events.filter(e=>e.date===d).length):' '}</Text></TouchableOpacity>;})}</View>}
+   {jumpOpen?<View style={{gap:6,padding:10,backgroundColor:colors.surface,borderRadius:12}}><View style={{flexDirection:'row',alignItems:'flex-end',gap:8,flexWrap:'wrap'}}><View style={{flex:1,minWidth:140}}><DateField label="Перейти к дате" value={jump} placeholder="ГГГГ-ММ-ДД" onChangeText={v=>{setJump(v);setJumpError('');}}/></View><Button size="sm" title="Перейти" variant="secondary" onPress={()=>{if(!validDate(jump)||jump<'1900-01-01'||jump>'2199-12-31'){setJumpError('Введите дату 1900–2199 в формате ГГГГ-ММ-ДД');return;}setDate(jump);setJumpError('');setJumpOpen(false);}}/></View>{jumpError?<Text color="error" variant="caption">{jumpError}</Text>:null}</View>:null}
+   {desktop&&mode!=='day'?null:mode==='month'?<CalendarMonth date={date} events={events} onSelect={setDate}/>:<View style={{flexDirection:'row',gap:4}}>{days.map(d=>{const selected=d===date;return <TouchableOpacity key={d} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>{setDate(d);setMode('day');}} style={{flex:1,minWidth:0,alignItems:'center',paddingVertical:8,borderRadius:10,backgroundColor:selected?colors.accent:colors.surface}}><Text variant="caption" color={selected?'inverse':'secondary'}>{new Date(d+'T12:00:00').toLocaleDateString('ru-RU',{weekday:'short'})}</Text><Text weight="bold" color={selected?'inverse':'primary'}>{Number(d.slice(-2))}</Text><Text variant="caption" color={selected?'inverse':'accent'}>{eventsOnDay(events,d).length?String(eventsOnDay(events,d).length):' '}</Text></TouchableOpacity>;})}</View>}
    <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap'}}>
     <Button size="sm" variant="ghost" title={jumpOpen?'Закрыть выбор даты':'К дате'} leftIcon={<MaterialCommunityIcons name="calendar-search" size={19} color={colors.accent}/>} onPress={()=>setJumpOpen(v=>!v)}/>
     {mode==='day'?<Button size="sm" variant="secondary" title={timeline?'Список занятий':'Временная сетка'} onPress={()=>setTimeline(v=>!v)}/>:null}
    </View>
 
   </View>
-  {desktop&&mode!=='day'&&!loading&&!error?<DesktopCalendar days={days} date={date} today={today} month={mode==='month'} events={events} onSelect={d=>{setDate(d);setMode('day');}} onAdd={d=>setForm({initial:blank(d)})} onEvent={e=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})}/>:mode==='day'&&timeline&&!loading&&!error?<DailyTimeline date={date} events={events.filter(e=>e.date===date)} onSelect={e=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})}/>:<ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.lg,width:'100%',maxWidth:desktop?1100:undefined,alignSelf:'center'}}>{loading?<Text color="secondary">Загрузка…</Text>:error?<><Text color="error">Не удалось загрузить расписание</Text><Button title="Повторить" onPress={()=>void refresh()}/></>:mode==='week'?days.map(renderDay):renderDay(date)}</ScrollView>}
+  {desktop&&mode!=='day'&&!loading&&!error?<DesktopCalendar days={days} date={date} today={today} month={mode==='month'} events={events} onSelect={d=>{setDate(d);setMode('day');}} onAdd={d=>setForm({initial:blank(d)})} onEvent={e=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})}/>:mode==='day'&&timeline&&!loading&&!error?<DailyTimeline date={date} events={eventsOnDay(events,date)} onSelect={e=>setForm({initial:{...e,clientIds:[...e.clientIds]},editing:e})}/>:<ScrollView contentContainerStyle={{padding:spacing.md,gap:spacing.lg,width:'100%',maxWidth:desktop?1100:undefined,alignSelf:'center'}}>{loading?<Text color="secondary">Загрузка…</Text>:error?<><Text color="error">Не удалось загрузить расписание</Text><Button title="Повторить" onPress={()=>void refresh()}/></>:mode==='week'?days.map(renderDay):renderDay(date)}</ScrollView>}
   {form&&<EventForm initial={form.initial} editing={form.editing} onClose={()=>setForm(null)} onSaved={refresh}/>}
  </SafeAreaView>;
 }

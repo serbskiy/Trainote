@@ -8,6 +8,7 @@ import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
+import {DateField} from '@/components/ScheduleFields';
 import {HelpButton} from '@/components/HelpButton';
 import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
@@ -47,8 +48,8 @@ export default function TrainingBlocks(){
     <Input label="Название" value={name} onChangeText={setName}/>
     <Input label="Всего занятий" value={total} onChangeText={setTotal} keyboardType="number-pad"/>
     <Input label="Уже использовано (до переноса)" value={used} onChangeText={setUsed} keyboardType="number-pad"/>
-    <Input label="Начало (ГГГГ-ММ-ДД)" value={start} onChangeText={setStart}/>
-    <Input label="Окончание (необязательно)" value={end} onChangeText={setEnd} placeholder="ГГГГ-ММ-ДД"/>
+    <DateField disabled={busy} label="Начало (ГГГГ-ММ-ДД)" value={start} onChangeText={setStart}/>
+    <DateField optional disabled={busy} label="Окончание (необязательно)" value={end} onChangeText={setEnd} placeholder="ГГГГ-ММ-ДД"/>
     <Text variant="caption" color="secondary">Старые занятия до создания блока не списываются повторно. Укажите уже использованные вручную.</Text>
     <Button title="Сохранить блок" loading={busy} onPress={()=>void save()}/>
    </View>}

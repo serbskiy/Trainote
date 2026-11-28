@@ -6,7 +6,7 @@ export type {ScheduleEvent} from './scheduleSnapshot';
 import {defaultBlockKind,eligibleBlockKind} from '@/utils/trainingBlocks';
 import {generateId} from '@/utils/id';
 import {localDateKey} from '@/utils/calendarDate';
-import {weeklyDates,recurringDates,type RepeatPattern} from '@/utils/calendarViews';
+import {weeklyDates,recurringDates,shiftLocalDate,type RepeatPattern} from '@/utils/calendarViews';
 import {validateEvent,scheduleConflicts,EVENT_STATUSES,type EventStatus,type EventDraft} from '@/utils/schedule';
 export async function getSchedule(from:string,to:string):Promise<ScheduleEvent[]>{
  assertScheduleRange(from,to);
@@ -42,7 +42,7 @@ export async function saveSchedule(draft:EventDraft,id?:string){
 // Finite series: every occurrence is independent; duplicate/overlap checks run inside the transaction.
 export async function inspectScheduleSeries(draft:EventDraft,dates:string[]){
  if(!dates.length||dates.length>120||new Set(dates).size!==dates.length)throw Error('Некорректная серия');
- const existing=await getSchedule(dates.slice().sort()[0],dates.slice().sort().at(-1)!);
+ const existing=await getSchedule(shiftLocalDate(dates.slice().sort()[0],-1),shiftLocalDate(dates.slice().sort().at(-1)!,1));
  return scheduleConflicts(dates.map(date=>({...draft,date,status:'scheduled' as const})),existing);
 }
 async function insertScheduleSeries(draft:EventDraft,dates:string[],allowConflicts=false){
@@ -52,7 +52,7 @@ async function insertScheduleSeries(draft:EventDraft,dates:string[],allowConflic
  const nowLocal=new Date(),today=localDateKey(nowLocal),clock=String(nowLocal.getHours()).padStart(2,'0')+':'+String(nowLocal.getMinutes()).padStart(2,'0');
  for(const e of drafts){const error=validateEvent(e);if(error)throw Error(error);if(e.date<today||e.date===today&&e.time<clock)throw Error('Серия не может содержать прошедшие занятия');}
  await db.withExclusiveTransactionAsync(async tx=>{
-  const ordered=dates.slice().sort(),args=[ordered[0],ordered.at(-1)!];
+  const ordered=dates.slice().sort(),args=[shiftLocalDate(ordered[0],-1),shiftLocalDate(ordered.at(-1)!,1)];
   const rows=await tx.getAllAsync<Omit<EventDraft,'clientIds'|'notes'>&{id:string;notes:string|null}>('SELECT id,title,kind,date,time,duration,notes,status FROM schedule_events WHERE date BETWEEN ? AND ?',args);
   const participants=await tx.getAllAsync<{event_id:string;client_id:string}>('SELECT p.event_id,p.client_id FROM schedule_participants p JOIN schedule_events e ON e.id=p.event_id WHERE e.date BETWEEN ? AND ?',args);
   const byEvent=new Map<string,string[]>();for(const p of participants){const list=byEvent.get(p.event_id)??[];list.push(p.client_id);byEvent.set(p.event_id,list);}

@@ -22,7 +22,6 @@ export function validateEvent(e:EventDraft):string|null{
  if(!validDate(e.date))return 'Введите дату в формате ГГГГ-ММ-ДД';
  if(!Number.isFinite(minutes(e.time)))return 'Введите время в формате ЧЧ:ММ';
  if(!Number.isSafeInteger(e.duration)||e.duration<1||e.duration>1440)return 'Длительность от 1 до 1440 минут';
- if(minutes(e.time)+e.duration>1440)return 'Разделите событие через полночь на два дня';
  const count=new Set(e.clientIds).size;
  if(count!==e.clientIds.length)return 'Участники не должны повторяться';
  if(e.kind==='personal'&&count!==1)return 'Выберите одного подопечного';
@@ -32,7 +31,8 @@ export function validateEvent(e:EventDraft):string|null{
  return null;
 }
 export function overlaps(a:Pick<EventDraft,'date'|'time'|'duration'>,b:Pick<EventDraft,'date'|'time'|'duration'>){
- return a.date===b.date&&minutes(a.time)<minutes(b.time)+b.duration&&minutes(b.time)<minutes(a.time)+a.duration;
+ const x=Date.parse(a.date+'T00:00:00Z')/60000+minutes(a.time),y=Date.parse(b.date+'T00:00:00Z')/60000+minutes(b.time);
+ return x<y+b.duration&&y<x+a.duration;
 }
 export function endTime(time:string,duration:number){
  const total=minutes(time)+duration;
@@ -55,3 +55,13 @@ export function scheduleConflicts(drafts:EventDraft[],existing:EventDraft[]){
  }
  return {duplicates,conflicts};
 }
+
+// Calendar-only projection. Never save these clipped fragments as separate sessions.
+export function eventDaySegment(e:Pick<EventDraft,'date'|'time'|'duration'>,day:string){
+ const offset=(Date.parse(day+'T00:00:00Z')-Date.parse(e.date+'T00:00:00Z'))/60000;
+ const start=minutes(e.time)-offset,end=start+e.duration;
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end<=0||start>=1440||end<=start)return null;
+ return {start:Math.max(0,start),end:Math.min(1440,end),continuation:start<0,continues:end>1440};
+}
+export function clockLabel(n:number){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
+export const eventsOnDay=<T extends Pick<EventDraft,'date'|'time'|'duration'>>(events:T[],day:string)=>events.filter(e=>eventDaySegment(e,day)!==null).sort((a,b)=>eventDaySegment(a,day)!.start-eventDaySegment(b,day)!.start);

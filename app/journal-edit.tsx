@@ -8,6 +8,7 @@ import {useClients} from '@/hooks/useClients';
 import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {Input} from '@/components/Input';
+import {DateField} from '@/components/ScheduleFields';
 import {Avatar} from '@/components/Avatar';
 import {MaterialCommunityIcons} from '@expo/vector-icons';
 import {RestTimer} from '@/components/RestTimer';
@@ -137,7 +138,7 @@ export default function JournalEdit(){
     </>}
     {!people.length&&<Text color="warning">Добавьте подопечного перед созданием тренировки.</Text>}
     </View>
-    <View testID="journal-details-section" onLayout={anchor('details')} style={{gap:8,padding:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><Text variant="labelLarge" weight="semibold">Данные тренировки</Text>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<Input label="Дата (ГГГГ-ММ-ДД)" disabled={busy} value={date} onChangeText={setDate}/>
+    <View testID="journal-details-section" onLayout={anchor('details')} style={{gap:8,padding:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><Text variant="labelLarge" weight="semibold">Данные тренировки</Text>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<DateField label="Дата (ГГГГ-ММ-ДД)" disabled={busy} value={date} onChangeText={setDate}/>
     <Input label="Название" disabled={busy} value={title} onChangeText={setTitle}/></View>
     <Button title={templatesOpen?'Скрыть шаблоны':'Шаблоны тренировок'} variant="secondary" disabled={busy||templateBusy} onPress={()=>{if(!templatesOpen){setTemplateName(title);void reloadTemplates();}setTemplatesOpen(v=>!v);}}/>
     {templatesOpen?<View style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:8}}>
