@@ -25,12 +25,12 @@ export default function HomeScreen(){
  const tile=(label:string,value:string,unit?:string)=><View key={label} style={{flex:1,minWidth:0,padding:width<360?8:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,gap:5}}><Text variant="caption" color="secondary">{label}</Text><View style={{flexDirection:'row',alignItems:'baseline',gap:3,flexWrap:'wrap'}}><Text variant="numberLarge" style={{fontSize:width<360?20:24,lineHeight:30,fontVariant:['tabular-nums']}}>{ready?value:'—'}</Text>{ready&&unit?<Text variant="caption" color="secondary">{unit}</Text>:null}</View></View>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <ScrollView contentContainerStyle={{padding:desktop?28:spacing.md,paddingBottom:32,gap:18,width:'100%',maxWidth:1200,alignSelf:'center'}} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={()=>void onRefresh()} tintColor={colors.accent}/>}>
-   <Text variant="bodySmall" weight="medium" color="secondary">{new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</Text>
+   <Text variant="body" weight="medium" color="secondary">{new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'})}</Text>
    <TourAnchor id="workday" style={{gap:10}}>
     <Text variant="h2">Сегодня</Text>
-    <View style={{padding:16,borderRadius:18,backgroundColor:colors.accentLight,borderWidth:1,borderColor:colors.accentMuted,gap:10}}>
+    <View style={{padding:18,borderRadius:20,backgroundColor:colors.accentLight,borderWidth:1,borderColor:colors.accentMuted,gap:10}}>
      <Text variant="labelLarge" color="accent">Рабочий день</Text>
-     <View style={{flexDirection:'row',alignItems:'baseline',gap:8,flexWrap:'wrap'}}><Text variant="numberLarge" style={{fontSize:40,fontVariant:['tabular-nums']}}>{ready?remaining:'—'}</Text><Text color="secondary">осталось событий</Text></View>
+     <View style={{flexDirection:'row',alignItems:'baseline',gap:8,flexWrap:'wrap'}}><Text variant="numberLarge" style={{fontSize:44,fontVariant:['tabular-nums']}}>{ready?remaining:'—'}</Text><Text color="secondary">осталось событий</Text></View>
      <View style={{height:6,borderRadius:3,backgroundColor:colors.border,overflow:'hidden'}}><View style={{height:6,backgroundColor:colors.accent,borderRadius:3,width:(ready&&active.length?completed/active.length*100:0)+'%' as `${number}%`}}/></View>
      <Text variant="caption" color="secondary">{ready?completed+' из '+active.length+' завершено':loading?'Загрузка расписания…':'Расписание недоступно'}</Text>
     </View>

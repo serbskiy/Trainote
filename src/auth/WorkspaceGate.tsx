@@ -8,6 +8,7 @@ import {clearLocalReminders} from '@/utils/localReminders';
 import {workspaceLock} from '@/db/workspace';
 import {useTheme} from '@/hooks/useTheme';
 import {Text} from '@/components/Text';
+import {StartupBrand} from '@/components/StartupBrand';
 import AccountScreen from '../../app/account';
 
 type Gate={kind:'loading'|'signedOut'|'recovery'|'restart'|'error'}|{kind:'active';owner:string|null};
@@ -56,10 +57,11 @@ export function WorkspaceGate({children}:{children:ReactNode}){
   if(ownerRef.current!==session.user.id){setGate({kind:'error'});return;}
   try{workspaceLock.select(session.user.id);setGate({kind:'active',owner:session.user.id});}catch{setGate({kind:'restart'});}
  }
+ if(gate.kind==='loading')return <StartupBrand message="Проверяем сохранённую сессию…"/>;
  if(gate.kind==='active')return <React.Fragment key={gate.owner??'legacy'}>{children}</React.Fragment>;
  if(gate.kind==='signedOut'||gate.kind==='recovery')return <AccountScreen key={gate.kind} standalone recoveryRequired={gate.kind==='recovery'} onOpenWorkspace={session=>void open(session)}/>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}><View style={{flex:1,justifyContent:'center',alignItems:'center',padding:28,gap:12}}>
-  <Text variant="h2" align="center">{gate.kind==='loading'?'Загрузка аккаунта…':gate.kind==='restart'?'Смена рабочего пространства':'Не удалось открыть аккаунт'}</Text>
-  <Text color="secondary" align="center">{gate.kind==='loading'?'Проверяем сохранённую сессию.':gate.kind==='restart'?'Чтобы данные разных тренеров не смешались, полностью закройте приложение и откройте его снова. На ПК обновите страницу. Данные не удаляются.':'Проверьте сервер и перезапустите приложение. Локальные данные не удалены.'}</Text>
+  <Text variant="h2" align="center">{gate.kind==='restart'?'Смена рабочего пространства':'Не удалось открыть аккаунт'}</Text>
+  <Text color="secondary" align="center">{gate.kind==='restart'?'Чтобы данные разных тренеров не смешались, полностью закройте приложение и откройте его снова. На ПК обновите страницу. Данные не удаляются.':'Проверьте сервер и перезапустите приложение. Локальные данные не удалены.'}</Text>
  </View></SafeAreaView>;
 }

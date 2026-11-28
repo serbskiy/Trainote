@@ -53,15 +53,15 @@ export const typography = {
   styles: {
     // Headings
     h1: {
-      fontSize: 34,
+      fontSize: 30,
       fontWeight: '700',
-      lineHeight: 41,
+      lineHeight: 38,
       letterSpacing: -0.3,
     },
     h2: {
-      fontSize: 28,
+      fontSize: 26,
       fontWeight: '600',
-      lineHeight: 34,
+      lineHeight: 33,
       letterSpacing: -0.2,
     },
     h3: {
@@ -105,9 +105,9 @@ export const typography = {
       letterSpacing: 0.1,
     },
     label: {
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: '500',
-      lineHeight: 18,
+      lineHeight: 20,
       letterSpacing: 0.1,
     },
     labelSmall: {
@@ -119,9 +119,9 @@ export const typography = {
 
     // Special
     caption: {
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: '400',
-      lineHeight: 16,
+      lineHeight: 18,
       letterSpacing: 0.2,
     },
     overline: {

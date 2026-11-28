@@ -3,6 +3,7 @@ import {Platform,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTheme} from '@/hooks/useTheme';
 import {Text} from '@/components/Text';
+import {StartupBrand} from '@/components/StartupBrand';
 import {Button} from '@/components/Button';
 import {maintenanceStorage} from './maintenanceStorage';
 import {parseMaintenanceIntent} from './maintenanceStartup';
@@ -59,12 +60,13 @@ export function MaintenanceStartupGate({children}:{children:ReactNode}){
   canceling.current=true;setBusy(true);
   try{await maintenanceStorage.clear();setState('restart');}catch{setState('blocked');}finally{canceling.current=false;setBusy(false);}
  }
+ if(state==='loading')return <StartupBrand message="Проверяем рабочее пространство…"/>;
  if(state==='normal')return <>{children}</>;
  if(enabled&&state==='maintenance'&&reservation)return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}><MaintenanceRestoreScreen runtime={reservation.runtime} lease={reservation.lease} onExit={()=>{active.current=null;setState('restart');}}/></SafeAreaView>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{flex:1,justifyContent:'center',padding:24,gap:16}}>
-   <Text variant="h2" align="center">{state==='loading'?'Проверяем рабочее пространство…':state==='maintenance'?'Режим обслуживания':state==='restart'?'Перезапустите приложение':'Обслуживание приостановлено'}</Text>
-   <Text color="secondary" align="center">{state==='loading'?'Рабочая база ещё не открыта.':state==='maintenance'?'Аккаунт проверен. Обычная рабочая база заблокирована. Восстановление больших архивов пока не активировано.':state==='restart'?'Полностью закройте приложение и откройте снова. Данные обслуживания больше не открыты.':'Не удалось подтвердить доступ. Не очищайте хранилище. Проверьте подключение и перезапустите приложение.'}</Text>
+   <Text variant="h2" align="center">{state==='maintenance'?'Режим обслуживания':state==='restart'?'Перезапустите приложение':'Обслуживание приостановлено'}</Text>
+   <Text color="secondary" align="center">{state==='maintenance'?'Аккаунт проверен. Обычная рабочая база заблокирована. Восстановление больших архивов пока не активировано.':state==='restart'?'Полностью закройте приложение и откройте снова. Данные обслуживания больше не открыты.':'Не удалось подтвердить доступ. Не очищайте хранилище. Проверьте подключение и перезапустите приложение.'}</Text>
    {state==='maintenance'?<Button title="Выйти из обслуживания" loading={busy} onPress={()=>void exit()}/>:null}
    {state==='blocked'&&!reservation&&!localAcceptance?<Button title="Отменить запрос обслуживания" variant="secondary" loading={busy} onPress={()=>Alert.alert('Отменить обслуживание?','Удаляется только запрос на обслуживание. Рабочая база и состояние удаления аккаунта не меняются.',[{text:'Назад',style:'cancel'},{text:'Отменить запрос',onPress:()=>void discardIntent()}])}/>:null}
   </View>

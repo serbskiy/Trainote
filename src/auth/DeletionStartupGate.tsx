@@ -3,6 +3,7 @@ import {Platform,View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useTheme} from '@/hooks/useTheme';
 import {Text} from '@/components/Text';
+import {StartupBrand} from '@/components/StartupBrand';
 import {Button} from '@/components/Button';
 import {deletionStorage} from './deletionStorage';
 import {nativeDeletionEnabled} from './deletionFeature';
@@ -21,13 +22,14 @@ export function DeletionStartupGate({children}:{children:ReactNode}){
   void inspectDeletionStartup(deletionStorage.read).then(result=>{if(alive)setState(result);});
   return ()=>{alive=false;};
  },[attempt]);
+ if(state==='loading')return <StartupBrand message="Проверяем локальные данные…"/>;
  if(state==='ready')return <>{children}</>;
  if(state==='pending'&&nativeDeletionEnabled)return <ColdDeletionScreen/>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
   <View style={{flex:1,justifyContent:'center',padding:24,gap:16}}>
-   <Text variant="h2" align="center">{state==='loading'?'Проверяем локальные данные…':state==='pending'?'Удаление аккаунта не завершено':'Не удалось проверить состояние аккаунта'}</Text>
-   <Text color="secondary" align="center">{state==='loading'?'Рабочее пространство ещё не открыто.':state==='pending'?'Доступ к рабочему пространству приостановлен. Не удаляйте приложение и не очищайте хранилище до завершения операции.':'Локальные данные не удалены. Разблокируйте устройство и повторите проверку.'}</Text>
-   {state!=='loading'?<Button title="Повторить проверку" onPress={()=>{setState('loading');setAttempt(n=>n+1);}}/>:null}
+   <Text variant="h2" align="center">{state==='pending'?'Удаление аккаунта не завершено':'Не удалось проверить состояние аккаунта'}</Text>
+   <Text color="secondary" align="center">{state==='pending'?'Доступ к рабочему пространству приостановлен. Не удаляйте приложение и не очищайте хранилище до завершения операции.':'Локальные данные не удалены. Разблокируйте устройство и повторите проверку.'}</Text>
+   <Button title="Повторить проверку" onPress={()=>{setState('loading');setAttempt(n=>n+1);}}/>
   </View>
  </SafeAreaView>;
 }

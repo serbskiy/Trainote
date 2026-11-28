@@ -391,7 +391,7 @@ const ClientsScreen: React.FC = () => {
           <Text style={styles.name}>{item.name}</Text>
           <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginVertical:4}}><Badge variant={item.trainingFormat==='online'?'accent':item.trainingFormat==='offline'?'success':'default'}>{item.trainingFormat==='online'?'Онлайн':item.trainingFormat==='offline'?'Офлайн':'Формат не указан'}</Badge>{item.pinned?<Badge>Закреплён</Badge>:null}</View>
           <Text style={styles.goal} numberOfLines={1}>{item.goal || 'Цель не указана'}</Text>
-          {!item.archived?<Text variant="bodySmall" color={activeBlocks.length?'accent':'secondary'}>{!blockState?'Блоки: загрузка…':blockState.error?'Блоки недоступны':activeBlocks.length?'Осталось '+activeBlocks.reduce((n,b)=>n+Math.max(0,b.total-b.used),0)+' из '+activeBlocks.reduce((n,b)=>n+b.total,0)+' занятий':'Нет активного блока'}</Text>:null}
+          {!item.archived?<Text variant="bodySmall" weight={activeBlocks.length?'semibold':'regular'} color={activeBlocks.length?'accent':'secondary'}>{!blockState?'Блоки: загрузка…':blockState.error?'Блоки недоступны':activeBlocks.length?'Осталось '+activeBlocks.reduce((n,b)=>n+Math.max(0,b.total-b.used),0)+' из '+activeBlocks.reduce((n,b)=>n+b.total,0)+' занятий':'Нет активного блока'}</Text>:null}
           {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
       </View>

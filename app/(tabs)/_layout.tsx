@@ -25,14 +25,14 @@ export default function TabLayout() {
         tabBarHideOnKeyboard: true,
         tabBarShowLabel: true,
         tabBarLabelPosition: desktop?'beside-icon':'below-icon',
-        tabBarLabelStyle: {fontSize: desktop ? 14 : 10, fontWeight: '600'},
+        tabBarLabelStyle: {fontSize: desktop ? 14 : width<360?10:11, fontWeight: '600'},
         tabBarPosition: desktop ? 'left' : 'bottom',
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
           paddingTop: 4,
-          ...(!desktop?{height:64+bottom,paddingBottom:bottom+4}:{}),
+          ...(!desktop?{height:66+bottom,paddingBottom:bottom+4}:{}),
           ...(desktop ? { width: 224, paddingTop: 24, paddingHorizontal: 10, borderRightColor: colors.border } : {}),
         },
         tabBarItemStyle: {
