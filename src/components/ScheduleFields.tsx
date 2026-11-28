@@ -28,7 +28,7 @@ export function DateField(props:Props&{optional?:boolean}){
 }
 const ROW=44;
 function Wheel({label,value,max,onChange}:{label:string;value:number;max:number;onChange:(n:number)=>void}){
- const {colors}=useTheme(),scroll=useRef<ScrollView>(null),[initial]=useState(value);
+ const {colors}=useTheme(),scroll=useRef<React.ComponentRef<typeof ScrollView>>(null),[initial]=useState(value);
  const choose=(n:number)=>{const next=Math.max(0,Math.min(max,n));if(next!==value)onChange(next);};
  return <View style={{flex:1,minWidth:0,gap:4}}><Text variant="caption" align="center" color="secondary">{label}</Text>
  <View style={{height:ROW*3,borderRadius:10,overflow:'hidden',borderColor:colors.border,borderWidth:1}}><ScrollView ref={scroll} nestedScrollEnabled showsVerticalScrollIndicator={false} snapToInterval={ROW} decelerationRate="fast" contentOffset={{x:0,y:initial*ROW}} contentContainerStyle={{paddingVertical:ROW}} onMomentumScrollEnd={e=>choose(Math.round(e.nativeEvent.contentOffset.y/ROW))} onScrollEndDrag={e=>choose(Math.round(e.nativeEvent.contentOffset.y/ROW))}>
