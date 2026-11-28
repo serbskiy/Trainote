@@ -200,3 +200,8 @@ test('restore rejects composite uniqueness conflicts in preflight before writing
   assert.deepEqual((await snapshot(c)).tables,b.tables);
  }finally{db.close();}
 });
+
+test('personal template backup retains ownership and rejects orphan template',async()=>{
+ const db=new DatabaseSync(':memory:');const c={all:async(sql,p=[])=>db.prepare(sql).all(...p),run:async(sql,p=[])=>db.prepare(sql).run(...p)};
+ try{db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x')");const payload=JSON.stringify({version:1,clientId:'a',rows:[{name:'Жим',sets:'3',reps:'10'}]});db.prepare('INSERT INTO workout_templates VALUES(?,?,?,?)').run('t','Верх',payload,'x');const b=parseBackup(JSON.stringify(await snapshot(c)));assert.equal(b.tables.workout_templates[0].payload,payload);db.exec('BEGIN');await replaceFromBackup(c,b);db.exec('COMMIT');assert.equal(db.prepare('SELECT payload FROM workout_templates').get().payload,payload);const orphan=structuredClone(b);orphan.tables.clients=[];assert.throws(()=>parseBackup(JSON.stringify(orphan)),/подопечного шаблона/);}finally{db.close();}
+});

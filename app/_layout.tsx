@@ -17,6 +17,7 @@ function Navigation() {
       <StatusBar style={resolvedMode === 'dark' ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="journal-edit" options={{gestureEnabled:false}}/>
+        <Stack.Screen name="workout-templates" options={{gestureEnabled:false}}/>
         <Stack.Screen name="training-blocks" options={{gestureEnabled:false}}/>
         <Stack.Screen name="training-notes" options={{gestureEnabled:false}}/>
         <Stack.Screen name="import-data" options={{gestureEnabled:false}}/>

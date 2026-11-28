@@ -21,8 +21,8 @@ import {Alert} from '@/utils/platformAlert';
 import {localDateKey} from '@/utils/calendarDate';
 import {LOAD_UNITS,LOAD_LABELS,loadUnit,type LoadUnit} from '@/utils/loadUnits';
 import {exerciseInput,makeSession,expandSets,copySessionDraft,MAX_INDIVIDUAL_SETS,type ExerciseInput,type SetInput} from '@/utils/journalEntry';
-import {getWorkoutTemplates,saveWorkoutTemplate,deleteWorkoutTemplate,type WorkoutTemplate} from '@/db/workoutTemplates';
-import {rowsFromTemplate} from '@/utils/workoutTemplates';
+import {getWorkoutTemplates,saveWorkoutTemplate,type WorkoutTemplate} from '@/db/workoutTemplates';
+import {rowsFromTemplate,templateVisibleTo} from '@/utils/workoutTemplates';
 import {readJournalDraft,writeJournalDraft,readSessionDraft,writeSessionDraft,removeSessionDraft,readInboxDraft,writeInboxDraft,commitAfterDraftWrites} from '@/db/journalDrafts';
 import {draftWriteGate} from '@/db/draftWriteGate';
 import type {DraftKey} from '@/db/draftCommit';
@@ -87,12 +87,12 @@ export default function JournalEdit(){
  },[sessionKey,sessionMode,loading,loadFailed,busy,clientId,date,title,rows,draftGeneration]);
  const discardSession=()=>Alert.alert('Сбросить черновик?','Вернутся исходные данные тренировки.',[{text:'Отмена',style:'cancel'},{text:'Сбросить',style:'destructive',onPress:()=>{const b=original.current;if(!b)return;setClientId(b.clientId);setDate(b.draft.date);setTitle(b.draft.title);setRows(b.draft.rows);setSessionRestored(false);setDraftError('');}}]);
  const discardDraft=()=>Alert.alert('Удалить черновик?','Незаписанные упражнения будут очищены.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:()=>{if(inbox)setClientId('');setTitle('Тренировка');setDate(localDateKey(new Date()));setRows([exerciseInput()]);setDraftRestored(false);setDraftError('');}}]);
- const [templates,setTemplates]=useState<WorkoutTemplate[]>([]),[templatesOpen,setTemplatesOpen]=useState(false),[templatesError,setTemplatesError]=useState('');
- const [templateName,setTemplateName]=useState(''),[templateBusy,setTemplateBusy]=useState(false);
- const reloadTemplates=async()=>{try{setTemplates(await getWorkoutTemplates());setTemplatesError('');}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось загрузить шаблоны');}};
- const applyTemplate=(t:WorkoutTemplate)=>Alert.alert('Применить шаблон?','Упражнения текущего черновика будут заменены. Веса нужно указать для выбранного подопечного.',[{text:'Отмена',style:'cancel'},{text:'Применить',onPress:()=>{setRows(rowsFromTemplate(t.rows));setTitle(t.name);setPicker(null);setSuggest(null);setTemplatesOpen(false);}}]);
- const saveTemplate=async()=>{if(templateBusy)return;setTemplateBusy(true);try{await saveWorkoutTemplate(templateName,rows);setTemplateName('');await reloadTemplates();}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось сохранить шаблон');}finally{setTemplateBusy(false);}};
- const removeTemplate=(t:WorkoutTemplate)=>Alert.alert('Удалить шаблон?','Записанные тренировки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setTemplateBusy(true);try{await deleteWorkoutTemplate(t.id);await reloadTemplates();}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось удалить');}finally{setTemplateBusy(false);}}}]);
+ const [templates,setTemplates]=useState<{scope:string;rows:WorkoutTemplate[];error:string}|null>(null),[templatesOpen,setTemplatesOpen]=useState(false),[templatesError,setTemplatesError]=useState('');
+ const [templateName,setTemplateName]=useState(''),[templateBusy,setTemplateBusy]=useState(false),[templateRevision,setTemplateRevision]=useState(0);
+ useEffect(()=>{if(!templatesOpen||!clientId)return;let active=true;void getWorkoutTemplates(clientId).then(rows=>{if(active)setTemplates({scope:clientId,rows,error:''});},e=>{if(active)setTemplates({scope:clientId,rows:[],error:e instanceof Error?e.message:'Не удалось загрузить шаблоны'});});return()=>{active=false;};},[clientId,templatesOpen,templateRevision]);
+ const scopedTemplates=templates?.scope===clientId?templates:null;
+ const applyTemplate=(t:WorkoutTemplate)=>{if(!clientId||!templateVisibleTo(t,clientId))return;Alert.alert('Применить шаблон?','Упражнения текущего черновика будут заменены. Веса нужно указать для выбранного подопечного.',[{text:'Отмена',style:'cancel'},{text:'Применить',onPress:()=>{setRows(rowsFromTemplate(t.rows));setTitle(t.name);setPicker(null);setSuggest(null);setTemplatesOpen(false);}}]);};
+ const saveTemplate=async()=>{if(templateBusy||!clients.some(c=>c.id===clientId))return;setTemplateBusy(true);setTemplatesError('');try{await saveWorkoutTemplate(clientId,templateName,rows,undefined,draftGeneration);setTemplateName('');setTemplateRevision(n=>n+1);}catch(e){setTemplatesError(e instanceof Error?e.message:'Не удалось сохранить шаблон');}finally{setTemplateBusy(false);}};
  const chooseClient=(next:string)=>{
   if(clientId===next)return;
   if(clientId&&inbox&&hasDraftContent({date,title,rows})){
@@ -133,21 +133,19 @@ export default function JournalEdit(){
     {error.includes('подопечного')?<Text color="error">{error}</Text>:null}
     {initialClient&&selectedPerson?<View style={{flexDirection:'row',alignItems:'center',gap:10}}><Avatar name={selectedPerson.name} color={selectedPerson.avatarColor} size="md"/><Text weight="semibold" style={{flex:1,minWidth:0}}>{selectedPerson.name}</Text></View>:<>
      {people.length>5?<Input label="Поиск подопечного" value={clientQuery} onChangeText={setClientQuery} autoCorrect={false} placeholder="Имя" disabled={busy}/>:null}
-     <View style={{gap:5}}>{visiblePeople.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={c.name} accessibilityState={{selected:clientId===c.id}} disabled={busy} onPress={()=>chooseClient(c.id)} style={{minHeight:48,padding:8,borderRadius:10,flexDirection:'row',alignItems:'center',gap:8,borderWidth:1,borderColor:clientId===c.id?colors.accent:colors.border,backgroundColor:clientId===c.id?colors.accentLight:colors.surfaceElevated}}><Avatar name={c.name} color={c.avatarColor} size="sm"/><Text style={{flex:1,minWidth:0}} weight={clientId===c.id?'semibold':'regular'}>{c.name}</Text>{clientId===c.id?<MaterialCommunityIcons name="check-circle" size={21} color={colors.accent}/>:null}</TouchableOpacity>)}</View>
+     <View style={{gap:5}}>{visiblePeople.map(c=><TouchableOpacity key={c.id} accessibilityRole="button" accessibilityLabel={c.name} accessibilityState={{selected:clientId===c.id}} disabled={busy||templateBusy} onPress={()=>chooseClient(c.id)} style={{minHeight:48,padding:8,borderRadius:10,flexDirection:'row',alignItems:'center',gap:8,borderWidth:1,borderColor:clientId===c.id?colors.accent:colors.border,backgroundColor:clientId===c.id?colors.accentLight:colors.surfaceElevated}}><Avatar name={c.name} color={c.avatarColor} size="sm"/><Text style={{flex:1,minWidth:0}} weight={clientId===c.id?'semibold':'regular'}>{c.name}</Text>{clientId===c.id?<MaterialCommunityIcons name="check-circle" size={21} color={colors.accent}/>:null}</TouchableOpacity>)}</View>
      {people.length&&!visiblePeople.length?<Text color="secondary">Никого не найдено</Text>:null}
     </>}
     {!people.length&&<Text color="warning">Добавьте подопечного перед созданием тренировки.</Text>}
     </View>
     <View testID="journal-details-section" onLayout={anchor('details')} style={{gap:8,padding:12,borderRadius:14,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><Text variant="labelLarge" weight="semibold">Данные тренировки</Text>{error.includes('дату')||error.includes('название тренировки')?<Text color="error">{error}</Text>:null}<DateField label="Дата (ГГГГ-ММ-ДД)" disabled={busy} value={date} onChangeText={setDate}/>
     <Input label="Название" disabled={busy} value={title} onChangeText={setTitle}/></View>
-    <Button title={templatesOpen?'Скрыть шаблоны':'Шаблоны тренировок'} variant="secondary" disabled={busy||templateBusy} onPress={()=>{if(!templatesOpen){setTemplateName(title);void reloadTemplates();}setTemplatesOpen(v=>!v);}}/>
-    {templatesOpen?<View style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:8}}>
-     <Text variant="h4">Шаблоны тренера</Text>
-     <Text variant="caption" color="secondary">Общие для всех подопечных в этом аккаунте. Сохраняются упражнения, подходы и целевые повторы, без личных весов и комментариев.</Text>
-     {templates.map(t=><View key={t.id} style={{gap:6,paddingVertical:6,borderBottomWidth:1,borderColor:colors.border}}><Text weight="semibold">{t.name} · {t.rows.length} упр.</Text>{!id?<Button title="Применить шаблон" size="sm" variant="secondary" disabled={templateBusy||busy} onPress={()=>applyTemplate(t)}/>:null}<Button title="Удалить шаблон" size="sm" variant="ghost" disabled={templateBusy||busy} onPress={()=>removeTemplate(t)}/></View>)}
-     {!templates.length?<Text color="secondary">Шаблонов пока нет.</Text>:null}
-     <Input label="Название шаблона" value={templateName} onChangeText={setTemplateName} disabled={templateBusy||busy}/>
-     <Button title="Сохранить текущие упражнения как шаблон" loading={templateBusy} disabled={busy} onPress={()=>void saveTemplate()}/>
+    <Button title={templatesOpen?'Скрыть шаблоны':'Шаблоны тренировок'} variant="secondary" disabled={busy||templateBusy||!clientId} onPress={()=>{if(!templatesOpen){setTemplateName(title);setTemplatesError('');setTemplateRevision(n=>n+1);}setTemplatesOpen(v=>!v);}}/>
+    {templatesOpen&&clientId?<View style={{backgroundColor:colors.surface,padding:12,borderRadius:12,gap:8}}>
+     <Text variant="h4">Шаблоны подопечного</Text>
+     <Text variant="caption" color="secondary">Личные шаблоны и старые общие. Веса и комментарии не переносятся.</Text>
+     {!scopedTemplates?<Text color="secondary">Загрузка…</Text>:scopedTemplates.error?<Text color="error">{scopedTemplates.error}</Text>:scopedTemplates.rows.length?scopedTemplates.rows.map(t=><View key={t.id} style={{gap:6,paddingVertical:6,borderBottomWidth:1,borderColor:colors.border}}><Text weight="semibold">{t.name} · {t.rows.length} упр.</Text>{t.clientId===null?<Text variant="caption" color="secondary">Общий шаблон</Text>:null}{!id?<Button title="Применить шаблон" size="sm" variant="secondary" disabled={templateBusy||busy} onPress={()=>applyTemplate(t)}/>:null}</View>):<Text color="secondary">Шаблонов пока нет.</Text>}
+     {clients.some(c=>c.id===clientId)?<><Input label="Название шаблона" value={templateName} onChangeText={setTemplateName} disabled={templateBusy||busy}/><Button title="Сохранить текущие упражнения как шаблон" loading={templateBusy} disabled={busy} onPress={()=>void saveTemplate()}/></>:null}
      {templatesError?<Text color="error">{templatesError}</Text>:null}
     </View>:null}
     {catalogError?<Text color="error">{catalogError}</Text>:null}

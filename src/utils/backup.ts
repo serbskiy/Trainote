@@ -4,7 +4,7 @@ import {isLoadUnit} from './loadUnits.ts';
 import {validateEvent, type EventDraft} from './schedule.ts';
 import {parseCustomAliases,validateCustomExercise} from './customExercises.ts';
 import type {CatalogExercise} from '../data/exerciseCatalog.ts';
-import {parseTemplate,templateName} from './workoutTemplates.ts';
+import {parseStoredTemplate,templateName} from './workoutTemplates.ts';
 import {validateBlock} from './trainingBlocks.ts';
 type Cell=string|number|null;
 export type BackupRow=Record<string,Cell>;
@@ -69,7 +69,7 @@ export function parseBackup(raw:string):Backup{
    return result;
   });
  }
- for(const row of tables.workout_templates){try{templateName(String(row.name));parseTemplate(String(row.payload));}catch{return invalid('неверный шаблон тренировки');}}
+ for(const row of tables.workout_templates){try{templateName(String(row.name));parseStoredTemplate(String(row.payload));}catch{return invalid('неверный шаблон тренировки');}}
  const custom:CatalogExercise[]=[];
  for(const row of tables.custom_exercises){try{
   const aliases=parseCustomAliases(String(row.aliases));
@@ -84,6 +84,7 @@ export function parseBackup(raw:string):Backup{
   for(const r of tables[t]){if(typeof r.id!=='string'||!r.id.trim()||ids.has(r.id))return invalid('повтор или отсутствие идентификатора: '+t);ids.add(r.id);}
  }
  const clients=new Set(tables.clients.map(r=>r.id));
+ for(const r of tables.workout_templates){const owner=parseStoredTemplate(String(r.payload)).clientId;if(owner!==null&&!clients.has(owner))return invalid('нет подопечного шаблона');}
  for(const r of tables.journal_inbox_draft){
   if(r.id!=='inbox'||r.client_id!==null&&!clients.has(r.client_id))return invalid('неверный черновик быстрой записи');
   try{parseJournalDraft(String(r.payload));}catch{return invalid('повреждённый черновик быстрой записи');}

@@ -7,7 +7,7 @@ import {validateBlock} from '../utils/trainingBlocks.ts';
 import {parseJournalDraft} from '../utils/journalDraft.ts';
 import {parseCustomAliases,validateCustomExercise} from '../utils/customExercises.ts';
 import {normalizeExercise} from '../utils/exerciseSearch.ts';
-import {parseTemplate,templateName} from '../utils/workoutTemplates.ts';
+import {parseStoredTemplate,templateName} from '../utils/workoutTemplates.ts';
 import type {BackupConnection} from './backupEngine.ts';
 const invalid=(reason:string):never=>{throw Error('Archive integrity: '+reason);};
 async function requireEmpty(db:BackupConnection,sql:string,reason:string){
@@ -38,7 +38,7 @@ export async function validateArchiveDatabase(db:BackupConnection){
   if(!String(r.id).startsWith('custom-')||customNames.has(name))invalid('custom exercise');
   customNames.add(name);
  }
- for await(const r of rows(db,'workout_templates')){templateName(String(r.name));parseTemplate(String(r.payload));}
+ for await(const r of rows(db,'workout_templates')){templateName(String(r.name));const owner=parseStoredTemplate(String(r.payload)).clientId;if(owner!==null&&!(await db.all('SELECT 1 FROM clients WHERE id=? LIMIT 1',[owner])).length)invalid('template owner');}
  for(const table of ['journal_drafts','journal_session_drafts','journal_inbox_draft'] as const)for await(const r of rows(db,table))parseJournalDraft(String(r.payload));
  await requireEmpty(db,"SELECT 1 FROM journal_session_drafts d JOIN journal_sessions s ON s.id=d.session_id WHERE d.mode='copy' AND d.client_id<>s.client_id LIMIT 1",'draft owner');
  for await(const r of rows(db,'schedule_events',',(SELECT COUNT(*) FROM schedule_participants p WHERE p.event_id=t.id) AS participant_count')){

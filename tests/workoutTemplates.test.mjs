@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {templateFromRows,rowsFromTemplate,parseTemplate,templateName} from '../src/utils/workoutTemplates.ts';
+import {templateFromRows,rowsFromTemplate,parseTemplate,templateName,parseStoredTemplate,encodeStoredTemplate,templateVisibleTo} from '../src/utils/workoutTemplates.ts';
 test('shared template keeps exercise targets but never client weights or comments',()=>{
  const rows=[{name:'Жим',load:'90',sets:'3',reps:'10',raw:'Личное замечание'},{name:'Тяга',load:'',sets:'',reps:'',raw:'Личное',setDetails:[{load:'120',reps:'8'},{load:'130',reps:'6'}]}];
  const t=templateFromRows(rows);
@@ -33,4 +33,10 @@ test('individual-set templates preserve identity and reject invalid IDs',()=>{
  assert.equal(draft[0].catalogId,'custom-b');
  assert.deepEqual(draft[0].setDetails,[{load:'',reps:'8'},{load:'',reps:'6'}]);
  assert.throws(()=>parseTemplate(JSON.stringify([{name:'Тяга',catalogId:'',sets:'3',reps:'8'}])));
+});
+
+test('legacy templates are shared; personal templates visible only for their client',()=>{
+ const rows=[{name:'Жим',sets:'3',reps:'10'}];const shared=parseStoredTemplate(JSON.stringify(rows));const a=parseStoredTemplate(encodeStoredTemplate('a',rows));
+ assert.equal(shared.clientId,null);assert.equal(templateVisibleTo(shared,'b'),true);assert.equal(templateVisibleTo(a,'a'),true);assert.equal(templateVisibleTo(a,'b'),false);assert.equal(templateVisibleTo(a,null),false);
+ const b=parseStoredTemplate(encodeStoredTemplate('b',a.rows));b.rows[0].reps='12';assert.equal(a.rows[0].reps,'10');assert.throws(()=>parseStoredTemplate(JSON.stringify({version:2,clientId:'a',rows})));assert.throws(()=>parseStoredTemplate(JSON.stringify({version:1,clientId:'',rows})));assert.throws(()=>parseStoredTemplate(JSON.stringify({version:1,clientId:'a',rows:[{...rows[0],load:'90'}]})));
 });

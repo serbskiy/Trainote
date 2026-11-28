@@ -27,3 +27,23 @@ export function rowsFromTemplate(rows:TemplateExercise[]):ExerciseInput[]{
  return validateTemplateRows(rows).map(r=>({name:r.name,...(validCatalogId(r.catalogId)?{catalogId:r.catalogId}:{}),...(r.unit?{unit:r.unit}:{}),load:'',sets:r.sets,reps:r.reps,raw:'',...(r.individualReps?{setDetails:r.individualReps.map(reps=>({load:'',reps}))}:{})}));
 }
 export function templateName(name:string){const n=name.trim();if(!n||n.length>100)throw Error('Название шаблона: от 1 до 100 символов');return n;}
+
+// Keep the existing four-column storage and archive layout. Legacy arrays are shared;
+ // versioned payloads carry explicit client scope. Old readers reject personal payloads
+ // rather than silently treating them as shared.
+export type StoredTemplate={clientId:string|null;rows:TemplateExercise[]};
+export function parseStoredTemplate(raw:string):StoredTemplate{
+ if(raw.length>200000)throw Error('Слишком большой шаблон');
+ const v:unknown=JSON.parse(raw);
+ if(Array.isArray(v))return {clientId:null,rows:validateTemplateRows(v)};
+ if(!v||typeof v!=='object'||Object.keys(v).sort().join(',')!=='clientId,rows,version')throw Error('Некорректный формат шаблона');
+ const p=v as {version:unknown;clientId:unknown;rows:unknown};
+ if(p.version!==1||typeof p.clientId!=='string'||!p.clientId.trim()||p.clientId.length>200)throw Error('Некорректный подопечный шаблона');
+ return {clientId:p.clientId,rows:validateTemplateRows(p.rows)};
+}
+export function encodeStoredTemplate(clientId:string|null,rows:TemplateExercise[]){
+ const validated=validateTemplateRows(rows);
+ const raw=JSON.stringify(clientId===null?validated:{version:1,clientId,rows:validated});
+ parseStoredTemplate(raw);return raw;
+}
+export function templateVisibleTo(template:StoredTemplate,clientId:string|null){return template.clientId===null||template.clientId===clientId;}

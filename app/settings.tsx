@@ -164,6 +164,7 @@ const SettingsScreen: React.FC = () => {
 
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>Данные</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/workout-templates')} style={styles.themeOption}><View style={{flex:1,minWidth:0,gap:4}}><Text>Шаблоны тренировок</Text><Text variant="caption" color="secondary">Персональные программы и копирование</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/exercise-catalog')} style={styles.themeOption}><View style={{flex:1,minWidth:0,gap:4}}><Text>Каталог упражнений</Text><Text variant="caption" color="secondary">Свои упражнения и синонимы</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/import-data')} style={styles.themeOption}>
           <View style={{flex:1,minWidth:0,gap:4}}><Text>Импорт данных</Text><Text variant="caption" color="secondary">Текстовые заметки и таблицы</Text></View>
