@@ -1,0 +1,24 @@
+name: Resolve December security update
+on:
+  push:
+    branches: [chore/dec1-dependency-resolution]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Resolve only cross-spawn in disposable checkout
+        run: |
+          cp package-lock.json /tmp/old-lock.json
+          npm update cross-spawn --package-lock-only --ignore-scripts --no-audit --no-fund
+          node -e 'const a=require("/tmp/old-lock.json").packages,b=require("./package-lock.json").packages;for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(JSON.stringify(a[k])!==JSON.stringify(b[k]))console.log("LOCK_CHANGE "+JSON.stringify([k,b[k]??null]))};if(b["node_modules/cross-spawn"]?.version!=="7.1.0")throw Error("Review resolved version")'
+          git diff --stat
+          npm audit --omit=dev --audit-level=high
