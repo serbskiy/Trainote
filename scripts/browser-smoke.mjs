@@ -334,7 +334,7 @@ try{
  page.once('dialog',dialog=>dialog.accept());
  await page.getByText('Очистить черновик',{exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[aria-label="Название упражнения"]')?.value==='');
- // A template can carry reps and structure but never personal loads or raw notes.
+ // A personal template is private until explicitly copied; it carries reps and structure but not actual loads or private notes.
  await page.setViewportSize({width:390,height:844});
  await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
  await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).fill(splitDate);
@@ -344,15 +344,25 @@ try{
  await page.getByLabel('Повторы',{exact:true}).fill('8');
  await page.getByLabel('Исходная запись / комментарий',{exact:true}).fill('CI личная заметка A');
  await page.getByText('Шаблоны тренировок',{exact:true}).click();
- await page.getByLabel('Название шаблона',{exact:true}).fill('CI Общий шаблон');
+ await page.getByLabel('Название шаблона',{exact:true}).fill('CI Личный шаблон');
  await page.getByText('Сохранить текущие упражнения как шаблон',{exact:true}).click();
- await page.getByText('CI Общий шаблон · 1 упр.',{exact:true}).waitFor();
+ await page.getByText('CI Личный шаблон · 1 упр.',{exact:true}).waitFor();
  await page.getByText('Черновик сохранён',{exact:true}).waitFor();
  await visit('/journal-edit?clientId='+encodeURIComponent(secondClient.id),'Новая тренировка');
  await page.getByLabel('Название упражнения',{exact:true}).waitFor();
  assert.equal(await page.getByLabel('Название упражнения',{exact:true}).inputValue(),'');
  await page.getByText('Шаблоны тренировок',{exact:true}).click();
- await page.getByText('CI Общий шаблон · 1 упр.',{exact:true}).waitFor();
+ await page.getByText('Шаблонов пока нет.',{exact:true}).waitFor();
+ assert.equal(await page.getByText('CI Личный шаблон · 1 упр.',{exact:true}).count(),0,'personal template must not leak to another client');
+ await visit('/workout-templates?clientId='+encodeURIComponent(selectedClientId),'Шаблоны тренировок');
+ await page.getByText('CI Личный шаблон',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Копировать',exact:true}).click();
+ await page.getByRole('button',{name:secondClient.name,exact:true}).last().click();
+ await page.getByRole('button',{name:'Создать копию',exact:true}).click();
+ await page.getByText('Независимая копия создана у выбранного подопечного',{exact:true}).waitFor();
+ await visit('/journal-edit?clientId='+encodeURIComponent(secondClient.id),'Новая тренировка');
+ await page.getByText('Шаблоны тренировок',{exact:true}).click();
+ await page.getByText('CI Личный шаблон · 1 упр.',{exact:true}).waitFor();
  page.once('dialog',dialog=>dialog.accept());
  await page.getByText('Применить шаблон',{exact:true}).click();
  await page.waitForFunction(()=>document.querySelector('[aria-label="Название упражнения"]')?.value==='CI Шаблон тяги');
