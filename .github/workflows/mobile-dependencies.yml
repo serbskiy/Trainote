@@ -4,6 +4,11 @@ on:
     branches: [master]
     paths:
       - '.github/workflows/mobile-dependencies.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'app.json'
+      - 'scripts/patch-expo-sqlite.cjs'
+      - 'metro.config.js'
   workflow_dispatch:
 permissions:
   contents: read
