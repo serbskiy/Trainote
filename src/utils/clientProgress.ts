@@ -54,3 +54,28 @@ export function trackSeries(t:Track,from:string,metric:'load'|'reps',reps:number
  }
  return [...points.values()].sort((a,b)=>a.date.localeCompare(b.date));
 }
+
+export type Trend={track:Track;metric:'load'|'reps';reference:number;before:Result;after:Result;percent:number|null;direction:-1|0|1;series:Result[]};
+// Compare the best result in each equally long window using a single shared reference.
+// Select the reference by coverage, not by the size of the gain/loss.
+export function progressTrends(tracks:Track[],today:string,days:number):Trend[]{
+ const start=offset(today,1-days),prev=offset(start,-days),out:Trend[]=[];
+ for(const track of tracks){
+  if(!eligible(track.unit))continue;
+  const recent=track.points.filter(p=>p.date>=start&&p.date<=today),prior=track.points.filter(p=>p.date>=prev&&p.date<start);
+  if(!recent.length||!prior.length)continue;
+  const metrics:('load'|'reps')[]=track.unit==='bodyweight'?['reps']:['load','reps'];
+  for(const metric of metrics){
+   const key=(p:Result)=>metric==='load'?p.reps:p.load;
+   const val=(p:Result)=>metric==='load'?p.load:p.reps;
+   const sign=metric==='load'&&assisted(track.unit)?-1:1;
+   const candidates=[...new Set(recent.map(key))].filter(k=>prior.some(p=>key(p)===k)).map(k=>({k,coverage:new Set([...recent,...prior].filter(p=>key(p)===k).map(p=>p.date)).size})).sort((a,b)=>b.coverage-a.coverage||a.k-b.k);
+   if(!candidates.length)continue;
+   const reference=candidates[0].k,best=(rows:Result[])=>rows.filter(p=>key(p)===reference).reduce((a,b)=>sign*val(b)>sign*val(a)||val(b)===val(a)&&b.date>a.date?b:a);
+   const before=best(prior),after=best(recent),delta=sign*(val(after)-val(before)),direction=Math.sign(delta) as -1|0|1;
+   const percent=val(before)>0&&sign===1?delta/val(before)*100:null;
+   out.push({track,metric,reference,before,after,percent,direction,series:trackSeries(track,prev,metric,reference,reference)});break;
+  }
+ }
+ return out.sort((a,b)=>Number(b.direction!==0)-Number(a.direction!==0)||Math.abs(b.percent??0)-Math.abs(a.percent??0)||b.track.days-a.track.days||a.track.name.localeCompare(b.track.name,'ru'));
+}
