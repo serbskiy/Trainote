@@ -35,3 +35,7 @@ Retain approved TRAINOTE. wordmark and graphite/violet palette. New original mon
 
 ## Package 7a — cloud foundation (preliminary)
 Staging-only client mutation RPC and SQL regression suite; no mobile sync, server deployment, paid usage, or real client data. See docs/CLIENT_SYNC_CONTRACT.md. CI blocked by exhausted Actions budget; all packages after the last green run remain provisional.
+
+
+## Physical feedback — 02.12.2026 (9a3e445)
+On owner's iPhone after latest IPA: block save/list displays SQLite error code 5 database is locked, sometimes alongside an existing block. No client names or screenshots committed. Native normal connection was unqueued while many schedule/block/analytics calls start exclusive transactions, including write-on-read reconciliation. Likely contention; exact interleaving not captured. Apply shared FIFO to native and web app connections, hold across full transaction and pass raw transaction handle; preserve native exclusive semantics, do not retry mutations, reset database or change schema. Block screen separates save result from list refresh error, prevents immediate repeat submission, marks stale list, offers retry and does not present unknown data as empty. Add queue regressions. CI and repeat on physical phone pending. QA only; no real records until verified.

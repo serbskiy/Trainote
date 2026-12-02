@@ -6,7 +6,7 @@ import {remindersChanged} from '@/utils/reminderChanges';
 
 import * as SQLite from 'expo-sqlite';
 import { Platform } from 'react-native';
-import { webConnection } from './webConnection';
+import { serializedConnection } from './webConnection';
 import { acquireBrowserDatabaseLease } from './browserDatabaseLease';
 import { workspaceLock } from './workspace';
 import { SCHEMA, type Client, type Workout, type Subscription, type Notification } from './schema';
@@ -30,7 +30,7 @@ export const getDatabase = async (): Promise<SQLite.SQLiteDatabase> => {
       if(Platform.OS==='web')releaseBrowserLease=await acquireBrowserDatabaseLease();
       stage='sqlite open';
       const raw = await SQLite.openDatabaseAsync(workspaceLock.required());
-      const connection = Platform.OS === 'web' ? webConnection(raw) : raw;
+      const connection = serializedConnection(raw, Platform.OS !== 'web');
       try {
         stage='foreign keys';
         await connection.execAsync('PRAGMA foreign_keys = ON;');

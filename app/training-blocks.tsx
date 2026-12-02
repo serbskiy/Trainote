@@ -1,5 +1,5 @@
 import {FormScroll,useErrorScroll} from '@/components/FormScroll';
-import React,{useCallback,useState} from 'react';
+import React,{useCallback,useRef,useState} from 'react';
 import {KeyboardAvoidingView,Platform,View,TouchableOpacity} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useFocusEffect,useLocalSearchParams,useRouter} from 'expo-router';
@@ -20,18 +20,20 @@ export default function TrainingBlocks(){
  const [blocks,setBlocks]=useState<TrainingBlock[]>([]),[selected,setSelected]=useState(typeof clientId==='string'?clientId:''),[adding,setAdding]=useState(false),[editing,setEditing]=useState<TrainingBlock|null>(null);
  const [name,setName]=useState('Блок тренировок'),[total,setTotal]=useState('8'),[used,setUsed]=useState('0'),[start,setStart]=useState(localDateKey(new Date())),[end,setEnd]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
- const refresh=useCallback(async()=>{try{setBlocks(await getTrainingBlocks());}catch(e){setError(e instanceof Error?e.message:'Не удалось загрузить блоки');}},[]);
- useFocusEffect(useCallback(()=>{void refresh();const timer=setInterval(()=>void refresh(),60000);return()=>clearInterval(timer);},[refresh]));
- const save=async()=>{if(busy)return;setBusy(true);setError('');try{
+ const [loaded,setLoaded]=useState(false),[loadError,setLoadError]=useState(''),[notice,setNotice]=useState('');
+ const saving=useRef(false),request=useRef(0);
+ const refresh=useCallback(async()=>{const token=++request.current;try{const rows=await getTrainingBlocks();if(token===request.current){setBlocks(rows);setLoaded(true);setLoadError('');}}catch{if(token===request.current)setLoadError('Не удалось обновить список блоков. Последние загруженные данные могли устареть. Повторите загрузку.');}},[]);
+ useFocusEffect(useCallback(()=>{void refresh();const timer=setInterval(()=>void refresh(),60000);return()=>{clearInterval(timer);request.current++;};},[refresh]));
+ const save=async()=>{if(saving.current)return;saving.current=true;setBusy(true);setError('');setNotice('');try{
   if(!selected||!total.trim()||!used.trim()){reveal(!selected?'client':'form');throw Error('Выберите подопечного и заполните количество');}
   const draft={name,total:Number(total),initialUsed:Number(used),startDate:start,endDate:end.trim()};
   if(editing)await updateTrainingBlock(editing.id,draft);else await createTrainingBlock(selected,draft);
-  setAdding(false);setEditing(null);await refresh();
- }catch(e){setError(e instanceof Error?e.message:'Не удалось сохранить');if(selected)reveal('form');}finally{setBusy(false);}};
+  setNotice(editing?'Изменения сохранены':'Блок создан');setAdding(false);setEditing(null);await refresh();
+ }catch(e){setError(e instanceof Error?e.message:'Не удалось сохранить');if(selected)reveal('form');}finally{saving.current=false;setBusy(false);}};
  const openEdit=(b:TrainingBlock)=>{setEditing(b);setSelected(b.client_id);setName(b.name);setTotal(String(b.total));setUsed(String(b.initial_used));setStart(b.start_date);setEnd(b.end_date??'');setAdding(true);setError('');reveal('form');};
  const canCreate=clients.some(c=>c.id===selected);
- const newBlock=()=>{if(!canCreate){setError('Выберите активного подопечного');reveal('client');return;}setEditing(null);setName('Блок тренировок');setTotal('8');setUsed('0');setStart(localDateKey(new Date()));setEnd('');setAdding(true);setError('');};
- const close=(id:string)=>Alert.alert('Закрыть блок?','История и списания сохранятся, новые занятия больше не будут списываться из этого блока.',[{text:'Отмена',style:'cancel'},{text:'Закрыть',onPress:async()=>{setBusy(true);try{await closeTrainingBlock(id);await refresh();}catch(e){setError(e instanceof Error?e.message:'Не удалось закрыть');}finally{setBusy(false);}}}]);
+ const newBlock=()=>{setNotice('');if(!canCreate){setError('Выберите активного подопечного');reveal('client');return;}setEditing(null);setName('Блок тренировок');setTotal('8');setUsed('0');setStart(localDateKey(new Date()));setEnd('');setAdding(true);setError('');};
+ const close=(id:string)=>Alert.alert('Закрыть блок?','История и списания сохранятся, новые занятия больше не будут списываться из этого блока.',[{text:'Отмена',style:'cancel'},{text:'Закрыть',onPress:async()=>{if(saving.current)return;saving.current=true;setBusy(true);setError('');setNotice('');try{await closeTrainingBlock(id);setNotice('Блок закрыт');await refresh();}catch(e){setError(e instanceof Error?e.message:'Не удалось закрыть');}finally{saving.current=false;setBusy(false);}}}]);
  const chip=(id:string,label:string)=><TouchableOpacity key={id} accessibilityRole="button" accessibilityState={{selected:selected===id}} disabled={busy||adding} onPress={()=>setSelected(id)} style={{padding:10,borderRadius:10,backgroundColor:selected===id?colors.accent:colors.surface}}><Text color={selected===id?'inverse':'primary'}>{label}</Text></TouchableOpacity>;
  const today=localDateKey(new Date());
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
@@ -61,8 +63,11 @@ export default function TrainingBlocks(){
     <Text color={b.closed||b.end_date&&b.end_date<today?'secondary':b.used>=b.total?'warning':'success'}>{b.closed?'Закрыт':b.end_date&&b.end_date<today?'Срок истёк':b.used>=b.total?'Занятия закончились':b.start_date>today?'Ещё не начался':'Активен'}</Text>
     {!b.closed&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}><Button title="Редактировать" size="sm" variant="secondary" disabled={busy||adding} onPress={()=>openEdit(b)}/><Button title="Закрыть блок" size="sm" variant="ghost" disabled={busy||adding} onPress={()=>close(b.id)}/></View>}
    </View>)}
-   {!blocks.filter(b=>!selected||b.client_id===selected).length&&!adding&&<Text color="secondary">Блоков пока нет.</Text>}
-   {error?<Text color="error">{error}</Text>:null}
+   {!loaded&&!loadError?<Text color="secondary">Загрузка блоков…</Text>:null}
+   {loaded&&!loadError&&!blocks.filter(b=>!selected||b.client_id===selected).length&&!adding&&<Text color="secondary">Блоков пока нет.</Text>}
+   {notice?<Text color="success">{notice}</Text>:null}
+   {loadError?<><Text color="warning">{loadError}</Text><Button title="Повторить загрузку" variant="secondary" disabled={busy} onPress={()=>void refresh()}/></>:null}
+   {!adding&&error?<Text color="error">{error}</Text>:null}
   </FormScroll></KeyboardAvoidingView>
  </SafeAreaView>;
 }
