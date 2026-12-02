@@ -39,7 +39,11 @@ const aliases:Record<string,string[]>={
 export function dateValue(s:string){const v=s.trim(),m=v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);return m?m[3]+'-'+pad(Number(m[2]))+'-'+pad(Number(m[1])):v;}
 function timeValue(s:string){const m=s.trim().match(/^(\d{1,2}):(\d{2})(?::00)?$/);return m?pad(Number(m[1]))+':'+m[2]:s.trim();}
 export function parseRecords(input:string,mode:'clients'|'events'):ImportRow[]{
- const [headers,...body]=parseDelimited(input);
+ const grid=parseDelimited(input);
+ const requiredFields=mode==='clients'?['name']:['title','date','time','duration','kind'];
+ const headerIndex=grid.findIndex(r=>requiredFields.every(k=>r.some(h=>aliases[k].includes(textKey(h)))));
+ if(headerIndex<0)throw Error('Не найдены обязательные заголовки таблицы');
+ const headers=grid[headerIndex],body=grid.slice(headerIndex+1);
  const find=(k:string)=>headers.findIndex(h=>aliases[k].includes(textKey(h)));
  const required=mode==='clients'?['name']:['title','date','time','duration','kind'];
  const fields=mode==='clients'?['name','phone','telegram','email','goal','notes']:['title','date','time','duration','kind','status','participants','notes'];
@@ -47,11 +51,11 @@ export function parseRecords(input:string,mode:'clients'|'events'):ImportRow[]{
  for(const k of required)if(find(k)<0)throw new Error('Нет столбца: '+k);
  return body.flatMap((r,i)=>{
   if(!r.some(x=>x.trim()))return [];
-  if(r.slice(headers.length).some(x=>x.trim()))throw Error('Строка '+(i+2)+': данные за пределами заголовков');
+  if(r.slice(headers.length).some(x=>x.trim()))throw Error('Строка '+(i+headerIndex+2)+': данные за пределами заголовков');
   const get=(k:string)=>(r[find(k)]??'').trim();
   const data:ClientInput|EventInput=mode==='clients'?{name:get('name'),phone:get('phone'),telegram:get('telegram'),email:get('email'),goal:get('goal'),notes:get('notes')}:
    {title:get('title'),date:dateValue(get('date')),time:timeValue(get('time')),duration:get('duration'),kind:get('kind'),status:get('status')||'scheduled',participants:get('participants'),notes:get('notes')};
-  return [{id:String(i+2),source:'Строка '+(i+2),data}];
+  return [{id:String(i+headerIndex+2),source:'Строка '+(i+headerIndex+2),data}];
  });
 }
 export function shiftDate(date:string,days:number){
@@ -91,7 +95,7 @@ export function parseWeek(input:string,monday:string):ImportRow[]{
    const explicit=title.match(/(\d+)\s*мин/i);
    const end=range?minutes(timeValue(range[2])):NaN;
    const diff=Number.isFinite(end)?(end-minutes(time)+1440)%1440:NaN;
-   const duration=Number.isFinite(diff)?String(diff):explicit?explicit[1]:g.kind==='intro'?'60':g.kind==='smart'?'30':'';
+   const duration=Number.isFinite(diff)?String(diff):explicit?explicit[1]:g.kind==='intro'?'55':g.kind==='smart'?'30':'';
    const slot=timeValue(hm[1]),nextDay=minutes(slot)<minutes(timeValue((header[dayCol+1]??'').split(/[–—-]/)[0]));
    const data:EventInput={title,date:shiftDate(monday,day+(nextDay?1:0)),time,duration,kind:g.kind,status:'scheduled',participants:g.participants,notes:raw.includes('\n')?raw.split(/\r?\n/).slice(1).join('\n'):''};
    out.push({id:i+':'+j,source:days[day]+' · '+slot,data});
@@ -119,7 +123,7 @@ export function prepareImport(rows:ImportRow[],mode:ImportMode,clients:KnownClie
    if(phone)phones.add(phone);names.add(textKey(name));
    return {row,state:'ready',message:'Готово',client:{...c,name,telegram}};
   }
-  const e=row.data as EventInput,kind=kindValue(e.kind),status=statusValue(e.status||'scheduled');
+  const e=classifyCalendarEvent(row.data as EventInput,clients);row={...row,data:e};const kind=kindValue(e.kind),status=statusValue(e.status||'scheduled');
   if(!kind||!status)return fail('Уточните категорию или статус');
   const clientIds:string[]=[];
   for(const name of e.participants.split('|').map(s=>s.trim()).filter(Boolean)){
@@ -132,6 +136,23 @@ export function prepareImport(rows:ImportRow[],mode:ImportMode,clients:KnownClie
   const key=scheduleEventKey(event);if(eventKeys.has(key))return fail('Событие уже существует','duplicate');eventKeys.add(key);
   const conflict=activeEvent(event)&&(byDate.get(event.date)??[]).some(other=>overlaps(event,other));
   remember(event);
-  return {row,state:'ready',message:conflict?'Пересечение с расписанием':'Готово',event,conflict};
+  return {row:{...row,data:e},state:'ready',message:conflict?'Пересечение с расписанием':'Готово',event,conflict};
  });
+}
+
+// Conservative matching: exact name or explicit training suffix; never create clients automatically.
+export function classifyCalendarEvent(e:EventInput,clients:KnownClient[]):EventInput{
+ if(e.kind.trim()||e.participants.trim())return e;
+ const title=e.title.trim(),key=textKey(title),guess=guessKind(title);
+ const active=clients.filter(c=>!c.archived);
+ const exact=(name:string)=>active.filter(c=>textKey(c.name)===textKey(name));
+ const candidate=title.replace(/\s*\(?\s*(?:тренировка|треня|персональная|персоналка)\s*\)?\s*$/iu,'').trim();
+ const names=candidate.split(/\s*[+|]\s*/).filter(Boolean);
+ if(names.length>=1&&names.length<=2&&names.every(n=>exact(n).length===1)&&new Set(names.map(n=>exact(n)[0].id)).size===names.length){
+  return {...e,kind:names.length===2?'split':'personal',participants:names.map(n=>exact(n)[0].name).join('|'),duration:e.duration||'60'};
+ }
+ if(guess.kind&&guess.kind!=='personal')return {...e,kind:guess.kind,participants:guess.participants,duration:e.duration||(guess.kind==='intro'?'55':guess.kind==='smart'?'30':'')};
+ if(/^(?:своя|моя|личная)\s+тренировка/u.test(key))return {...e,kind:'own_workout'};
+ if(/^(?:личное дело|врач|магазин|покупки|дорога|поездка)(?:\s|$)/u.test(key))return {...e,kind:'personal_task'};
+ return e;
 }

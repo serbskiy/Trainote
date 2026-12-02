@@ -2,6 +2,7 @@ import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React,{useState} from 'react';
 import {View,ScrollView,TouchableOpacity,Modal,KeyboardAvoidingView,Platform,useWindowDimensions} from 'react-native';
 import {SafeAreaProvider,SafeAreaView} from 'react-native-safe-area-context';
+import {useRouter} from 'expo-router';
 import {useTheme} from '@/hooks/useTheme';
 import {useClients} from '@/hooks/useClients';
 import {useSchedule} from '@/hooks/useSchedule';
@@ -87,7 +88,7 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
  </Modal>;
 }
 export default function CalendarScreen(){
- const {colors,spacing}=useTheme(),today=localDateKey(new Date());
+ const {colors,spacing}=useTheme(),today=localDateKey(new Date()),router=useRouter();
  const {width}=useWindowDimensions(),desktop=Platform.OS==='web'&&width>=1000;
  const [date,setDate]=useState(today),[mode,setMode]=useState<'day'|'week'|'month'>(desktop?'week':'day');
  const [jump,setJump]=useState(''),[jumpError,setJumpError]=useState(''),[jumpOpen,setJumpOpen]=useState(false);
@@ -125,6 +126,7 @@ export default function CalendarScreen(){
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['left','right']}>
   <View style={{paddingHorizontal:desktop?20:spacing.md,paddingVertical:12,gap:10}}>
    <TourAnchor id="calendar" style={{flexDirection:'row',alignItems:'center',gap:4}}><Text variant={width<360?"h4":"h2"} style={{flex:1,minWidth:0}}>Календарь</Text><HelpButton topic="calendar"/><Button title="+ Событие" size="sm" onPress={()=>setForm({initial:blank(date)})}/></TourAnchor>
+   <Button title="Импорт расписания" size="sm" variant="secondary" onPress={()=>router.push({pathname:'/import-table',params:{scope:'calendar',date}})}/>
    <View style={{flexDirection:'row',gap:6,alignItems:'center'}}>
     <View style={{flex:1,flexDirection:'row',backgroundColor:colors.surfaceElevated,borderRadius:12,padding:3,gap:2}}>{([['day','День'],['week','Неделя'],['month','Месяц']] as const).map(([key,label])=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:mode===key}} onPress={()=>setMode(key)} style={{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:9,backgroundColor:mode===key?colors.accent:'transparent'}}><Text variant="bodySmall" weight="medium" color={mode===key?'inverse':'secondary'}>{label}</Text></TouchableOpacity>)}</View>
     <Button title="Сегодня" size="sm" variant="ghost" onPress={()=>setDate(today)}/>

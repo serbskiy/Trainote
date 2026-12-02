@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseDelimited,parseRecords,parseWeek,prepareImport} from '../src/utils/importData.ts';
+import {parseDelimited,parseRecords,parseWeek,prepareImport,classifyCalendarEvent} from '../src/utils/importData.ts';
 test('CSV quoted delimiters, escaped quotes, newlines, TSV',()=>{
  assert.deepEqual(parseDelimited('name;notes\r\n"Тест; А";"строка 1\nстрока ""2"""'),[['name','notes'],['Тест; А','строка 1\nстрока "2"']]);
  assert.deepEqual(parseDelimited('Имя\tТелефон\nТест\t+79990000000'),[['Имя','Телефон'],['Тест','+79990000000']]);
@@ -27,4 +27,18 @@ test('calendar import flags active overlaps without flagging cancelled events or
  const rows=parseRecords('title;date;time;duration;kind;status\nПервое;2026-11-25;09:00;60;task;scheduled\nВторое;2026-11-25;09:30;60;task;scheduled\nПервое;2026-11-25;09:00;60;task;scheduled\nОтмена;2026-11-25;09:15;60;task;cancelled\nПосле;2026-11-25;10:30;30;task;scheduled','events');
  const p=prepareImport(rows,'events',[],[]);
  assert.deepEqual(p.map(r=>[r.state,!!r.conflict]),[['ready',false],['ready',true],['duplicate',false],['ready',false],['ready',false]]);
+});
+
+test('schedule auto routes exact active clients and personal events without inventing clients',()=>{
+ const clients=[{id:'a',name:'Анна',phone:null,archived:0},{id:'b',name:'Борис',phone:null,archived:0}];
+ const e={title:'Анна + Борис',date:'2026-11-25',time:'10:00',duration:'',kind:'',status:'scheduled',participants:'',notes:''};
+ assert.equal(classifyCalendarEvent(e,clients).kind,'split');assert.equal(classifyCalendarEvent(e,clients).participants,'Анна|Борис');
+ assert.equal(classifyCalendarEvent({...e,title:'Анна'},clients).duration,'60');
+ assert.equal(classifyCalendarEvent({...e,title:'Своя тренировка'},clients).kind,'own_workout');
+ assert.equal(classifyCalendarEvent({...e,title:'Неизвестный'},clients).kind,'');
+ const p=prepareImport([{id:'1',source:'1',data:e}],'week',clients,[]);assert.equal(p[0].state,'ready');assert.deepEqual(p[0].event.clientIds,['a','b']);
+});
+test('preamble above real headers is accepted with original row numbers',()=>{
+ const rows=parseRecords('Расписание;\n\nНазвание;Дата;Время;Длительность;Категория\nВводная;2026-11-25;10:00;55;intro','events');
+ assert.equal(rows[0].source,'Строка 4');
 });

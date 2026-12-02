@@ -23,3 +23,5 @@ export function sheetResponseProblem(status:number,contentType:string,finalUrl:s
  if(/html/i.test(contentType)||/^\s*(?:<!doctype|<html)/i.test(body))return 'Google вернул веб-страницу вместо таблицы. Проверьте ссылку и доступ.';
  return null;
 }
+
+export function googleSheetWorkbookUrl(input:string){const csv=googleSheetCsvUrl(input);if(csv.includes('/d/e/'))throw Error('Для опубликованной ссылки доступен один лист. Скачайте Excel из исходной книги.');return csv.replace(/\/export\?format=csv&gid=\d+$/,'/export?format=xlsx');}
