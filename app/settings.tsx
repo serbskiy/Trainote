@@ -12,6 +12,7 @@ import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Card } from '@/components/Card';
 import { HelpButton } from '@/components/HelpButton';
+import {PilotDiagnostics} from '@/components/PilotDiagnostics';
 import {localAcceptance} from '@/db/workspace';
 
 const SettingsScreen: React.FC = () => {
@@ -185,6 +186,7 @@ const SettingsScreen: React.FC = () => {
           <View style={{flex:1,minWidth:0,gap:4}}><Text>Помощь</Text><Text variant="caption" color="secondary">Инструкции и повтор обучения</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
         </TouchableOpacity>
       </Card>
+      {localAcceptance&&Platform.OS==='ios'?<Card style={styles.card}><PilotDiagnostics/></Card>:null}
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>О приложении</Text>
         <View style={styles.themeOption}>

@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider, useTheme } from '@/hooks/useTheme';
 import { ClientsProvider } from '@/hooks/useClients';
 import { TourProvider } from '@/components/GuidedTour';
+import { PilotRuntime } from '@/components/PilotRuntime';
 import { ReminderRuntime } from '@/components/ReminderRuntime';
 import { WorkspaceGate } from '@/auth/WorkspaceGate';
 import { DeletionStartupGate } from '@/auth/DeletionStartupGate';
@@ -30,7 +31,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ThemeProvider>
-        <DeletionStartupGate><MaintenanceStartupGate><WorkspaceGate><ClientsProvider><TourProvider><ReminderRuntime/><Navigation /></TourProvider></ClientsProvider></WorkspaceGate></MaintenanceStartupGate></DeletionStartupGate>
+        <DeletionStartupGate><MaintenanceStartupGate><WorkspaceGate><ClientsProvider><TourProvider><ReminderRuntime/><PilotRuntime/><Navigation /></TourProvider></ClientsProvider></WorkspaceGate></MaintenanceStartupGate></DeletionStartupGate>
       </ThemeProvider>
     </SafeAreaProvider>
   );

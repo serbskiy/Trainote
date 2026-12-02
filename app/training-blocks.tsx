@@ -1,3 +1,4 @@
+import {pilotAction} from '@/utils/pilotLog';
 import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React,{useCallback,useRef,useState} from 'react';
 import {KeyboardAvoidingView,Platform,View,TouchableOpacity} from 'react-native';
@@ -24,12 +25,12 @@ export default function TrainingBlocks(){
  const saving=useRef(false),request=useRef(0);
  const refresh=useCallback(async()=>{const token=++request.current;try{const rows=await getTrainingBlocks();if(token===request.current){setBlocks(rows);setLoaded(true);setLoadError('');}}catch{if(token===request.current)setLoadError('Не удалось обновить список блоков. Последние загруженные данные могли устареть. Повторите загрузку.');}},[]);
  useFocusEffect(useCallback(()=>{void refresh();const timer=setInterval(()=>void refresh(),60000);return()=>{clearInterval(timer);request.current++;};},[refresh]));
- const save=async()=>{if(saving.current)return;saving.current=true;setBusy(true);setError('');setNotice('');try{
+ const save=async()=>{if(saving.current)return;saving.current=true;pilotAction('block_save_attempt');setBusy(true);setError('');setNotice('');try{
   if(!selected||!total.trim()||!used.trim()){reveal(!selected?'client':'form');throw Error('Выберите подопечного и заполните количество');}
   const draft={name,total:Number(total),initialUsed:Number(used),startDate:start,endDate:end.trim()};
   if(editing)await updateTrainingBlock(editing.id,draft);else await createTrainingBlock(selected,draft);
-  setNotice(editing?'Изменения сохранены':'Блок создан');setAdding(false);setEditing(null);await refresh();
- }catch(e){setError(e instanceof Error?e.message:'Не удалось сохранить');if(selected)reveal('form');}finally{saving.current=false;setBusy(false);}};
+  pilotAction('block_save_ok');setNotice(editing?'Изменения сохранены':'Блок создан');setAdding(false);setEditing(null);await refresh();
+ }catch(e){pilotAction('block_save_error');setError(e instanceof Error?e.message:'Не удалось сохранить');if(selected)reveal('form');}finally{saving.current=false;setBusy(false);}};
  const openEdit=(b:TrainingBlock)=>{setEditing(b);setSelected(b.client_id);setName(b.name);setTotal(String(b.total));setUsed(String(b.initial_used));setStart(b.start_date);setEnd(b.end_date??'');setAdding(true);setError('');reveal('form');};
  const canCreate=clients.some(c=>c.id===selected);
  const newBlock=()=>{setNotice('');if(!canCreate){setError('Выберите активного подопечного');reveal('client');return;}setEditing(null);setName('Блок тренировок');setTotal('8');setUsed('0');setStart(localDateKey(new Date()));setEnd('');setAdding(true);setError('');};

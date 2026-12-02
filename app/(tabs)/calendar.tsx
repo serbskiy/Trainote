@@ -1,3 +1,4 @@
+import {pilotAction} from '@/utils/pilotLog';
 import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React,{useState} from 'react';
 import {View,ScrollView,TouchableOpacity,Modal,KeyboardAvoidingView,Platform,useWindowDimensions} from 'react-native';
@@ -44,16 +45,16 @@ function EventForm({initial,editing,onClose,onSaved}:{initial:EventDraft;editing
   const issue=validateEvent(next);if(issue){setProblem(issue);reveal(issue.includes('подопечного')||issue.includes('подопечных')||issue.includes('Участники')?'participants':issue.includes('дату')?'date':issue.includes('время')?'time':issue.includes('Длительность')||issue.includes('полночь')?'duration':'problem');return;}
   setSaving(true);setProblem('');
   try{
-   if(editing||repeatMode==='count'&&repeat==='1'){await saveSchedule(next,editing?.id);await onSaved();onClose();return;}
+   if(editing||repeatMode==='count'&&repeat==='1'){await saveSchedule(next,editing?.id);pilotAction('calendar_save_ok');await onSaved();onClose();return;}
    const pattern={weekdays,until,interval:Number(interval)};
    const dates=repeatMode==='days'?recurringDates(next.date,pattern):weeklyDates(next.date,Number(repeat));
    if(dates.some(d=>d<localDateKey(new Date())))throw Error('Серия не может начинаться в прошлом');
    const report=await inspectScheduleSeries(next,dates);
    if(report.duplicates)throw Error('Найдено повторяющихся событий: '+report.duplicates+'. Измените даты серии.');
-   const commit=async()=>{setSaving(true);try{if(repeatMode==='days')await saveRecurringSchedule(next,pattern,report.conflicts>0);else await saveWeeklySchedule(next,Number(repeat),report.conflicts>0);await onSaved();onClose();}catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');reveal('problem');}finally{setSaving(false);}};
+   const commit=async()=>{setSaving(true);try{if(repeatMode==='days')await saveRecurringSchedule(next,pattern,report.conflicts>0);else await saveWeeklySchedule(next,Number(repeat),report.conflicts>0);pilotAction('calendar_save_ok');await onSaved();onClose();}catch(e){pilotAction('calendar_save_error');setProblem(e instanceof Error?e.message:'Не удалось сохранить');reveal('problem');}finally{setSaving(false);}};
    Alert.alert('Создать серию?', 'Будет создано занятий: '+dates.length+'. '+(report.conflicts?'Пересечения с расписанием: '+report.conflicts+'. Проверьте, что они допустимы.':'Пересечений не найдено.'),[{text:'Отмена',style:'cancel'},{text:'Создать',onPress:()=>void commit()}]);
   }
-  catch(e){setProblem(e instanceof Error?e.message:'Не удалось сохранить');reveal('problem');}finally{setSaving(false);}
+  catch(e){pilotAction('calendar_save_error');setProblem(e instanceof Error?e.message:'Не удалось сохранить');reveal('problem');}finally{setSaving(false);}
  };
  const remove=()=>{if(!editing||saving)return;Alert.alert('Удалить событие?', 'Удаляется только выбранное событие календаря. История дневника не меняется.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{setSaving(true);try{await deleteSchedule(editing.id);await onSaved();onClose();}catch(e){setProblem(e instanceof Error?e.message:'Не удалось удалить');}finally{setSaving(false);}}}]);};
  const chip=(label:string,selected:boolean,press:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected}} onPress={press} style={{paddingHorizontal:12,paddingVertical:9,minHeight:44,justifyContent:'center',borderRadius:12,backgroundColor:selected?colors.accent:colors.surface,borderWidth:1,borderColor:selected?colors.accent:colors.border}}><Text color={selected?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
@@ -100,7 +101,7 @@ export default function CalendarScreen(){
  const days=mode==='month'?monthGrid:Array.from({length:7},(_,i)=>shift(weekStart,i));
  const navigate=(direction:number)=>setDate(old=>mode==='month'?moveMonth(old,direction):shift(old,(mode==='day'?1:7)*direction));
  const [statusOpen,setStatusOpen]=useState<string|null>(null),[statusBusy,setStatusBusy]=useState(false);
- const quickStatus=async(id:string,status:EventStatus)=>{if(statusBusy)return;setStatusBusy(true);try{await setScheduleStatus(id,status);await refresh();setStatusOpen(null);}catch(e){Alert.alert('Не удалось изменить статус',e instanceof Error?e.message:'Попробуйте снова');}finally{setStatusBusy(false);}};
+ const quickStatus=async(id:string,status:EventStatus)=>{if(statusBusy)return;setStatusBusy(true);try{await setScheduleStatus(id,status);pilotAction('calendar_status_ok');await refresh();setStatusOpen(null);}catch(e){pilotAction('calendar_status_error');Alert.alert('Не удалось изменить статус',e instanceof Error?e.message:'Попробуйте снова');}finally{setStatusBusy(false);}};
  const active=events.filter(e=>e.status!=='cancelled'&&e.status!=='no_show');
  const renderEvent=(e:ScheduleEvent,d:string)=>{
   const segment=eventDaySegment(e,d)!;

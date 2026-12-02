@@ -1,3 +1,4 @@
+import {pilotAction} from '@/utils/pilotLog';
 import {FormScroll,useErrorScroll} from '@/components/FormScroll';
 import React,{useEffect,useState,useRef} from 'react';
 import {View,TouchableOpacity,KeyboardAvoidingView,Platform} from 'react-native';
@@ -109,7 +110,7 @@ export default function JournalEdit(){
  const startSets=(i:number)=>{try{const details=expandSets(rows[i]);setRows(old=>old.map((e,j)=>j===i?{...e,setDetails:details}:e));setError('');}catch(e){setError('Упражнение '+(i+1)+': '+(e instanceof Error?e.message:'Проверьте количество подходов'));reveal('row'+i);}};
  const grouped=(i:number)=>setRows(old=>old.map((e,j)=>{if(j!==i||!e.setDetails?.length)return e;const first=e.setDetails[0];if(!e.setDetails.every(x=>x.load===first.load&&x.reps===first.reps))return e;return {...e,load:first.load,reps:first.reps,sets:String(e.setDetails.length),setDetails:undefined};}));
  const save=async()=>{
-  if(busy||loading||loadFailed||!draftReady||savedDraft.current)return;setError('');
+  if(busy||loading||loadFailed||!draftReady||savedDraft.current)return;pilotAction('journal_save_attempt');setError('');
   try{
    if(!people.some(c=>c.id===clientId))throw Error('Выберите подопечного');
    const s=makeSession(date,title,rows);setBusy(true);savedDraft.current=true;
@@ -118,8 +119,8 @@ export default function JournalEdit(){
     if(id)await updateJournal(id,clientId,s,key);
     else {const result=await importTrainingNotes(clientId,[s],undefined,undefined,key);if(!result.inserted)throw Error('Такая тренировка уже есть в истории');}
    },draftGeneration);
-   leave();
-  }catch(e){savedDraft.current=false;const message=e instanceof Error?e.message:'Не удалось сохранить';setError(message);const row=message.match(/^Упражнение (\d+):/);if(row)reveal('row'+(Number(row[1])-1));else if(message.includes('подопечного'))reveal('client');else if(message.includes('дату')||message.includes('название тренировки'))reveal('details');else reveal('error');}finally{setBusy(false);}
+   pilotAction('journal_save_ok');leave();
+  }catch(e){pilotAction('journal_save_error');savedDraft.current=false;const message=e instanceof Error?e.message:'Не удалось сохранить';setError(message);const row=message.match(/^Упражнение (\d+):/);if(row)reveal('row'+(Number(row[1])-1));else if(message.includes('подопечного'))reveal('client');else if(message.includes('дату')||message.includes('название тренировки'))reveal('details');else reveal('error');}finally{setBusy(false);}
  };
  const remove=()=>{if(!id||busy||loading)return;Alert.alert('Удалить тренировку из дневника?','Расписание и блоки не изменятся.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{if(savedDraft.current)return;savedDraft.current=true;setBusy(true);try{await commitAfterDraftWrites(()=>deleteJournal(id),draftGeneration);leave();}catch(e){savedDraft.current=false;setError(e instanceof Error?e.message:'Не удалось удалить');}finally{setBusy(false);}}}]);};
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
