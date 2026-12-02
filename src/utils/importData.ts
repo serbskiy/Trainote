@@ -95,7 +95,7 @@ export function parseWeek(input:string,monday:string):ImportRow[]{
    const explicit=title.match(/(\d+)\s*мин/i);
    const end=range?minutes(timeValue(range[2])):NaN;
    const diff=Number.isFinite(end)?(end-minutes(time)+1440)%1440:NaN;
-   const duration=Number.isFinite(diff)?String(diff):explicit?explicit[1]:g.kind==='intro'?'55':g.kind==='smart'?'30':'';
+   const duration=Number.isFinite(diff)?String(diff):explicit?explicit[1]:g.kind==='intro'?'55':g.kind==='smart'?'30':g.kind==='personal'?'60':'';
    const slot=timeValue(hm[1]),nextDay=minutes(slot)<minutes(timeValue((header[dayCol+1]??'').split(/[–—-]/)[0]));
    const data:EventInput={title,date:shiftDate(monday,day+(nextDay?1:0)),time,duration,kind:g.kind,status:'scheduled',participants:g.participants,notes:raw.includes('\n')?raw.split(/\r?\n/).slice(1).join('\n'):''};
    out.push({id:i+':'+j,source:days[day]+' · '+slot,data});

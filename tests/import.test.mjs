@@ -42,3 +42,8 @@ test('preamble above real headers is accepted with original row numbers',()=>{
  const rows=parseRecords('Расписание;\n\nНазвание;Дата;Время;Длительность;Категория\nВводная;2026-11-25;10:00;55;intro','events');
  assert.equal(rows[0].source,'Строка 4');
 });
+
+test('weekly grid defaults inferred personal session to 60 minutes and intro to 55',()=>{
+ const rows=parseWeek('ДЕНЬ / ВРЕМЯ;09:00–09:30;10:00–10:30\nПонедельник;Анна тренировка;Вводная','2026-11-23');
+ assert.equal(rows[0].data.duration,'60');assert.equal(rows[1].data.duration,'55');
+});
