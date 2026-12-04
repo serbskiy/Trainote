@@ -1,10 +1,20 @@
 // Local checks without new dependencies. Run from any working directory.
 const { spawnSync } = require('node:child_process');
 const path = require('node:path');
+const fs = require('node:fs');
 const root = path.resolve(__dirname, '..');
 const full = process.argv.includes('--full');
+function discoverTests(dir) {
+  return fs.readdirSync(dir, { withFileTypes: true }).sort((a,b) => a.name.localeCompare(b.name)).flatMap(entry => {
+    const file = path.join(dir, entry.name);
+    return entry.isDirectory() ? discoverTests(file) : entry.isFile() && entry.name.endsWith('.test.mjs') ? [file] : [];
+  });
+}
+const testFiles = discoverTests(path.join(root, 'tests'));
+if (!testFiles.length) throw Error('No test files found');
+console.log('Discovered ' + testFiles.length + ' test files.');
 const checks = [
-  ['Schedule tests (Node 24)', 'node --test tests/schedule.test.mjs tests/import.test.mjs tests/clientDeletion.test.mjs tests/trainingNotes.test.mjs tests/tableLink.test.mjs tests/notificationPreferences.test.mjs tests/calendarViews.test.mjs tests/journalEntry.test.mjs tests/trainingBlocks.test.mjs tests/backup.test.mjs tests/exerciseSearch.test.mjs tests/journalSuggestions.test.mjs tests/workspace.test.mjs'],
+  ['All functional tests (Node 24)', null],
   ['TypeScript', 'npx --no-install tsc --noEmit'],
   ['ESLint', 'npm run lint'],
   ['Expo dependencies', 'npx --no-install expo install --check'],
@@ -16,7 +26,10 @@ if (full) {
 let failures = 0;
 for (const [label, command] of checks) {
   console.log('\n=== ' + label + ' ===');
-  const result = spawnSync(command, { cwd: root, shell: true, stdio: 'inherit', env: { ...process.env, CI: '1' } });
+  const options = { cwd: root, stdio: 'inherit', env: { ...process.env, CI: '1' } };
+  const result = command === null
+    ? spawnSync(process.execPath, ['--test', ...testFiles], options)
+    : spawnSync(command, { ...options, shell: true });
   if (result.error || result.status !== 0) {
     failures++;
     console.error('FAILED: ' + label + (result.error ? ': ' + result.error.message : ' (exit ' + result.status + ')'));

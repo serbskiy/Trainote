@@ -15,12 +15,12 @@ export default function ImportDataScreen(){
    <Text color="secondary">Выберите источник. Проверьте распознанные записи перед сохранением.</Text>
    <View style={{backgroundColor:colors.surface,borderRadius:16,padding:16,gap:12}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}><MaterialCommunityIcons name="note-text-outline" size={28} color={colors.accent}/><Text variant="h4">Из текста</Text></View>
-    <Text color="secondary">Тренировочные заметки с датами и упражнениями. Исходные записи сохраняются.</Text>
+    <Text color="secondary">Тренировочные заметки с датами и упражнениями: вставка текста или TXT/MD. Исходные записи сохраняются.</Text>
     <Button title="Вставить заметку" onPress={()=>router.push({pathname:'/training-notes',params:{mode:'import'}})}/>
    </View>
    <View style={{backgroundColor:colors.surface,borderRadius:16,padding:16,gap:12}}>
     <View style={{flexDirection:'row',alignItems:'center',gap:10}}><MaterialCommunityIcons name="file-table-outline" size={28} color={colors.success}/><Text variant="h4">Из таблицы</Text></View>
-    <Text color="secondary">Ссылка Google Таблиц или скопированные ячейки. Определение знакомой структуры автоматически.</Text>
+    <Text color="secondary">Ссылка Google Таблиц, Excel XLSX, CSV/TSV/TXT, календарь ICS или скопированные ячейки. Определение знакомой структуры автоматически.</Text>
     <Button title="Импортировать таблицу" onPress={()=>router.push('/import-table')}/>
    </View>
   </ScrollView>

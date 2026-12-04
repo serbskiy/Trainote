@@ -1,2 +1,4 @@
 # Trainote server migrations
 The first migration introduces an isolated server-side client directory. It is intentionally read-only for authenticated API users until the upload path is designed and tested. No app code uses it yet. Do not execute CI bootstrap.sql in Supabase. CI uses plain PostgreSQL plus minimal auth role/function fixtures; actual Supabase JWT, API and PowerSync stream tests are additional gates. Do not run db reset or overwrite the user's existing Supabase configuration. Apply versioned migrations to a backed-up development instance only after CI review. No real client data before HTTPS/security acceptance.
+
+Migration 005 is a staging-only candidate mutation RPC; its per-account allowlist is empty by default. Do not enable real users. See docs/CLIENT_SYNC_CONTRACT.md. Direct writes remain forbidden. No application integration yet.

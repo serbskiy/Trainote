@@ -26,3 +26,7 @@ test('permanent deletion preserves other participants and valid shared sessions'
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM schedule_participants WHERE client_id='a'").get().n,0);
  }finally{db.close();}
 });
+
+test('deleting a client removes only their personal templates, preserving shared and copied templates',()=>{
+ const db=new DatabaseSync(':memory:');try{db.exec('PRAGMA foreign_keys=ON;'+SCHEMA+SCHEDULE_MIGRATION);db.exec("INSERT INTO clients(id,name,created_at,updated_at) VALUES('a','A','x','x'),('b','B','x','x')");const rows=[{name:'Жим',sets:'3',reps:'10'}],insert=db.prepare('INSERT INTO workout_templates VALUES(?,?,?,?)');insert.run('shared','S',JSON.stringify(rows),'x');for(const id of ['a','b'])insert.run(id,id,JSON.stringify({version:1,clientId:id,rows}),'x');db.exec('BEGIN');for(const sql of CLIENT_DELETE_SQL)db.prepare(sql).run(...(sql.includes('<> ?')?['a','a']:['a']));db.exec('COMMIT');assert.deepEqual(db.prepare('SELECT id FROM workout_templates ORDER BY id').all().map(r=>r.id),['b','shared']);}finally{db.close();}
+});

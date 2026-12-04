@@ -38,7 +38,7 @@ export default function NotificationsScreen() {
       {error ? <Text color="error">Не удалось загрузить уведомления</Text> : !items ? <Text>Загрузка…</Text> : items.length === 0 ? <View style={{ alignItems: 'center', gap: spacing.sm, padding: spacing.lg }}>
         <MaterialCommunityIcons name="bell-outline" size={44} color={colors.textSecondary} />
         <Text variant="h3">Уведомлений пока нет</Text>
-        <Text align="center" color="secondary">Автоматические напоминания ещё не подключены.</Text>
+        <Text align="center" color="secondary">Системные напоминания приходят на телефон. Проверьте их в настройках уведомлений.</Text>
       </View> : items.map(n => <TouchableOpacity key={n.id} onPress={() => void read(n.id)} accessibilityRole="button" style={{ backgroundColor: colors.surface, borderRadius: spacing.radius.lg, padding: spacing.md, gap: spacing.xs }}>
         <Text weight="semibold">{n.title}</Text><Text color="secondary">{n.body}</Text><Text variant="caption" color="accent">{n.read ? 'Прочитано' : 'Новое · отметить прочитанным'}</Text>
       </TouchableOpacity>)}

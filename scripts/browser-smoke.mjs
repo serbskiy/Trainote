@@ -1,8 +1,11 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
+import {readFile,mkdir} from 'node:fs/promises';
+import {createDecipheriv} from 'node:crypto';
 const browser=await chromium.launch({headless:true});
 try{
- const page=await browser.newPage({viewport:{width:1280,height:900}});
+ const context=await browser.newContext({viewport:{width:1280,height:900}});
+ const page=await context.newPage();
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error'&&/Unexpected text node|text node cannot be a child|Text strings must be rendered/i.test(m.text()))errors.push(m.text());});
@@ -31,7 +34,12 @@ try{
  await page.getByText('Прогресс',{exact:true}).first().click();
  await page.getByPlaceholder('Поиск подопечного').fill('CI тестовый');
  await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
- await page.getByText('Тренировок в истории',{exact:true}).waitFor();
+ await page.getByText('Тренировок за период',{exact:true}).waitFor();
+ await page.getByText('Период анализа',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'30 дней',exact:true}).click();
+ await page.getByText('Тренировок за период',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Вся история',exact:true}).click();
+ await page.getByText('Тренировок за период',{exact:true}).waitFor();
  await page.getByText('Нет подтверждённых числовых записей для этого подопечного.',{exact:true}).waitFor();
  await page.getByText('Тренировочный дневник',{exact:true}).click();
  await page.waitForURL(url=>url.pathname.endsWith('/training-notes')&&url.searchParams.has('clientId'));
@@ -55,6 +63,338 @@ try{
  await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
  await page.reload({waitUntil:'domcontentloaded'});
  await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor({timeout:60000});
+ // Repeating a workout opens a new draft, rather than editing the original.
+ await page.getByText('Повторить тренировку',{exact:true}).click();
+ await page.waitForURL(url=>url.pathname.endsWith('/journal-edit')&&url.searchParams.has('copyFrom')&&!url.searchParams.has('id'));
+ await page.getByLabel('Нагрузка 1',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Нагрузка 1',{exact:true}).inputValue(),'60');
+ assert.equal(await page.getByLabel('Нагрузка 2',{exact:true}).inputValue(),'80');
+ await page.getByLabel('Нагрузка 2',{exact:true}).fill('90');
+ await page.getByRole('button',{name:'Назад',exact:true}).filter({visible:true}).click();
+ await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
+ // The unfinished repeat survives navigation; its source remains unchanged.
+ await page.getByText('Повторить тренировку',{exact:true}).click();
+ await page.getByText('Восстановлен черновик изменений.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Нагрузка 2',{exact:true}).inputValue(),'90');
+ await page.getByRole('button',{name:'Назад',exact:true}).filter({visible:true}).click();
+ await page.getByText('Подход 2: 80 × 8',{exact:true}).waitFor();
+ // An unassigned quick draft persists across reload without touching client history.
+ await page.goto('http://localhost:8081/journal-edit',{waitUntil:'domcontentloaded'});
+ await page.getByLabel('Название упражнения',{exact:true}).fill('CI Быстрый черновик');
+ await page.getByLabel('Подходы',{exact:true}).fill('3');
+ await page.getByText('Черновик сохранён',{exact:true}).waitFor();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByText('Восстановлен черновик.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Название упражнения',{exact:true}).inputValue(),'CI Быстрый черновик');
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByLabel('Нагрузка',{exact:true}).fill('50');
+ await page.getByLabel('Повторы',{exact:true}).fill('10');
+ await page.getByText('Сохранить тренировку',{exact:true}).click();
+ await page.waitForURL(url=>!url.pathname.endsWith('/journal-edit'));
+ await page.goto('http://localhost:8081/journal-edit',{waitUntil:'domcontentloaded'});
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Название упражнения',{exact:true}).inputValue(),'');
+ // A competing tab must never open the same OPFS storage.
+ const second=await page.context().newPage();
+ try{
+  await second.goto('http://localhost:8081/clients',{waitUntil:'domcontentloaded'});
+  await second.getByText('Закройте другие вкладки Trainote и повторите загрузку.',{exact:true}).waitFor({timeout:60000});
+ }finally{await second.close();}
+ // A new client proposal must appear separately; confirming the proposal alone must not write data.
+ await page.goto('http://localhost:8081/training-notes?mode=import',{waitUntil:'domcontentloaded'});
+ const inspect=page.getByTestId('inspect-training-note');
+ await inspect.waitFor();
+ await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="inspect-training-note"]');return el&&el.getAttribute('aria-disabled')!=='true'&&!el.hasAttribute('disabled');});
+ const note=page.getByPlaceholder('Имя клиента:',{exact:false});
+ const source='CI Новый клиент:\nТренировка 25.11.26:\nЖим 60*3*10';
+ await note.fill(source);
+ assert.equal(await note.inputValue(),source);
+ await inspect.click({timeout:30000});
+ await page.getByText('Новый подопечный',{exact:true}).waitFor().catch(async e=>{console.log('Synthetic import diagnostic:',await page.locator('body').innerText());throw e;});
+ await page.getByLabel('Имя нового подопечного',{exact:true}).waitFor();
+ await page.getByText('Онлайн',{exact:true}).filter({visible:true}).click();
+ await page.getByText('Подтвердить создание',{exact:true}).click();
+ await page.getByText('Будет создан подопечный: CI Новый клиент · Онлайн',{exact:true}).waitFor();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByText('Сохранить в историю',{exact:true}).click();
+ await page.getByText('Добавлено тренировок: 1. Пропущено дублей: 0',{exact:true}).waitFor();
+ // Check actual Expo crypto interoperability, download, wrong-key rejection and restore preview.
+ await page.goto('http://localhost:8081/backup',{waitUntil:'domcontentloaded'});
+ await page.getByText('Создать ключ защищённой копии',{exact:true}).click();
+ const recovery=page.getByTestId('backup-recovery-key');
+ await recovery.waitFor();
+ const key=(await recovery.innerText()).trim();
+ assert.ok(/^[a-f0-9]{64}$/.test(key),'generated recovery code has expected format');
+ await page.getByLabel('Вставьте сохранённый ключ',{exact:true}).fill(key);
+ await page.getByRole('checkbox',{name:/Я сохранил ключ отдельно/}).click();
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByText('Скачать защищённую копию',{exact:true}).click()]);
+ const file=await download.path();assert.ok(file);
+ const encrypted=await readFile(file,'utf8'),envelope=JSON.parse(encrypted);
+ assert.equal(envelope.format,'trainote-encrypted-backup');assert.ok(!encrypted.includes('CI тестовый клиент'));assert.ok(!encrypted.includes(key));
+ const payload=Buffer.from(envelope.combined,'base64'),d=createDecipheriv('aes-256-gcm',Buffer.from(key,'hex'),payload.subarray(0,12));
+ d.setAAD(Buffer.from('trainote-encrypted-backup:v1:aes-256-gcm'));d.setAuthTag(payload.subarray(-16));
+ const plain=JSON.parse(Buffer.concat([d.update(payload.subarray(12,-16)),d.final()]).toString('utf8'));
+ assert.equal(plain.format,'trainote-backup');assert.ok(plain.tables.clients.some(c=>c.name==='CI тестовый клиент'));
+ const selectCopy=async(raw)=>{const [chooser]=await Promise.all([page.waitForEvent('filechooser'),page.getByText('Выбрать файл копии',{exact:true}).click()]);await chooser.setFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(raw)});};
+ await selectCopy(encrypted);
+ await page.getByLabel('Ключ восстановления',{exact:true}).fill('0'.repeat(64));
+ await page.getByText('Расшифровать и проверить',{exact:true}).click();
+ await page.getByText('Неверный ключ или повреждённая защищённая копия',{exact:true}).waitFor();
+ assert.equal(await page.getByText('Заменить данные',{exact:true}).count(),0);
+ await page.getByLabel('Ключ восстановления',{exact:true}).fill(key);
+ await page.getByText('Расшифровать и проверить',{exact:true}).click();
+ await page.getByText('Формат проверен',{exact:true}).waitFor();
+ // Preview only: never replace the existing workspace in this browser scenario.
+ await page.goto('http://localhost:8081/analytics',{waitUntil:'domcontentloaded'});
+ await page.getByText('Аналитика тренера',{exact:true}).waitFor();
+ await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'30 дней',exact:true}).click();
+ await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();
+
+ // Cross-module acceptance with the two existing synthetic clients. No production auth or data.
+ const secondClient=plain.tables.clients.find(c=>c.name==='CI Новый клиент');
+ assert.ok(secondClient,'import created the second client');
+ const shots='qa-screenshots';await mkdir(shots,{recursive:true});
+ const visit=async(path,label)=>{await page.goto('http://localhost:8081'+path,{waitUntil:'domcontentloaded'});await page.getByText(label,{exact:true}).filter({visible:true}).first().waitFor({timeout:60000});};
+ const shot=async(name)=>{await page.screenshot({path:shots+'/'+name+'.png',animations:'disabled'});};
+ const checkHeader=async()=>{const logo=page.getByTestId('brand-wordmark');await logo.waitFor();assert.equal((await logo.innerText()).trim(),'TRAINOTE.');const rect=await logo.boundingBox();assert.ok(rect&&rect.x>=0&&rect.width>0&&rect.x+rect.width<=await page.evaluate(()=>window.innerWidth),'wordmark inside viewport');for(const name of ['Уведомления','Настройки']){const b=await page.getByRole('button',{name,exact:true}).filter({visible:true}).boundingBox();assert.ok(b&&b.width>=40&&b.height>=40&&b.x+b.width<=await page.evaluate(()=>window.innerWidth),name+' reachable');}};
+ await page.setViewportSize({width:390,height:844});
+ await visit('/home','Рабочий день');await page.getByText('Расписание пусто',{exact:true}).waitFor();await checkHeader();await shot('390-dark-home');
+ await visit('/clients','CI тестовый клиент');await page.getByText('CI Новый клиент',{exact:true}).waitFor();await checkHeader();await shot('390-dark-clients');
+ await visit('/training-notes?clientId='+encodeURIComponent(secondClient.id),'CI Новый клиент');
+ await page.getByText('Жим 60*3*10',{exact:true}).waitFor();assert.equal(await page.getByText('Подход 2: 80 × 8',{exact:true}).count(),0,'other client history must not leak');
+ await shot('390-dark-journal');
+ // Create a block, schedule a split tomorrow, and cancel it; neither future nor cancelled events debit the block.
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByText('+ Создать блок',{exact:true}).click();
+ await page.getByLabel('Название',{exact:true}).fill('CI Блок 8');
+ await page.getByText('Сохранить блок',{exact:true}).click();
+ await page.getByText('Осталось 8 из 8',{exact:true}).waitFor();
+ await shot('390-dark-blocks');
+ await visit('/calendar','Календарь');
+ await page.getByText('День',{exact:true}).click();
+ await page.getByRole('button',{name:'Следующий период',exact:true}).click();
+ await page.getByText('+ Событие',{exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByText('Выберите одного подопечного',{exact:true}).first().waitFor();
+ await page.getByRole('button',{name:'Сплит',exact:true}).click();
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByRole('button',{name:'CI Новый клиент',exact:true}).click();
+ await page.getByLabel('Название (необязательно)',{exact:true}).fill('CI Сплит');
+ await page.getByLabel('Время (ЧЧ:ММ)',{exact:true}).fill('11:00');
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByText('CI Сплит',{exact:true}).waitFor();
+ await shot('390-dark-calendar');
+ await page.getByRole('button',{name:/11:00 CI Сплит/}).click();
+ await page.getByRole('button',{name:'Отменено',exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByRole('button',{name:/11:00 CI Сплит Отменено/}).waitFor();
+ await visit('/training-blocks','Осталось 8 из 8');
+ // Original client has not changed, and the imported client remains separate.
+ await visit('/training-notes?clientId='+encodeURIComponent(selectedClientId),'Подход 2: 80 × 8');
+ assert.equal(await page.getByText('Жим 60*3*10',{exact:true}).count(),0);
+ await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ await shot('390-dark-editor');
+ await visit('/settings','Настройки');
+ const lightRadio=page.getByTestId('theme-option-light');
+ await lightRadio.click();
+ await page.getByRole('radio',{name:'Светлая',exact:true,checked:true}).waitFor().catch(async e=>{
+  console.log('Theme selection diagnostic:',await page.getByRole('radio').evaluateAll(nodes=>nodes.map(el=>({label:el.getAttribute('aria-label'),checked:el.getAttribute('aria-checked'),text:el.textContent}))));
+  throw e;
+ });
+ await page.waitForFunction(()=>getComputedStyle(document.querySelector('[data-testid="settings-heading"]')).color==='rgb(24, 25, 35)');
+ await shot('390-light-settings');
+ // Reload from persistent storage, not merely an in-memory selection.
+ await visit('/home','Рабочий день');await checkHeader();
+ await page.waitForFunction(()=>{const el=document.querySelector('[data-testid="brand-wordmark"]');return el&&getComputedStyle(el).color==='rgb(24, 25, 35)';});
+ assert.equal(await page.getByTestId('brand-wordmark').evaluate(el=>getComputedStyle(el).color),'rgb(24, 25, 35)','light theme persisted');
+ await page.getByText('Расписание пусто',{exact:true}).waitFor();await shot('390-light-home');
+ await visit('/analytics','Аналитика тренера');await page.getByText('За выбранный период нет проведённых занятий.',{exact:true}).waitFor();await shot('390-light-analytics');
+ await page.setViewportSize({width:320,height:568});
+ await visit('/home','Рабочий день');await page.getByText('Расписание пусто',{exact:true}).waitFor();await checkHeader();await shot('320-light-home');
+ await visit('/calendar','Календарь');await page.getByText('День',{exact:true}).click();await page.getByText('Нет событий',{exact:true}).waitFor();await checkHeader();await shot('320-light-calendar');
+ await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ const saveButton=page.getByRole('button',{name:'Сохранить тренировку',exact:true});
+ const saveRect=await saveButton.boundingBox();
+ assert.ok(saveRect&&saveRect.y>=0&&saveRect.y+saveRect.height<=568,'sticky save stays reachable on compact viewport');
+ await shot('320-light-editor');
+ console.log('Responsive acceptance passed: 390×844 and 320×568, two themes, two independent client histories, split cancellation and block balance.');
+
+
+ // Populate a coach's directory through the same UI used by a trainer, rather than injecting data.
+ await page.setViewportSize({width:390,height:844});
+ await visit('/clients','CI тестовый клиент');
+ for(let i=1;i<=8;i++){
+  const name='CI Подопечный '+String(i).padStart(2,'0');
+  await page.getByText('+ Добавить',{exact:true}).click();
+  await page.getByPlaceholder('Иван Иванов').fill(name);
+  await page.getByText(i%2?'Онлайн':'Офлайн',{exact:true}).filter({visible:true}).last().click();
+  await page.getByText('Создать',{exact:true}).click();
+  await page.getByText('Активные ('+(i+2)+')',{exact:true}).waitFor();
+ }
+ await page.getByPlaceholder('Поиск подопечного').fill('CI Подопечный 08');
+ await page.getByRole('button',{name:'Редактировать CI Подопечный 08',exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'Редактировать CI тестовый клиент',exact:true}).count(),0);
+ await shot('390-light-client-search');
+ await page.getByPlaceholder('Поиск подопечного').fill('');
+ await page.getByText('Активные (10)',{exact:true}).waitFor();
+ await shot('390-light-ten-clients');
+ // A second block makes participant accounting verifiable independently.
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByRole('button',{name:'CI Новый клиент',exact:true}).click();
+ await page.getByText('+ Создать блок',{exact:true}).click();
+ await page.getByLabel('Название',{exact:true}).fill('CI Второй блок');
+ await page.getByText('Сохранить блок',{exact:true}).click();
+ await page.getByText('Осталось 8 из 8',{exact:true}).waitFor();
+ await visit('/calendar','Календарь');
+ await page.getByText('День',{exact:true}).click();
+ await page.getByRole('button',{name:'Следующий период',exact:true}).click();
+ await page.getByRole('button',{name:/11:00 CI Сплит Отменено/}).click();
+ const splitDate=await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).inputValue();
+ await page.getByLabel('Время (ЧЧ:ММ)',{exact:true}).fill('12:00');
+ await page.getByRole('button',{name:'Запланировано',exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByRole('button',{name:/12:00 CI Сплит Запланировано/}).waitFor();
+ assert.equal(await page.getByRole('button',{name:/11:00 CI Сплит/}).count(),0,'reschedule must update the existing event');
+ // Only the isolated browser clock advances. No machine clock or production records are touched.
+ await page.clock.setFixedTime(new Date(splitDate+'T14:00:00'));
+ await visit('/calendar','Календарь');
+ await page.getByRole('button',{name:/12:00 CI Сплит Завершено/}).waitFor();
+ await shot('390-light-completed-split');
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByText('Осталось 7 из 8',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'CI Новый клиент',exact:true}).click();
+ await page.getByText('Осталось 7 из 8',{exact:true}).waitFor();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByText('Осталось 7 из 8',{exact:true}).first().waitFor();
+ assert.equal(await page.getByText('Осталось 7 из 8',{exact:true}).count(),2,'reconciliation must be idempotent for both participants');
+ await visit('/calendar','Календарь');
+ await page.getByRole('button',{name:/12:00 CI Сплит Завершено/}).click();
+ await page.getByRole('button',{name:'Отменено',exact:true}).click();
+ await page.getByText('Сохранить',{exact:true}).click();
+ await page.getByRole('button',{name:/12:00 CI Сплит Отменено/}).waitFor();
+ await visit('/training-blocks','Блоки тренировок');
+ await page.getByText('Осталось 8 из 8',{exact:true}).first().waitFor();
+ assert.equal(await page.getByText('Осталось 8 из 8',{exact:true}).count(),2,'cancellation reverses both debits');
+ console.log('Ten-client acceptance passed: search, reschedule, elapsed split, two debits, idempotence and reversal.');
+
+
+ // Negative save paths, isolated drafts and reusable templates at a compact viewport.
+ await page.setViewportSize({width:320,height:568});
+ await visit('/journal-edit','Новая тренировка');
+ await page.getByLabel('Название упражнения',{exact:true}).fill('CI Ошибка записи');
+ await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
+ await page.getByText('Выберите подопечного',{exact:true}).first().waitFor();
+ const anchorVisible=async(id,message)=>{
+  try{
+   await page.waitForFunction(({id,message})=>{
+    const node=document.querySelector('[data-testid="'+id+'"]'),scroll=document.querySelector('[data-testid="journal-form-scroll"]');
+    if(!node||!scroll)return false;
+    const r=node.getBoundingClientRect(),s=scroll.getBoundingClientRect();
+    const error=[...node.querySelectorAll('*')].find(el=>el.childElementCount===0&&el.textContent===message);
+    if(!error)return false;
+    const e=error.getBoundingClientRect();
+    return r.top>=s.top-2&&r.top<s.bottom&&e.top>=s.top-2&&e.bottom<=s.bottom+2;
+   },{id,message});
+  }catch(e){
+   console.log('Error scroll diagnostic:',await page.evaluate(id=>{
+    const node=document.querySelector('[data-testid="'+id+'"]'),scroll=document.querySelector('[data-testid="journal-form-scroll"]');
+    return {id,anchor:node?.getBoundingClientRect().toJSON(),viewport:scroll?.getBoundingClientRect().toJSON(),scrollTop:scroll?.scrollTop,scrollHeight:scroll?.scrollHeight,clientHeight:scroll?.clientHeight};
+   },id));
+   await shot('320-error-scroll-failure-'+id);
+   throw e;
+  }
+ };
+ await anchorVisible('journal-client-section','Выберите подопечного');
+ await page.getByPlaceholder('Имя',{exact:true}).fill('CI тестовый');
+ await page.getByRole('button',{name:'CI тестовый клиент',exact:true}).click();
+ await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).fill('2026-02-30');
+ await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
+ await page.getByText('Введите дату ГГГГ-ММ-ДД',{exact:true}).first().waitFor();
+ await anchorVisible('journal-details-section','Введите дату ГГГГ-ММ-ДД');
+ await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).fill(splitDate);
+ await page.getByLabel('Нагрузка',{exact:true}).fill('-5');
+ await page.getByLabel('Подходы',{exact:true}).fill('3');
+ await page.getByLabel('Повторы',{exact:true}).fill('10');
+ await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
+ await page.getByText('Упражнение 1: проверьте нагрузку, подходы и повторы',{exact:true}).first().waitFor();
+ await anchorVisible('journal-exercise-0','Упражнение 1: проверьте нагрузку, подходы и повторы');
+ await page.getByText('Черновик сохранён',{exact:true}).waitFor();
+ await page.reload({waitUntil:'domcontentloaded'});
+ await page.getByText('Восстановлен черновик.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Нагрузка',{exact:true}).inputValue(),'-5');
+ assert.equal(await page.getByLabel('Название упражнения',{exact:true}).inputValue(),'CI Ошибка записи');
+ await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
+ await page.getByText('Упражнение 1: проверьте нагрузку, подходы и повторы',{exact:true}).first().waitFor();
+ await shot('320-light-invalid-exercise');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByText('Очистить черновик',{exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Название упражнения"]')?.value==='');
+ // A personal template is private until explicitly copied; it carries reps and structure but not actual loads or private notes.
+ await page.setViewportSize({width:390,height:844});
+ await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByLabel('Дата (ГГГГ-ММ-ДД)',{exact:true}).fill(splitDate);
+ await page.getByLabel('Название упражнения',{exact:true}).fill('CI Шаблон тяги');
+ await page.getByLabel('Нагрузка',{exact:true}).fill('123');
+ await page.getByLabel('Подходы',{exact:true}).fill('3');
+ await page.getByLabel('Повторы',{exact:true}).fill('8');
+ await page.getByLabel('Исходная запись / комментарий',{exact:true}).fill('CI личная заметка A');
+ await page.getByText('Шаблоны тренировок',{exact:true}).click();
+ await page.getByLabel('Название шаблона',{exact:true}).fill('CI Личный шаблон');
+ await page.getByText('Сохранить текущие упражнения как шаблон',{exact:true}).click();
+ await page.getByText('CI Личный шаблон · 1 упр.',{exact:true}).waitFor();
+ await page.getByText('Черновик сохранён',{exact:true}).waitFor();
+ await visit('/journal-edit?clientId='+encodeURIComponent(secondClient.id),'Новая тренировка');
+ await page.getByLabel('Название упражнения',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Название упражнения',{exact:true}).inputValue(),'');
+ await page.getByText('Шаблоны тренировок',{exact:true}).click();
+ await page.getByText('Шаблонов пока нет.',{exact:true}).waitFor();
+ assert.equal(await page.getByText('CI Личный шаблон · 1 упр.',{exact:true}).count(),0,'personal template must not leak to another client');
+ await visit('/workout-templates?clientId='+encodeURIComponent(selectedClientId),'Шаблоны тренировок');
+ await page.getByText('CI Личный шаблон',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Копировать',exact:true}).click();
+ await page.getByRole('button',{name:secondClient.name,exact:true}).last().click();
+ await page.getByRole('button',{name:'Создать копию',exact:true}).click();
+ await page.getByText('Независимая копия создана у выбранного подопечного',{exact:true}).waitFor();
+ await visit('/journal-edit?clientId='+encodeURIComponent(secondClient.id),'Новая тренировка');
+ await page.getByText('Шаблоны тренировок',{exact:true}).click();
+ await page.getByText('CI Личный шаблон · 1 упр.',{exact:true}).waitFor();
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByText('Применить шаблон',{exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('[aria-label="Название упражнения"]')?.value==='CI Шаблон тяги');
+ assert.equal(await page.getByLabel('Нагрузка',{exact:true}).inputValue(),'');
+ assert.equal(await page.getByLabel('Подходы',{exact:true}).inputValue(),'3');
+ assert.equal(await page.getByLabel('Повторы',{exact:true}).inputValue(),'8');
+ assert.equal(await page.getByLabel('Исходная запись / комментарий',{exact:true}).inputValue(),'');
+ await page.getByText('Черновик сохранён',{exact:true}).waitFor();
+ await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByText('Восстановлен черновик.',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Нагрузка',{exact:true}).inputValue(),'123');
+ assert.equal(await page.getByLabel('Исходная запись / комментарий',{exact:true}).inputValue(),'CI личная заметка A');
+ // Save A, reject the exact duplicate, and verify the original workout is still unique.
+ await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
+ await page.waitForURL(url=>!url.pathname.endsWith('/journal-edit'));
+ await visit('/training-notes?clientId='+encodeURIComponent(selectedClientId),'CI личная заметка A');
+ assert.equal(await page.getByText('CI личная заметка A',{exact:true}).count(),1);
+ await visit('/journal-edit?clientId='+encodeURIComponent(selectedClientId),'Новая тренировка');
+ await page.getByLabel('Название упражнения',{exact:true}).fill('CI Шаблон тяги');
+ await page.getByLabel('Нагрузка',{exact:true}).fill('123');
+ await page.getByLabel('Подходы',{exact:true}).fill('3');
+ await page.getByLabel('Повторы',{exact:true}).fill('8');
+ await page.getByLabel('Исходная запись / комментарий',{exact:true}).fill('CI личная заметка A');
+ await page.getByRole('button',{name:'Сохранить тренировку',exact:true}).click();
+ await page.getByText('Такая тренировка уже есть в истории',{exact:true}).waitFor();
+ await page.getByText('Черновик сохранён',{exact:true}).waitFor();
+ await visit('/training-notes?clientId='+encodeURIComponent(selectedClientId),'CI личная заметка A');
+ assert.equal(await page.getByText('CI личная заметка A',{exact:true}).count(),1);
+ await visit('/training-notes?clientId='+encodeURIComponent(secondClient.id),'Жим 60*3*10');
+ assert.equal(await page.getByText('CI личная заметка A',{exact:true}).count(),0);
+ console.log('Negative-path acceptance passed: field error reveal, incomplete draft reload, isolated template and duplicate protection.');
+
  assert.deepEqual(errors,[],'uncaught browser errors');
  console.log('Browser smoke passed: route, SQLite, client creation, persistence');
 }finally{await browser.close();}

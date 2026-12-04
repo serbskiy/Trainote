@@ -1,6 +1,6 @@
 Source: https://github.com/yuhonas/free-exercise-db
 Revision: f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5
-Trainote uses a localized subset of exercise identifiers; no instructions or images are bundled.
+Trainote includes names and identifiers for all 876 source exercises, with a localized subset and Russian grouping/equipment aliases; no instructions or images are bundled.
 
 This is free and unencumbered software released into the public domain.
 

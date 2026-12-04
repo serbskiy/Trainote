@@ -1,0 +1,5 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {newPilotLog,appendPilotEvent,parsePilotLog,pilotScreen,MAX_EVENTS} from '../src/utils/pilotLogRules.ts';
+test('pilot log requires fixed codes and excludes arbitrary paths, parameters and input',()=>{const start=1700000000000,log=newPilotLog(start);assert.equal(pilotScreen('/journal-edit'),'journal-edit');assert.equal(pilotScreen('/journal-edit?clientId=secret'),null);assert.equal(pilotScreen('/private/name'),null);assert.equal(appendPilotEvent(log,'action','Anna',start),log);const result=appendPilotEvent(log,'action','journal_save_ok',start);assert.equal(result.events.length,1);assert.deepEqual(parsePilotLog(JSON.stringify(result)),result);assert.equal(appendPilotEvent(result,'action','journal_save_ok',log.until),result);assert.equal(appendPilotEvent({...result,stopped:true},'screen','home',start).events.length,1);});
+test('pilot log is bounded and retains explicit dropped count',()=>{let log=newPilotLog(1700000000000);for(let i=0;i<MAX_EVENTS+1;i++)log=appendPilotEvent(log,'screen','home',log.started+i);assert.equal(log.events.length,MAX_EVENTS);assert.equal(log.dropped,1);});

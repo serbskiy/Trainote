@@ -12,6 +12,8 @@ import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Card } from '@/components/Card';
 import { HelpButton } from '@/components/HelpButton';
+import {PilotDiagnostics} from '@/components/PilotDiagnostics';
+import {localAcceptance} from '@/db/workspace';
 
 const SettingsScreen: React.FC = () => {
   const router = useRouter();
@@ -22,9 +24,10 @@ const SettingsScreen: React.FC = () => {
       flex: 1,
       backgroundColor: colors.background,
       paddingHorizontal: spacing.md,
+      width:'100%',maxWidth:760,alignSelf:'center',
     },
     header: {
-      marginBottom: spacing.lg,
+      marginBottom: spacing.sm,
       paddingTop: spacing.md,
       paddingBottom: spacing.md,
       flexDirection: 'row',
@@ -55,6 +58,7 @@ const SettingsScreen: React.FC = () => {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.md,
+      flex:1,minWidth:0,
     },
     themeOptionText: {
       ...typography.styles.body,
@@ -73,8 +77,9 @@ const SettingsScreen: React.FC = () => {
     card: {
       padding: spacing.md,
       backgroundColor: colors.surface,
-      borderRadius: spacing.radius.xl,
-      borderWidth: spacing.borderWidth.hairline,
+      borderRadius: spacing.radius.lg,
+      marginBottom: spacing.sm,
+      borderWidth: 1,
       borderColor: colors.border,
     },
     version: {
@@ -118,6 +123,11 @@ const SettingsScreen: React.FC = () => {
         style={styles.themeOption}
         onPress={() => setThemeMode(option.value)}
         activeOpacity={0.8}
+        accessibilityRole="radio"
+        accessibilityLabel={option.label}
+        accessibilityState={{checked:isActive}}
+        aria-checked={isActive}
+        testID={'theme-option-'+option.value}
       >
         <View style={styles.themeOptionContent}>
           <View
@@ -126,7 +136,7 @@ const SettingsScreen: React.FC = () => {
               isActive ? styles.indicatorActive : styles.indicatorInactive,
             ]}
           />
-          <View>
+          <View style={{flex:1,minWidth:0}}>
             <Text style={styles.themeOptionText}>{option.label}</Text>
             <Text style={styles.themeOptionDesc}>{option.desc}</Text>
           </View>
@@ -141,12 +151,12 @@ const SettingsScreen: React.FC = () => {
     <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
       <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
       <View style={styles.header}>
-        <Text variant="h1" style={[styles.title,{flex:1,minWidth:0}]}>Настройки</Text><HelpButton topic="settings"/>
+        <Text testID="settings-heading" variant="h1" style={[styles.title,{flex:1,minWidth:0}]}>Настройки</Text><HelpButton topic="settings"/>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" onPress={() => router.canGoBack() ? router.back() : router.replace('/(tabs)/home')} style={{ padding: spacing.sm }}><MaterialCommunityIcons name="close" size={26} color={colors.textPrimary} /></TouchableOpacity>
       </View>
 
       <Card style={styles.card}>
-        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/account')} style={styles.themeOption}><View style={{flex:1,minWidth:0,gap:4}}><Text>Аккаунт Trainote</Text><Text variant="caption" color="secondary">Личное рабочее пространство · тестовый режим</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/account')} style={[styles.themeOption,{gap:12}]}><View style={{width:44,height:44,borderRadius:12,backgroundColor:colors.accentLight,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name="account-outline" size={26} color={colors.accent}/></View><View style={{flex:1,minWidth:0,gap:4}}><Text weight="semibold">Аккаунт Trainote</Text><Text variant="caption" color="secondary">{localAcceptance?'Локальная приёмка · отдельная тестовая база':'Личное рабочее пространство · тестовый режим'}</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
       </Card>
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>Внешний вид</Text>
@@ -155,6 +165,8 @@ const SettingsScreen: React.FC = () => {
 
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>Данные</Text>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/workout-templates')} style={styles.themeOption}><View style={{flex:1,minWidth:0,gap:4}}><Text>Шаблоны тренировок</Text><Text variant="caption" color="secondary">Персональные программы и копирование</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
+        <TouchableOpacity accessibilityRole="button" onPress={()=>router.push('/exercise-catalog')} style={styles.themeOption}><View style={{flex:1,minWidth:0,gap:4}}><Text>Каталог упражнений</Text><Text variant="caption" color="secondary">Свои упражнения и синонимы</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/></TouchableOpacity>
         <TouchableOpacity accessibilityRole="button" onPress={() => router.push('/import-data')} style={styles.themeOption}>
           <View style={{flex:1,minWidth:0,gap:4}}><Text>Импорт данных</Text><Text variant="caption" color="secondary">Текстовые заметки и таблицы</Text></View>
           <MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
@@ -174,6 +186,7 @@ const SettingsScreen: React.FC = () => {
           <View style={{flex:1,minWidth:0,gap:4}}><Text>Помощь</Text><Text variant="caption" color="secondary">Инструкции и повтор обучения</Text></View><MaterialCommunityIcons name="chevron-right" size={24} color={colors.textSecondary}/>
         </TouchableOpacity>
       </Card>
+      {localAcceptance&&Platform.OS==='ios'?<Card style={styles.card}><PilotDiagnostics/></Card>:null}
       <Card style={styles.card}>
         <Text variant="labelLarge" style={styles.sectionTitle}>О приложении</Text>
         <View style={styles.themeOption}>
@@ -193,9 +206,7 @@ const SettingsScreen: React.FC = () => {
         </View>
       </Card>
 
-      <Text variant="caption" style={styles.version}>
-        Trainote — Рабочий ассистент тренера
-      </Text>
+      <View style={{alignItems:'center',gap:4,marginVertical:24}}><Text variant="h3" weight="bold" style={{letterSpacing:-1}}>TRAI<Text variant="h3" weight="bold" color="accent">NOTE.</Text></Text><Text variant="caption" color="secondary">Рабочий ассистент тренера</Text></View>
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,21 +1,24 @@
 import {FormScroll,useErrorScroll} from '@/components/FormScroll';
-import React, { useState } from 'react';
-import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, TouchableOpacity, Linking } from 'react-native';
+import React, { useCallback,useState } from 'react';
+import { View, FlatList, StyleSheet, Modal, KeyboardAvoidingView, Platform, TouchableOpacity, Linking,useWindowDimensions } from 'react-native';
 import {Alert} from '@/utils/platformAlert';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider,SafeAreaView } from 'react-native-safe-area-context';
 import { isTelegramUsername, normalizeTelegram } from '@/utils/contacts';
 import { useTheme } from '@/hooks/useTheme';
 import { Text } from '@/components/Text';
 import { Avatar } from '@/components/Avatar';
+import { Badge } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Input } from '@/components/Input';
 import type { Client } from '@/db/database';
 import { useClients } from '@/hooks/useClients';
 import { HelpButton } from '@/components/HelpButton';
-import { useRouter } from 'expo-router';
+import { useFocusEffect,useRouter } from 'expo-router';
 import { TourAnchor } from '@/components/GuidedTour';
 import { SwipeClientRow } from '@/components/SwipeClientRow';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import {getTrainingBlocks,type TrainingBlock} from '@/db/blocks';
+import {localDateKey} from '@/utils/calendarDate';
 
 const EmptyState: React.FC = () => {
   const { spacing } = useTheme();
@@ -117,20 +120,19 @@ const ClientModal: React.FC<{
   if (!visible) return null;
 
   return (
-    <Modal visible={visible} animationType="slide" transparent={true} onRequestClose={onClose}>
-      <TouchableOpacity onPress={onClose} style={styles.modalOverlay} accessible={false}>
+    <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent={false} onRequestClose={()=>{if(!saving)onClose();}}>
+      <SafeAreaProvider style={{flex:1,backgroundColor:colors.background}}><SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.modalContainer}
-          keyboardVerticalOffset={spacing.md}
         >
           <View style={styles.modalHeader}>
             <Text variant="h3" style={styles.modalTitle}>
               {isEditing ? 'Редактировать клиента' : 'Новый подопечный'}
             </Text>
-            <Button variant="ghost" size="sm" title="Отмена" onPress={onClose} />
+            <Button variant="ghost" size="sm" title="Отмена" disabled={saving} onPress={onClose} />
           </View>
-          <FormScroll ref={scroll} contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <FormScroll ref={scroll} style={{flex:1}} contentContainerStyle={styles.modalContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View onLayout={anchor('name')}><Input
               label="Имя *"
               value={name}
@@ -197,7 +199,7 @@ const ClientModal: React.FC<{
             <Button variant="primary" loading={saving} title={isEditing ? 'Сохранить' : 'Создать'} onPress={handleSubmit} />
           </View>
         </KeyboardAvoidingView>
-      </TouchableOpacity>
+      </SafeAreaView></SafeAreaProvider>
     </Modal>
   );
 };
@@ -210,7 +212,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     width:'100%',maxWidth:1100,alignSelf:'center',
   },
   header: {
-    marginBottom: 24,
+    marginBottom: 16,
     paddingTop: 16,
     flexDirection: 'row',
     alignItems: 'center',
@@ -231,8 +233,8 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
   card: {
     padding: 16,
     backgroundColor: colors.surface,
-    borderRadius: 20,
-    borderWidth: 0.5,
+    borderRadius: 16,
+    borderWidth: 1,
     borderColor: colors.border,
   },
   row: {
@@ -240,12 +242,13 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     alignItems: 'center',
   },
   info: {
-    marginLeft: 16,
+    marginLeft: 12,
     flex: 1,
+    minWidth: 0,
   },
   name: {
     fontSize: 16,
-    fontWeight: '400',
+    fontWeight: '600',
     lineHeight: 22,
     color: colors.textPrimary,
   },
@@ -265,8 +268,10 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     backgroundColor: colors.background,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '90%',
+    flex: 1,
     width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -311,7 +316,7 @@ const makeStyles = (colors: ReturnType<typeof useTheme>['colors']) => StyleSheet
     justifyContent: 'flex-end',
     gap: 12,
     padding: 20,
-    paddingBottom: 30,
+    paddingBottom: 12,
     borderTopWidth: 0.5,
     borderTopColor: colors.border,
   },
@@ -322,7 +327,14 @@ const ClientsScreen: React.FC = () => {
   const router=useRouter();
   const styles = makeStyles(colors);
   const { clients, archivedClients, loading, error, refresh, addClient, editClient, archiveClient, deleteClient } = useClients();
+  const [blockState,setBlockState]=useState<{rows:TrainingBlock[];error:boolean}|null>(null);
+  useFocusEffect(useCallback(()=>{let active=true;const refreshBlocks=()=>{void getTrainingBlocks().then(rows=>{if(active)setBlockState({rows,error:false});},()=>{if(active)setBlockState({rows:[],error:true});});};refreshBlocks();const timer=setInterval(refreshBlocks,60000);return()=>{active=false;clearInterval(timer);};},[]));
+  const today=localDateKey(new Date());
   const [showArchive, setShowArchive] = useState(false);
+  const [query,setQuery]=useState('');
+  const {width}=useWindowDimensions();
+  const allVisible=showArchive?archivedClients:clients;
+  const filtered=allVisible.filter(c=>c.name.toLocaleLowerCase('ru-RU').includes(query.trim().toLocaleLowerCase('ru-RU')));
   const [modalVisible, setModalVisible] = useState(false);
   const [editingClient, setEditingClient] = useState<Client | null>(null);
 
@@ -343,6 +355,7 @@ const ClientsScreen: React.FC = () => {
       if (!(await editClient(editingClient.id, data))) throw new Error('Подопечный не найден');
     } else {
       await addClient({ ...data, archived: 0, status: 'active' });
+      setQuery('');
     }
   };
 
@@ -363,9 +376,10 @@ const ClientsScreen: React.FC = () => {
 
   const handleDelete = (item:Client) => Alert.alert('Удалить '+item.name+' навсегда?', 'Карточка, история и блоки будут удалены. Это действие необратимо.',[{text:'Отмена',style:'cancel'},{text:'Удалить',style:'destructive',onPress:async()=>{try{await deleteClient(item.id);}catch{Alert.alert('Ошибка удаления');}}}]);
   const handlePin=async(item:Client)=>{try{await editClient(item.id,{pinned:item.pinned?0:1});}catch{Alert.alert('Не удалось изменить закрепление');}};
-  const renderClientItem = ({ item }: { item: Client }) => (
-    <SwipeClientRow rightLabel={item.archived?'Вернуть':'Архив'} onRight={()=>item.archived?void handleRestore(item.id):handleArchive(item.id)} onLeft={()=>handleDelete(item)}><TouchableOpacity
-      style={styles.card}
+  const renderClientItem = ({ item }: { item: Client }) => {
+    const activeBlocks=blockState?.rows.filter(b=>b.client_id===item.id&&!b.closed&&b.start_date<=today&&(!b.end_date||b.end_date>=today))??[];
+    return (
+    <SwipeClientRow rightLabel={item.archived?'Вернуть':'Архив'} onRight={()=>item.archived?void handleRestore(item.id):handleArchive(item.id)} onLeft={()=>handleDelete(item)}><View style={styles.card}><TouchableOpacity
       onPress={() => handleEditClient(item)}
       activeOpacity={0.85}
       accessibilityRole="button"
@@ -374,28 +388,27 @@ const ClientsScreen: React.FC = () => {
       <View style={styles.row}>
         <Avatar name={item.name} size="md" color={item.avatarColor} />
         <View style={styles.info}>
-          <Text style={styles.name}>{item.name}{item.pinned?' · Закреплён':''}</Text>
-          <Text variant="caption" color="accent">{item.trainingFormat==='online'?'Онлайн':item.trainingFormat==='offline'?'Офлайн':'Формат не указан'}</Text>
+          <Text style={styles.name}>{item.name}</Text>
+          <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginVertical:4}}><Badge variant={item.trainingFormat==='online'?'accent':item.trainingFormat==='offline'?'success':'default'}>{item.trainingFormat==='online'?'Онлайн':item.trainingFormat==='offline'?'Офлайн':'Формат не указан'}</Badge>{item.pinned?<Badge>Закреплён</Badge>:null}</View>
           <Text style={styles.goal} numberOfLines={1}>{item.goal || 'Цель не указана'}</Text>
+          {!item.archived?<Text variant="bodySmall" weight={activeBlocks.length?'semibold':'regular'} color={activeBlocks.length?'accent':'secondary'}>{!blockState?'Блоки: загрузка…':blockState.error?'Блоки недоступны':activeBlocks.length?'Осталось '+activeBlocks.reduce((n,b)=>n+Math.max(0,b.total-b.used),0)+' из '+activeBlocks.reduce((n,b)=>n+b.total,0)+' занятий':'Нет активного блока'}</Text>:null}
           {item.telegram ? <Text variant="caption" color="accent" numberOfLines={1}>@{item.telegram}</Text> : null}
         </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Дневник ${item.name}`} onPress={()=>router.push({pathname:'/training-notes',params:{clientId:item.id}})} style={{padding:8}}><MaterialCommunityIcons name="book-open-variant" size={22} color={colors.accent}/></TouchableOpacity>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.pinned?'Открепить':'Закрепить'} onPress={()=>void handlePin(item)} style={{padding:8}}><MaterialCommunityIcons name={item.pinned?'pin':'pin-outline'} size={21} color={item.pinned?colors.accent:colors.textSecondary}/></TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => { if (item.archived) void handleRestore(item.id); else handleArchive(item.id); }}
-          style={{ padding: spacing.sm }}
-          accessibilityLabel={`${item.archived ? 'Восстановить' : 'Архивировать'} ${item.name}`}
-        >
-          <Text variant="caption" color="tertiary">{item.archived ? 'Вернуть' : 'Архив'}</Text>
-        </TouchableOpacity>
       </View>
-    </TouchableOpacity></SwipeClientRow>
-  );
+    </TouchableOpacity>
+      <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6,marginTop:12,borderTopWidth:1,borderTopColor:colors.divider,paddingTop:8}}>
+       <Button title="Дневник" size="sm" variant="secondary" style={{flex:1}} onPress={()=>router.push({pathname:'/training-notes',params:{clientId:item.id}})}/>
+       <Button title="Блоки" size="sm" variant="secondary" onPress={()=>router.push({pathname:'/training-blocks',params:{clientId:item.id}})}/>
+       <TouchableOpacity accessibilityRole="button" accessibilityLabel={item.pinned?'Открепить':'Закрепить'} onPress={()=>void handlePin(item)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><MaterialCommunityIcons name={item.pinned?'pin':'pin-outline'} size={21} color={item.pinned?colors.accent:colors.textSecondary}/></TouchableOpacity>
+       <Button title={item.archived?'Вернуть':'Архив'} size="sm" variant="ghost" onPress={()=>{if(item.archived)void handleRestore(item.id);else handleArchive(item.id);}}/>
+      </View>
+    </View></SwipeClientRow>
+  );};
 
   return (
-    <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.container} edges={['bottom','left','right']}>
       <TourAnchor id="clients" style={styles.header}>
-        <Text variant="h1" style={styles.title}>Подопечные</Text>
+        <Text variant="h1" style={[styles.title,width<360?{fontSize:19,lineHeight:25}:undefined]}>Подопечные</Text>
         <HelpButton topic="clients"/>
         <Button
           variant="primary"
@@ -409,13 +422,14 @@ const ClientsScreen: React.FC = () => {
         <Button size="sm" variant={showArchive ? 'primary' : 'secondary'} title={`Архив (${archivedClients.length})`} onPress={() => setShowArchive(true)} />
       </View>
       <Button title="Блоки тренировок" size="sm" variant="secondary" onPress={()=>router.push('/training-blocks')} style={{marginBottom:12}}/>
+      {allVisible.length>5||query?<View style={{marginBottom:8}}><Input value={query} onChangeText={setQuery} placeholder="Поиск подопечного" autoCorrect={false}/></View>:null}
       <Text variant="caption" color="secondary" style={{marginBottom:8}}>Свайп вправо — архив или возврат, влево — удаление. Булавка закрепляет карточку.</Text>
       <FlatList
-        data={showArchive ? archivedClients : clients}
+        data={filtered}
         renderItem={renderClientItem}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
-        ListEmptyComponent={error ? <View style={{gap:8}}><Text color="error">Не удалось загрузить подопечных</Text><Text variant="caption" color="secondary">{error}</Text><Button title="Повторить загрузку" variant="secondary" onPress={()=>void refresh()}/></View> : loading ? <Text>Загрузка…</Text> : showArchive ? <Text color="secondary" align="center">Архив пуст</Text> : <EmptyState />}
+        ListEmptyComponent={error ? <View style={{gap:8}}><Text color="error">Не удалось загрузить подопечных</Text><Text variant="caption" color="secondary">{error}</Text><Button title="Повторить загрузку" variant="secondary" onPress={()=>void refresh()}/></View> : loading ? <Text>Загрузка…</Text> : query.trim()&&allVisible.length ? <Text color="secondary">Никого не найдено</Text> : showArchive ? <Text color="secondary" align="center">Архив пуст</Text> : <EmptyState />}
       />
       {modalVisible && <ClientModal
         key={editingClient?.id ?? 'new'}

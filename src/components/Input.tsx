@@ -43,8 +43,9 @@ const Input: React.FC<InputProps> = ({
   const { colors, spacing, typography } = useTheme();
 
   const reveal = useFormFocus();
+  const [focused,setFocused]=React.useState(false);
   const hasError = !!error;
-  const borderColor = hasError ? colors.error : disabled ? colors.border : colors.borderStrong;
+  const borderColor = hasError ? colors.error : disabled ? colors.border : focused ? colors.accent : colors.borderStrong;
   const backgroundColor = disabled ? colors.surfaceElevated : colors.surface;
 
   return (
@@ -74,7 +75,8 @@ const Input: React.FC<InputProps> = ({
       >
         {leftIcon && <View style={styles.iconWrapper}>{leftIcon}</View>}
         <TextInput
-          onFocus={reveal}
+          onFocus={()=>{setFocused(true);reveal();}}
+          onBlur={()=>setFocused(false)}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
@@ -97,7 +99,7 @@ const Input: React.FC<InputProps> = ({
           ]}
           testID={testID}
           accessibilityState={{ disabled }}
-          accessibilityLabel={label}
+          accessibilityLabel={label || placeholder}
         />
         {rightIcon && <View style={styles.iconWrapper}>{rightIcon}</View>}
       </View>
@@ -141,8 +143,8 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     minHeight: 48,
   },
   helperText: {

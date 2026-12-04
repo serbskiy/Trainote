@@ -82,7 +82,9 @@ CREATE TABLE IF NOT EXISTS journal_exercises (
  load REAL,
  sets INTEGER,
  reps INTEGER,
- ambiguous INTEGER NOT NULL DEFAULT 1
+ ambiguous INTEGER NOT NULL DEFAULT 1,
+ catalog_id TEXT,
+ load_unit TEXT NOT NULL DEFAULT 'unspecified' CHECK(load_unit IN ('unspecified','kg','lb','bodyweight','assistance_kg','assistance_lb','machine'))
 );
 -- Optional detailed sets; legacy grouped exercises remain unchanged.
 CREATE TABLE IF NOT EXISTS journal_sets (
@@ -93,7 +95,33 @@ CREATE TABLE IF NOT EXISTS journal_sets (
  PRIMARY KEY(exercise_id,position)
 );
 CREATE INDEX IF NOT EXISTS idx_journal_client_date ON journal_sessions(client_id,date);
+CREATE INDEX IF NOT EXISTS idx_journal_client_page ON journal_sessions(client_id,date DESC,created_at DESC,id);
+CREATE INDEX IF NOT EXISTS idx_journal_exercise_session ON journal_exercises(session_id,position);
 
+-- Independent quick-entry draft; never overwrites a client's scoped draft.
+CREATE TABLE IF NOT EXISTS journal_inbox_draft (
+ id TEXT PRIMARY KEY CHECK(id='inbox'),
+ client_id TEXT REFERENCES clients(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS journal_session_drafts (
+ session_id TEXT NOT NULL REFERENCES journal_sessions(id) ON DELETE CASCADE,
+ mode TEXT NOT NULL CHECK(mode IN ('edit','copy')),
+ client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL,
+ updated_at TEXT NOT NULL,
+ PRIMARY KEY(session_id,mode)
+);
+CREATE TABLE IF NOT EXISTS journal_drafts (
+ client_id TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE,
+ payload TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS custom_exercises (
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, muscle_group TEXT NOT NULL, aliases TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workout_templates (
+ id TEXT PRIMARY KEY, name TEXT NOT NULL, payload TEXT NOT NULL, created_at TEXT NOT NULL
+);
 -- Non-financial training blocks; legacy subscriptions are preserved separately.
 CREATE TABLE IF NOT EXISTS training_blocks (
  id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE,

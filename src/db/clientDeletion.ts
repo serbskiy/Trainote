@@ -16,5 +16,7 @@ export const CLIENT_DELETE_SQL = [
   'DELETE FROM journal_sets WHERE exercise_id IN (SELECT e.id FROM journal_exercises e JOIN journal_sessions s ON s.id=e.session_id WHERE s.client_id=?)',
   'DELETE FROM journal_exercises WHERE session_id IN (SELECT id FROM journal_sessions WHERE client_id = ?)',
   'DELETE FROM journal_sessions WHERE client_id = ?',
+  // Legacy array payloads have no owner and are deliberately preserved.
+  "DELETE FROM workout_templates WHERE CASE WHEN json_valid(payload) THEN json_extract(payload,'$.clientId') ELSE NULL END = ?",
   'DELETE FROM clients WHERE id = ?',
 ] as const;
