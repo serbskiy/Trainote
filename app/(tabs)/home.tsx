@@ -7,6 +7,7 @@ import {useTheme} from '@/hooks/useTheme';
 import {useSchedule} from '@/hooks/useSchedule';
 import {EVENT_KINDS,EVENT_STATUSES} from '@/utils/schedule';
 import {localDateKey} from '@/utils/calendarDate';
+import {workdayModel} from '@/utils/workdayModel';
 import {Text} from '@/components/Text';
 import {Button} from '@/components/Button';
 import {Badge} from '@/components/Badge';
@@ -14,11 +15,9 @@ import {TourAnchor} from '@/components/GuidedTour';
 export default function HomeScreen(){
  const router=useRouter(),{width}=useWindowDimensions(),{colors,spacing}=useTheme();
  const desktop=Platform.OS==='web'&&width>=1050;
- const {events:workouts,loading,error,refresh}=useSchedule(localDateKey(new Date()));
- const active=workouts.filter(w=>w.status!=='cancelled'&&w.status!=='no_show');
- const completed=active.filter(w=>w.status==='completed').length;
- const remaining=active.length-completed;
- const duration=active.reduce((sum,w)=>sum+w.duration,0);
+ const now=new Date(),today=localDateKey(now),clock=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+ const {events:workouts,loading,error,refresh}=useSchedule(today);
+ const {active,completed,remaining,duration}=workdayModel(workouts,today,clock);
  const ready=!loading&&!error;
  const [refreshing,setRefreshing]=React.useState(false);
  async function onRefresh(){setRefreshing(true);try{await refresh();}finally{setRefreshing(false);}}

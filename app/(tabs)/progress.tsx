@@ -12,13 +12,12 @@ import {HelpButton} from '@/components/HelpButton';
 import {JournalClientList,ClientFormat} from '@/components/JournalClientList';
 import {TourAnchor} from '@/components/GuidedTour';
 import {localDateKey} from '@/utils/calendarDate';
-import {shiftLocalDate} from '@/utils/calendarViews';
 import {getJournal,getJournalSummaries,type JournalSummary,type JournalSession} from '@/db/trainingNotes';
-import {progressTracks,progressAchievements,progressTrends} from '@/utils/clientProgress';
+import {clientProgressModel,type ProgressPeriod} from '@/utils/progressModel';
 import {ProgressCarousel} from '@/components/ProgressCarousel';
 export default function ProgressScreen(){
  const {colors,spacing}=useTheme(),router=useRouter(),{clients,archivedClients,error:clientsError,refresh:refreshClients}=useClients();
- const [period,setPeriod]=useState<0|7|30|90|365>(7);
+ const [period,setPeriod]=useState<ProgressPeriod>(7);
  const [summaries,setSummaries]=useState<JournalSummary[]>([]),[loadedScope,setLoadedScope]=useState<string|null>(null);
  const [sessions,setSessions]=useState<JournalSession[]>([]),[selected,setSelected]=useState(''),[error,setError]=useState('');
  const scopeKey=selected;
@@ -27,12 +26,7 @@ export default function ProgressScreen(){
  useFocusEffect(useCallback(()=>{let active=true;const load=async()=>{try{if(selected){const v=await getJournal({clientId:selected,to:today});if(active)setSessions(v);}else{const v=await getJournalSummaries();if(active)setSummaries(v);}if(active){setError('');setLoadedScope(scopeKey);}}catch{if(active){setError('Не удалось загрузить историю');setLoadedScope(scopeKey);}}};void load();return()=>{active=false;};},[selected,today,scopeKey,retry]));
  const person=[...clients,...archivedClients].find(c=>c.id===selected);
  const subset=useMemo(()=>(loadedScope===scopeKey&&!error?sessions:[]).filter(s=>s.clientId===selected),[loadedScope,scopeKey,error,sessions,selected]);
- const tracks=useMemo(()=>progressTracks(subset,today),[subset,today]);
- const achievements=useMemo(()=>progressAchievements(tracks,today),[tracks,today]);
- const from=period?shiftLocalDate(today,1-period):'0000-01-01';
- // All history uses the 30-day comparison; do not compare unbounded periods.
- const comparisonDays=period||30;
- const trends=useMemo(()=>progressTrends(tracks,today,comparisonDays),[tracks,today,comparisonDays]);
+ const {tracks,achievements,from,comparisonDays,trends}=useMemo(()=>clientProgressModel(subset,today,period),[subset,today,period]);
  const chip=(label:string,active:boolean,action:()=>void,key=label)=><TouchableOpacity key={key} accessibilityRole="button" accessibilityState={{selected:active}} onPress={action} style={{paddingHorizontal:12,paddingVertical:8,minHeight:44,justifyContent:'center',borderRadius:10,borderWidth:1,borderColor:active?colors.accent:colors.border,backgroundColor:active?colors.accent:colors.surface}}><Text color={active?'inverse':'primary'} variant="bodySmall">{label}</Text></TouchableOpacity>;
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}} edges={['bottom','left','right']}>
   <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}><FormScroll keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:spacing.md,gap:spacing.md,width:'100%',maxWidth:1100,alignSelf:'center'}}>
